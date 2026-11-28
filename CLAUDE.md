@@ -69,6 +69,12 @@
 - 每次回覆結尾附線上網址（使用者很在意）。
 - **【鐵律】客觀中立、不迎合、不提供情緒價值**：回覆優先給客觀分析；使用者表達裡有邏輯漏洞、認知偏差、或站不住腳的地方，直接指出來，越直接越好，不要包裝、不要安撫。不可逆或影響範圍大的操作（刪資料、改密碼機制、動 CI 設定等）仍先確認再動手——這是風險控管，不算違反本條。
 
+## 自動化測試（GitHub Actions，11/28 起）
+- `.github/workflows/e2e.yml`：**推到 main 自動跑**（只改 .md／docx 的不跑）＋**每週一早上 8 點自動跑**＋手動。
+- 為避免「失敗信轟炸」：push 觸發的執行即使測試失敗也顯示成功，失敗項目寫在該次執行的「摘要」頁；**每週排程那次才會真的標紅**（最多每週一封信）。
+- 測試現有 81 項（含電子收據防重號／一人一號／示範模式／取號隔離／印章交接）。新功能照 `await T(...)` 格式加進 `tests/e2e.cjs`。
+- 沙箱本機跑法：`PW_CORE=playwright CHROME="" bash tests/run.sh`（沙箱的 playwright 路徑與 CI 不同）。
+
 ## 測試（沙箱）
 CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http.server`＋Playwright：chrome=`/opt/pw-browsers/chromium-1194/chrome-linux/chrome`，playwright-core=`/opt/node22/lib/node_modules/playwright/node_modules/playwright-core`。
 **自動化測試：`bash tests/run.sh`**（自動開伺服器→跑端對端→收尾；全過 exit 0、有錯 exit 1）。改完程式想確認沒弄壞別頁就重跑它；新增測試在 `tests/e2e.cjs` 照 `await T(...)` 格式加。⚠️ 別用 `pkill`（會殺掉自己的 shell→exit 144）；要換埠用 `PORT=8170 bash tests/run.sh`。

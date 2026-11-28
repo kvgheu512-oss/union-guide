@@ -1,12 +1,32 @@
 name: e2e 自動化測試
 
-# 只在手動觸發時才跑（改掉原本「每次 push 就自動跑」，避免每次推程式碼都寄信轟炸信箱）
+# 觸發時機：
+#  1. 推到 main（改程式後自動跑；只改說明文件的不跑）→ 即使測試失敗，這個執行也顯示「成功」，
+#     不會寄「失敗信」轟炸信箱；失敗項目寫在該次執行的「摘要」頁與下載記錄裡。
+#  2. 每週一早上自動跑一次 → 這個才會「真的標失敗」，每週最多寄一封信，等於每週健檢。
+#  3. 手動按「Run workflow」。
 on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "*.docx"
+      - "reference/**"
+  schedule:
+    - cron: "0 0 * * 1"   # 每週一 UTC 00:00（台灣早上 8:00）
   workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -21,8 +41,35 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: 跑端對端測試
+        id: e2e
+        # push 觸發時，失敗不讓整個執行變紅（避免寄信轟炸）；每週排程與手動觸發則照實標失敗。
+        continue-on-error: ${{ github.event_name == 'push' }}
         env:
           PW_CORE: playwright      # 用 npm 安裝的 playwright（自帶瀏覽器）
           CHROME: ""               # 留空＝用 Playwright 自帶的 Chromium
           PORT: "8099"
-        run: bash tests/run.sh
+        run: |
+          set -o pipefail
+          bash tests/run.sh 2>&1 | tee e2e.log
+
+      - name: 測試結果摘要
+        if: always()
+        run: |
+          {
+            echo "## e2e 測試結果"
+            grep -E '^PASS:' e2e.log || echo "（沒有取得結果，請看完整記錄）"
+            if grep -q '失敗項目' e2e.log; then
+              echo
+              echo "### ❌ 失敗項目"
+              sed -n '/失敗項目/,$p' e2e.log
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if grep -q '失敗項目' e2e.log; then echo "::warning::e2e 有失敗項目，請看本次執行的「摘要」頁"; fi
+
+      - name: 上傳完整記錄
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-log
+          path: e2e.log
+          retention-days: 14

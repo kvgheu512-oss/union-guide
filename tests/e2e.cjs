@@ -473,6 +473,36 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     const btnTxt = await p.textContent('#copyAcctBtn');
     (acctBefore.indexOf('尚未公布') < 0 && btnTxt.includes('已複製')) ? ok('帳號已帶入且複製鈕回饋正常') : bad('pay-copy', 'acct=' + acctBefore + ' btn=' + btnTxt); });
 
+  console.log('\n========== K. 電子收據防呆／示範模式／印章交接／取號隔離 ==========');
+  const rcpt = async (p, q) => { p.on('dialog', d => d.accept()); await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); } catch (e) {} });
+    await p.goto(BASE + 'receipt-image.html' + (q || ''), { waitUntil: 'domcontentloaded' });
+    await p.evaluate(() => { Object.keys(localStorage).filter(k => k.startsWith('ebn_rcpt')).forEach(k => localStorage.removeItem(k)); });
+    await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(800); };
+  const rgen = async (p, n, mail, ref) => { await p.fill('#name', n); await p.fill('#mail', mail); await p.fill('#ref', ref); await p.click('#gen'); await p.waitForTimeout(2200); };
+  const rlog = p => p.evaluate(() => JSON.parse(localStorage.getItem('ebn_rcpt_log_v1') || '[]').map(r => (r.resend ? 'R:' : 'N:') + r.no + r.name + (r.nth > 1 ? '#' + r.nth : '')));
+  await T('收據：同一入帳核對碼不能開兩張（補寄／擋下別人）', async p => { await rcpt(p);
+    await rgen(p, '王甲', 'a@x.com', '1128-001'); await rgen(p, '王甲', 'a@x.com', '1128-001'); await rgen(p, '李乙', 'b@x.com', '1128-001');
+    const l = await rlog(p); (l.length === 2 && l.some(x => x.startsWith('R:115-001王甲')) && l.some(x => x.startsWith('N:115-001王甲')) && !l.some(x => x.includes('李乙'))) ? ok('同核對碼=補寄、別人被擋') : bad('rcpt-ref', JSON.stringify(l)); });
+  await T('收據：沒填入帳核對碼不能開', async p => { await rcpt(p); const rv0 = await p.inputValue('#ref'); await p.fill('#ref', ''); await p.fill('#name', '王甲'); await p.click('#gen'); await p.waitForTimeout(500);
+    const l = await rlog(p); l.length === 0 ? ok('空核對碼不會開出收據') : bad('rcpt-noref', JSON.stringify(l) + ' ref=' + rv0); });
+  await T('收據：同年度同一人補繳＝第2筆、新編號不重複', async p => { await rcpt(p);
+    await rgen(p, '王甲', 'a@x.com', '1128-001'); await rgen(p, '王甲', 'a@x.com', '1128-002');
+    const l = await rlog(p); (l.includes('N:115-001王甲') && l.includes('N:115-002王甲#2')) ? ok('第2筆=115-002 且標 #2') : bad('rcpt-nth', JSON.stringify(l)); });
+  await T('收據：示範模式資料與正式完全隔離', async p => { await rcpt(p, '?demo=1');
+    await p.fill('#bList', '王小明,d1@example.com,含,12,郵局轉帳,D-1'); await p.click('#bConv'); await p.click('#bGen'); await p.waitForTimeout(3500);
+    const r = await p.evaluate(() => ({ demo: !!localStorage.getItem('ebn_rcpt_log_demo'), real: !!localStorage.getItem('ebn_rcpt_log_v1'), no: (document.querySelector('#bOut b') || {}).textContent }));
+    (r.demo && !r.real && r.no === '000-001') ? ok('示範=000-001 且不寫入正式紀錄') : bad('rcpt-demo', JSON.stringify(r)); });
+  await T('取號隔離：收據取號網址不啟用公文取號', async p => { await go(p, 'org.html'); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => { const o = EBNOrg.get(); o.rcptQuhaoUrl = 'https://script.google.com/macros/s/x/exec?key=k'; EBNOrg.set(o); return [EBNOrg.quhao.rcptEnabled(), EBNOrg.quhao.enabled()]; });
+    (r[0] === true && r[1] === false) ? ok('收據啟用、公文維持關閉') : bad('quhao-split', JSON.stringify(r)); });
+  await T('印章交接：收到通知→要上傳才能完成', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); } catch (e) {} });
+    await p.goto(BASE + 'seal-handoff.html', { waitUntil: 'domcontentloaded' }); await p.evaluate(() => { localStorage.removeItem('ebn_sealh_in'); localStorage.removeItem('ebn_sealh_out'); localStorage.removeItem('ebn_seal_union'); });
+    await p.goto(BASE + 'seal-handoff.html?h=SHTEST1&s=union&f=%E7%90%86%E4%BA%8B%E9%95%B7&d=11%2F28', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(700);
+    const vis = await p.locator('#inCard').isVisible(), dis = await p.locator('button[data-done]').isDisabled();
+    await p.evaluate(() => localStorage.setItem('ebn_seal_union', 'data:image/png;base64,AAAA')); await p.waitForTimeout(4600);
+    const dis2 = await p.locator('button[data-done]').isDisabled();
+    (vis && dis && !dis2) ? ok('沒上傳不能完成、上傳後可完成') : bad('seal-handoff', JSON.stringify([vis, dis, dis2])); });
+
   console.log('\n================= 總結 =================');
   console.log('PASS: ' + pass + '   FAIL: ' + fail);
   if (fails.length) { console.log('--- 失敗項目 ---'); fails.forEach(f => console.log(' • ' + f)); }
