@@ -96,11 +96,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-28
 
 最近 commits：
+  0ad13f0 自動更新 CLAUDE.md 最近進度（Stop hook）
   38402cc 自動更新 CLAUDE.md 最近進度（Stop hook）
   8939c06 自動更新 CLAUDE.md 最近進度（Stop hook）
   e87f567 收款匯入：支援年度繳費表（●入會費／★經常性會費），自動算月數與含明年，已開過預設不匯入；測試防誤崩 版本 2026112827
   b77545d 自動更新 CLAUDE.md 最近進度（Stop hook）
-  b9c7e79 收款匯入：新增「複製成批次名單文字」，整理名單與開收據可分給不同人 版本 2026112826
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
