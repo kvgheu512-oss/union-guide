@@ -588,9 +588,11 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       var payload={token:tok,to:r.mail,subject:"【"+orgName()+"】電子收據 "+r.no,
         body:"您好：\n\n感謝您加入"+orgName()+"。附上您的電子收據（收據編號 "+r.no+"，金額 NT$ "+r.amt.toLocaleString("en-US")+"），請見附件圖片。\n如有任何疑問，歡迎直接回覆這封信。\n\n"+orgName(),
         filename:"收據_"+r.no+"_"+r.name+".png",png:r.b64,no:r.no,name:r.name};
-      var resp=null, txt="";
-      try{ resp=await fetch(url,{method:"POST",body:JSON.stringify(payload)}); txt=await resp.text(); }
-      catch(e){ r.sent="unk"; r.err="瀏覽器讀不到回應（"+(e&&e.message||"")+"）。請把寄信網址後面加上 ?last=1 開新分頁，看寄信程式實際收到什麼。"; renderBatch(); await sleep(1200); continue; }
+      var resp=null, txt="", t0=Date.now(), ac=new AbortController(), base="寄信中… "+(i+1)+" / "+todo.length+"（"+r.name+"）";
+      var tick=setInterval(function(){ $("bStat").textContent=base+" 已等 "+Math.round((Date.now()-t0)/1000)+" 秒（通常 5～20 秒，超過 45 秒會自動放棄這封）"; },1000);
+      var to=setTimeout(function(){ ac.abort(); },45000);
+      try{ resp=await fetch(url,{method:"POST",body:JSON.stringify(payload),signal:ac.signal}); txt=await resp.text(); clearTimeout(to); clearInterval(tick); }
+      catch(e){ clearTimeout(to); clearInterval(tick); r.sent="unk"; r.err=(e&&e.name==="AbortError"?"等了 45 秒沒有回應，已放棄。這封信可能已寄出也可能沒有，請先到工會 Gmail 寄件匣查看，不要重複寄。":"瀏覽器讀不到回應（"+(e&&e.message||"")+"）。")+" 請把寄信網址後面加上 ?last=1 開新分頁，看寄信程式實際收到什麼。"; renderBatch(); await sleep(1200); continue; }
       var j=null; try{ j=JSON.parse(txt); }catch(e){}
       if(j&&j.ok){ r.sent="ok"; r.err=""; }
       else if(j){ r.sent="fail"; r.err=j.err||"未知錯誤"; }
