@@ -12,6 +12,8 @@ const CHROME  = process.env.CHROME != null ? process.env.CHROME
               : '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const BASE    = process.env.BASE    || 'http://localhost:8099/';
 const { chromium } = require(PW_CORE);
+// 對話框在頁面關閉瞬間才被處理時，Playwright 會丟 handleJavaScriptDialog 的未處理錯誤；這不是測試失敗，忽略它避免整個程序誤崩。
+process.on('unhandledRejection', e => { if (/handleJavaScriptDialog|No dialog/i.test(String((e && e.message) || e))) return; console.error(e); process.exit(1); });
 
 let pass = 0, fail = 0; const fails = [];
 const ok  = n => { pass++; console.log('  ✅ ' + n); };
@@ -530,6 +532,14 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     const b = await p.$$eval('#bRows .brow', rs => rs.map(x => x.querySelector('.n').value + '|' + x.querySelector('.f').value + '|' + x.querySelector('.o').value + '|' + x.querySelector('.rf').value));
     (r[0][0] === '1' && r[0][1] === '14' && r[0][2] === 'hi' && r[0][3].includes('116') && r[1][2] === 'lo' && blocked && b.length === 2 && b[0] === '新人乙|1|14|1106-22222')
       ? ok('入會費＋14個月含116年；模糊的標紅需確認；匯入後批次表格有 2 列') : bad('pay-import', JSON.stringify([r, blocked, b])); });
+
+  await T('收款匯入：年度繳費表（●入會費／★經常會費）判讀月數與含明年、已開過預設不匯入', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.setItem('roster_members_v1', JSON.stringify([{ name: '老會員', status: 'active', join: '2026-03', feeTo: '2026-08' }])); localStorage.setItem('ebn_rcpt_log_v1', JSON.stringify([{ no: '115-001', name: '已開過', date: '2026-11-01', amt: 1 }])); } catch (e) {} });
+    await p.goto(BASE + 'pay-import.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(500);
+    await p.fill('#raw', '職稱\t單位\t員工編號\t名字\t2026\t2027\n護理師\t洗腎室\tA001\t甲甲\t●★\t★\n護理師\t洗腎室\tA003\t老會員\t★\t★\n護理師\t洗腎室\tA005\t已開過\t●★\t★\n護理師\t洗腎室\tA006\t沒繳\t\t');
+    await p.click('#read'); await p.fill('#roc', '115'); await p.selectOption('#defJoin', '11'); await p.click('#go'); await p.waitForTimeout(300);
+    const r = await p.$$eval('#tbl tr:not(:first-child)', trs => trs.map(tr => [tr.querySelector('input[data-a]').checked, tr.querySelector('select[data-f]').value, tr.querySelector('input[data-m]').value, tr.querySelector('input[data-r]').value]));
+    (r.length === 3 && r[0][1] === '1' && r[0][2] === '14' && r[0][3] === 'EMP-A001' && r[1][1] === '0' && r[1][2] === '16' && r[2][0] === false)
+      ? ok('甲甲=入會費＋14個月；老會員=補4＋整年12=16；已開過預設不匯入；沒繳的略過') : bad('pay-import-matrix', JSON.stringify(r)); });
 
   console.log('\n================= 總結 =================');
   console.log('PASS: ' + pass + '   FAIL: ' + fail);
