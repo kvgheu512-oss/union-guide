@@ -117,7 +117,8 @@
   <div class="card" id="logCard" style="display:none">
     <h2>④ 已開收據紀錄（只存在這支手機）</h2>
     <div id="logList" style="font-size:13.5px;line-height:1.8"></div>
-    <div class="btns"><button class="btn o" id="logCsv" type="button" style="margin-top:.6rem">⬇ 匯出紀錄（CSV）</button></div>
+    <div class="btns"><button class="btn o" id="logCsv" type="button" style="margin-top:.6rem">⬇ 匯出紀錄（CSV）</button>
+      <button class="btn o" id="logReset" type="button" style="margin-top:.6rem;color:#C0392B;border-color:#C0392B">🧹 清除測試紀錄，編號從 001 重來</button></div>
     <div class="note">斷網時照常可以開收據、存圖；紀錄會留在這裡，方便事後對帳、補寄。</div>
   </div>
 
@@ -399,6 +400,12 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   $("logCsv").addEventListener("click",function(){ var a=getLog(); var rows=[["收據編號","日期","繳款人","金額","繳費方式","開立時間"]].concat(a.map(function(r){ return [r.no,r.date,r.name,r.amt,r.method,r.ts]; }));
     var csv="\ufeff"+rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(","); }).join("\n");
     var l=document.createElement("a"); l.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); l.download="電子收據紀錄.csv"; document.body.appendChild(l); l.click(); l.remove(); });
+  $("logReset").addEventListener("click",function(){
+    var n=getLog().length;
+    if(!confirm("要清除這支手機上的 "+n+" 筆收據紀錄，並讓下一張收據從「"+(new Date().getFullYear()-1911)+"-001」重新開始嗎？\n\n⚠️ 只適合在「正式開立之前」清掉測試用。\n正式開始後千萬不要再按，否則會重號。\n\n（建議先按「匯出紀錄（CSV）」留底。）")) return;
+    if(!confirm("再確認一次：真的要清空並從 001 重來？")) return;
+    try{ localStorage.removeItem(LKEY); localStorage.removeItem(NOKEY); localStorage.removeItem("ebn_rcpt_batch_draft_v2"); }catch(e){}
+    alert("已清除。頁面會重新載入，下一張收據編號會是 "+(new Date().getFullYear()-1911)+"-001。"); location.reload(); });
   renderLog();
 
   function rocYM(y,m){ return (y-1911)+"年"+m+"月"; }
