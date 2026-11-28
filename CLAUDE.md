@@ -78,11 +78,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-28
 
 最近 commits：
+  b4427a5 總務懶人包：交接碼產生與一鍵匯入（取號網址＋寄信設定） 版本 2026112817
+  d6d1aef 電子收據：入帳核對碼必填、同年度補繳第N筆、疑似重複繳款警示、稽核強化 版本 2026112816
+  fd264e4 自動更新 CLAUDE.md 最近進度（Stop hook）
   3fb2f97 新增總務第一次設定教學頁與收據示範模式（?demo=1，獨立資料、不寄信、示範無效浮水印） 版本 2026112815
   642328f 自動更新 CLAUDE.md 最近進度（Stop hook）
-  2fc2137 自動更新 CLAUDE.md 最近進度（Stop hook）
-  aec3148 自動更新 CLAUDE.md 最近進度（Stop hook）
-  80b6ee8 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
