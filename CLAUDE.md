@@ -78,11 +78,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-28
 
 最近 commits：
+  80b6ee8 自動更新 CLAUDE.md 最近進度（Stop hook）
   01f96cf 自動更新 CLAUDE.md 最近進度（Stop hook）
   92e8272 自動更新 CLAUDE.md 最近進度（Stop hook）
   d4359e3 成立後隱藏籌備期公文文號（org/wenhao/gongwen），資料保留 版本 2026112814
   7dd2a7c 自動更新 CLAUDE.md 最近進度（Stop hook）
-  948046d 收據取號與公文取號分開：新增收據專用取號網址欄（org.html），不影響公文文號 版本 2026112813
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
