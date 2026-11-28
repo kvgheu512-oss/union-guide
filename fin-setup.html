@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<script src="cadre-gate.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1A3A6B">
+<title>總務第一次設定＋示範練習｜高榮企業工會</title>
+<style>
+  :root{--navy:#1A3A6B;--navy-deep:#122A4F;--ink:#1A1A1A;--soft:#666;--bg:#F4F6FA;--card:#fff;--line:#D8E0EC;--green:#1A7A4A;--red:#C0392B;--gold:#FEF9E7;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.8;-webkit-text-size-adjust:100%}
+  .header{background:linear-gradient(160deg,#1A3A6B,#122A4F);color:#fff;padding:1.6rem 1.2rem 1.3rem;text-align:center}
+  .header h1{font-size:20px}.header p{font-size:13px;opacity:.92;margin-top:4px}
+  main{max-width:640px;margin:0 auto;padding:1rem 1rem 4rem}
+  .back{display:inline-block;margin:.8rem 0 0;font-size:14px;color:var(--navy);text-decoration:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.1rem;margin-bottom:1rem;border-top:4px solid var(--navy)}
+  .card h2{font-size:17px;color:var(--navy-deep);margin-bottom:.5rem}
+  .big{font-size:17px}
+  .note{font-size:13.5px;color:var(--soft);line-height:1.75;margin-top:.4rem}
+  .warn{background:#FDECEA;border:1px solid #F3C9C4;color:#7B1818;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .tip{background:var(--gold);border:1px solid #EAD67A;color:#5C4000;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:.6rem 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .dot{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#fff;margin-top:2px}
+  .ok{background:var(--green)}.no{background:var(--red)}.mid{background:#B7860B}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;background:var(--navy);color:#fff;border:0;border-radius:12px;padding:.85rem;font-weight:700;font-size:16px;cursor:pointer;margin-top:.7rem}
+  .btn.g{background:var(--green)}.btn.o{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+  .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:8px;flex:0 0 auto}
+  .step h2{display:flex;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin:.5rem 0}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#EAF0FA}
+  input[type=number],select{width:100%;padding:.6rem .7rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;background:#fff}
+  label{display:block;font-weight:700;font-size:14px;margin:.5rem 0 .2rem;color:var(--navy-deep)}
+  .res{background:#EAF6EE;border:1.5px solid #7FBF97;border-radius:12px;padding:.75rem .9rem;margin-top:.6rem;font-size:16px}
+  details{margin:.4rem 0} summary{cursor:pointer;font-weight:700;padding:.3rem 0}
+  .todo label{display:flex;gap:8px;font-weight:400;font-size:15px;margin:.3rem 0;color:var(--ink)}
+  .todo input{width:20px;height:20px;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="header"><h1>🔧 總務第一次設定</h1><p>新手一步一步做 ＋ 示範模式練習（新舊總務交接也用這頁）</p></div>
+<main>
+  <a class="back" href="fin-desk.html">‹ 回總務工作台</a>
+
+  <div class="card" style="margin-top:.8rem">
+    <h2>👋 先看這裡</h2>
+    <div class="big">第一次用要先做 <b>4 件設定</b>（只做一次），做完再用「示範模式」練習一遍，最後才開真正的收據。</div>
+    <div class="warn">⚠️ 下面有幾樣東西是<b>機密</b>（通行碼、密碼、印章檔）：只能用 <b>LINE 私訊</b>向負責幹部拿，<b>不要貼在群組、不要截圖外傳</b>。</div>
+  </div>
+
+  <div class="card">
+    <h2>✅ 你這支手機現在的狀況（自動檢查）</h2>
+    <div id="checks"></div>
+    <div class="note">畫面上是 ✗ 的，照下面對應的步驟做。做完回到這頁，會自動變成 ✓。</div>
+  </div>
+
+  <div class="card">
+    <h2>📥 開始前：向負責幹部要這 4 樣東西（LINE 私訊）</h2>
+    <div class="note" style="font-size:15px;color:var(--ink)">
+      ① <b>幹部通行碼</b>：進幹部專區要用。<br>
+      ② <b>印章檔</b>：一個檔案（理事長章、總務章、工會章）。<br>
+      ③ <b>收據取號網址</b>：是<b>一整串</b>，結尾像 <code>…/exec?key=…</code>。整串複製，不要少一段。<br>
+      ④ <b>寄信網址＋寄信密碼</b>：兩樣，網址結尾是 <code>/exec</code>，密碼是另外一組。
+    </div>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">1</span>匯入印章</h2>
+    <div class="big">① 把負責幹部傳給你的<b>印章檔</b>，存到手機。<br>② 打開收據頁，往下找到「② 印章」那一塊，最下面有「<b>📥 匯入印章檔</b>」，按它，選剛剛的檔案。<br>③ 看到三個印章都顯示出來就成功。</div>
+    <a class="btn g" href="receipt-image.html">👉 前往：電子收據</a>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">2</span>貼上「收據取號網址」</h2>
+    <div class="big">① 打開「基本資料中心」。<br>② 往下找到欄位標題寫著「<b>電子收據取號服務網址（只管收據，跟公文完全分開）</b>」。<br>③ <b>在這個欄位的輸入框裡</b>，貼上負責幹部給你的那一整串網址（結尾有 <code>?key=…</code>）。<br>④ 按頁面的「<b>儲存</b>」（不是「儲存與發布」）。</div>
+    <div class="tip">貼的是<b>輸入框裡面的內容</b>，不是標題那句話。</div>
+    <a class="btn g" href="org.html">👉 前往：基本資料中心</a>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">3</span>設定寄信</h2>
+    <div class="big">① 打開收據頁，往下找到「⑤ 批次開立收據＋批次寄信」。<br>② 點開裡面的「<b>⚙️ 寄信設定</b>」。<br>③ 貼上<b>寄信網址</b>與<b>寄信密碼</b>，按「💾 儲存寄信設定」，看到 ✅ 就成功。</div>
+    <a class="btn g" href="receipt-image.html#batchCard">👉 前往：批次開立收據</a>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">4</span>用「示範模式」練習（最重要）</h2>
+    <div class="big">示範模式是<b>練習用的假環境</b>：<br>・編號是 <b>000-001</b> 開頭，不會用掉正式編號。<br>・收據上有大大的「<b>示範・無效</b>」。<br>・按「批次寄信」<b>只模擬，不會真的寄</b>。<br>・紀錄存在另一個地方，<b>不會跟正式資料混在一起</b>。</div>
+    <div class="tip">練習流程：① 按「填入範例名單」② 按「① 轉成下方表格」③ 按「批次產生收據」，看每一張 ④ 按「批次寄信」（只是模擬）⑤ 看一下「對帳查詢」。練完按上面藍色橫幅的「<b>離開示範，回到正式</b>」。</div>
+    <a class="btn" href="receipt-image.html?demo=1">🧪 進入示範模式（練習用）</a>
+    <div class="note">示範模式只在你點這個按鈕進去時才有；平常直接開收據頁，就是正式的。藍色橫幅有出現，才代表在示範模式。</div>
+  </div>
+
+  <div class="card">
+    <h2>🔁 換總務時（負責幹部做）</h2>
+    <details><summary>交接給新總務／舊總務離任（點開看）</summary>
+    <div class="note" style="line-height:1.9;color:var(--ink);font-size:14.5px">
+      <b>舊總務離任前：</b><br>
+      1. 到收據頁「對帳查詢」按「⬇ 匯出對帳表」，存到雲端留底，交給負責幹部。<br>
+      2. 舊總務的手機：清除網站資料，或登出幹部專區。<br>
+      <b>負責幹部要做：</b><br>
+      3. <b>換掉取號通行碼</b>：Apps Script →「專案設定」→「指令碼屬性」→ 改 <code>SECRET_KEY</code>。換後所有裝置的舊網址會失效。<br>
+      4. <b>換掉寄信密碼</b>：Apps Script 改寄信密碼 →「部署」→「管理部署作業」→「新增版本」。<br>
+      5. 把<b>新的網址與密碼</b>私訊給新總務。<br>
+      6. 新總務照上面 1～4 步設定，並先用「示範模式」練習。<br>
+      <b>不用換：</b>收據編號、已開的收據，都存在雲端試算表，不會因換人消失。
+    </div></details>
+  </div>
+
+  <div class="card">
+    <h2>❓ 卡住了怎麼辦</h2>
+    <details><summary>匯入印章沒反應</summary><div class="note">請確認選的是負責幹部傳的那個印章檔（副檔名 .json）。不是的話請對方重傳。</div></details>
+    <details><summary>收據頁沒出現「雲端共用編號已啟用」</summary><div class="note">代表第 2 步的網址沒存到。回基本資料中心，確認貼的是輸入框、整串網址都在、有按「儲存」。</div></details>
+    <details><summary>示範模式的收據可以寄給會員嗎？</summary><div class="note"><b>不可以。</b>示範收據有「示範・無效」，編號是 000 開頭，只是練習用。</div></details>
+  </div>
+</main>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  function has(k){ try{ return !!localStorage.getItem(k); }catch(e){ return false; } }
+  function item(state,title,detail){
+    var cls=state==="ok"?"ok":state==="mid"?"mid":"no", mark=state==="ok"?"✓":state==="mid"?"!":"✗";
+    return '<div class="chk"><div class="dot '+cls+'">'+mark+'</div><div><b>'+title+'</b><div class="note" style="margin-top:0">'+detail+'</div></div></div>';
+  }
+  function checks(){
+    var seals=[["chair","理事長章"],["fin","總務章"],["union","工會章"]], miss=seals.filter(function(s){return !has("ebn_seal_"+s[0]);}).map(function(s){return s[1];});
+    var cloud=false; try{ cloud=!!(window.EBNOrg&&EBNOrg.quhao&&EBNOrg.quhao.rcptEnabled()); }catch(e){}
+    var mailOk=has("ebn_rcpt_mail_url")&&has("ebn_rcpt_mail_tok");
+    var h="";
+    h+=item(!miss.length?"ok":"no","步驟 1：印章",!miss.length?"三個印章都有了。":"還缺：<b>"+miss.join("、")+"</b>。做上面的步驟 1。");
+    h+=item(cloud?"ok":"no","步驟 2：收據取號網址",cloud?"已設定（雲端共用編號）。":"還沒設定。做上面的步驟 2。<b>沒設定前請不要開正式收據。</b>");
+    h+=item(mailOk?"ok":"no","步驟 3：寄信設定",mailOk?"已設定。":"還沒設定。做上面的步驟 3。");
+    $("checks").innerHTML=h;
+  }
+  checks(); document.addEventListener("ebnorg:public",checks); window.addEventListener("focus",checks); setTimeout(checks,800);
+})();
+</script>
+<script src="org.js" defer></script>
+<script src="common.js" defer></script>
+</body></html>

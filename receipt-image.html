@@ -199,7 +199,9 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
 
 (function(){
   var $=function(id){return document.getElementById(id);};
-  var FEE=1250, MONTHLY=250, NOKEY="ebn_rcpt_img_no_v1";
+  var DEMO=/[?&]demo=1/.test(location.search);   // 示範模式：只看網址參數，離開頁面就回到正式
+  function ystr(y){ return DEMO?"000":String(y); }
+  var FEE=1250, MONTHLY=250, NOKEY=DEMO?"ebn_rcpt_img_no_demo":"ebn_rcpt_img_no_v1";
   function pad(n,l){ n=String(n); while(n.length<l) n="0"+n; return n; }
   function today(){ var d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1,2)+"-"+pad(d.getDate(),2); }
   function rocDate(s){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||""); return m? ("民國 "+(+m[1]-1911)+" 年 "+(+m[2])+" 月 "+(+m[3])+" 日"):""; }
@@ -210,8 +212,8 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(o.fullName||o.taxId){ try{ localStorage.setItem(OKEY,JSON.stringify(r)); }catch(e){} }
     return r; }
   function orgName(){ return orgInfo().fullName; }
-  function nextNo(){ var y=new Date().getFullYear()-1911, n=0; try{ var s=JSON.parse(localStorage.getItem(NOKEY)||"{}"); if(s.y===y) n=s.n||0; }catch(e){} var m=n+1; while(noUsed(y+"-"+pad(m,3))) m++; return {y:y,n:m}; }
-  function fillNo(){ var x=nextNo(); $("no").value=x.y+"-"+pad(x.n,3); }
+  function nextNo(){ var y=DEMO?0:new Date().getFullYear()-1911, n=0; try{ var s=JSON.parse(localStorage.getItem(NOKEY)||"{}"); if(s.y===y) n=s.n||0; }catch(e){} var m=n+1; while(noUsed(y+"-"+pad(m,3))) m++; return {y:y,n:m}; }
+  function fillNo(){ var x=nextNo(); $("no").value=ystr(x.y)+"-"+pad(x.n,3); }
   function bumpNo(){ var m=/^(\d+)-(\d+)$/.exec($("no").value.trim()); if(!m) return; try{ localStorage.setItem(NOKEY,JSON.stringify({y:+m[1],n:+m[2]})); }catch(e){} }
   function discount(){   // 優惠只能打在入會費上；回傳 {disc, name}，沒套用時 disc=0
     if(!$("disc").checked || !$("fee").checked) return {disc:0,name:""};
@@ -311,6 +313,8 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(wm){ var ww=340, wh=ww*wm.height/wm.width; ctx.globalAlpha=0.13; ctx.drawImage(wm,(W-ww)/2,baseY-150-wh/2,ww,wh); ctx.globalAlpha=1; }
     ctx.restore();
     ctx.save(); ctx.globalCompositeOperation="destination-over"; ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,3400); ctx.restore();
+    if(DEMO){ ctx.save(); ctx.translate(W/2,y*0.52); ctx.rotate(-0.42); ctx.textAlign="center"; ctx.font="900 170px "+KAI; ctx.fillStyle="rgba(192,57,43,0.22)"; ctx.fillText("示範・無效",0,0); ctx.font="700 44px "+KAI; ctx.fillText("練習用，不是真正的收據",0,80); ctx.restore();
+      ctx.fillStyle="#C0392B"; ctx.textAlign="center"; ctx.font="700 25px "+KAI; ctx.fillText("【示範用】練習收據，無效",W/2,302); }
     // 頁尾（裁成實際高度）
     var FH=y+140, out=document.createElement("canvas"); out.width=W; out.height=FH; var oc=out.getContext("2d");
     oc.drawImage(cv,0,0,W,FH,0,0,W,FH);
@@ -368,7 +372,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
         if(confirm("「"+nm+"」已經開過收據 "+mem.rec.no+"。\n\n同一位會員同一年度只能有一個編號，不能再開新的。\n要改成「補寄」原收據嗎？\n（圖上會加註『補寄』字樣，編號與金額照原收據）")) await singleResend(mem.rec);
         return; } }
     var miss=SEALS.filter(function(s){return !getSeal(s[0]);}).map(function(s){return s[1];});
-    if(miss.length && !confirm("還沒上傳："+miss.join("、")+"。\n沒蓋章的收據不完整，確定要先產生嗎？")) return;
+    if(!DEMO && miss.length && !confirm("還沒上傳："+miss.join("、")+"。\n沒蓋章的收據不完整，確定要先產生嗎？")) return;
     if(!(await ensureNo())) return;
     var no=$("no").value.trim();
     if(noUsed(no)){ alert("編號 "+no+" 已經開過了，不能重複。請改用別的編號。"); issuedNo=""; return; }
@@ -392,10 +396,11 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   $("date").value=today(); fillNo(); calc(); renderSeals();
   // ---- 編號：雲端共用（多台手機／電腦不撞號）；沒網路用「離線暫號」；沒設定雲端才用本機編號 ----
   var issuedNo="", DKEY="ebn_rcpt_dev_v1", OFFKEY="ebn_rcpt_off_v1";
-  function cloudOn(){ try{ return !!(window.EBNOrg&&EBNOrg.quhao&&EBNOrg.quhao.rcptEnabled()); }catch(e){ return false; } }
+  function cloudOn(){ if(DEMO) return false; try{ return !!(window.EBNOrg&&EBNOrg.quhao&&EBNOrg.quhao.rcptEnabled()); }catch(e){ return false; } }
   function devTag(){ var d=""; try{ d=localStorage.getItem(DKEY)||""; if(!d){ d=Math.random().toString(36).slice(2,5).toUpperCase(); localStorage.setItem(DKEY,d); } }catch(e){ d="X"+Math.floor(Math.random()*9); } return d; }
   function offNo(){ var y=new Date().getFullYear()-1911, n=0; try{ var s=JSON.parse(localStorage.getItem(OFFKEY)||"{}"); if(s.y===y) n=s.n||0; n++; localStorage.setItem(OFFKEY,JSON.stringify({y:y,n:n})); }catch(e){ n=Math.floor(Math.random()*900)+100; } return y+"-OFF-"+devTag()+"-"+pad(n,3); }
   function noStatus(){ var el=$("noStat"); if(!el) return;
+    if(DEMO){ el.style.background="#EAF1FF"; el.style.color="#1A3A6B"; el.innerHTML="🧪 <b>示範模式</b>：編號是「000-001」開頭的練習號碼，不會用掉正式編號。"; return; }
     if(cloudOn()){ el.style.background="#EAF6EE"; el.style.color="#0F5C36"; el.innerHTML="☁️ <b>雲端共用編號已啟用</b>：手機和電腦都在同一組號碼上累加，不會撞號。編號在按「產生收據圖片」時自動取得。"; }
     else { el.style.background="#FFF3E8"; el.style.color="#7A3B00"; el.innerHTML="⚠️ <b>目前是本機編號</b>：多台手機／電腦各自編號，<b>會撞號</b>。要共用編號，請到 <a href=\"org.html\" style=\"color:#7A3B00;font-weight:700\">工會基本資料中心</a> 填「雲端取號服務網址」（每台裝置都要填同一個）。"; }
     if(cloudOn() && !issuedNo){ $("no").value=""; $("no").placeholder="按「產生」時自動取號"; } }
@@ -414,7 +419,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   function netState(){ var on=navigator.onLine!==false, el=$("net"); el.style.background=on?"#EAF6EE":"#FFF3E8"; el.style.color=on?"#0F5C36":"#7A3B00";
     el.innerHTML=on?"📶 目前有網路　（沒網路時也能開收據：印章與資料都在這支手機）":"✈️ 目前沒有網路　仍可開收據、存成圖片；等有網路再寄給會員"; }
   window.addEventListener("online",netState); window.addEventListener("offline",netState); netState();
-  var LKEY="ebn_rcpt_log_v1";
+  var LKEY=DEMO?"ebn_rcpt_log_demo":"ebn_rcpt_log_v1";
   function getLog(){ try{ return JSON.parse(localStorage.getItem(LKEY)||"[]"); }catch(e){ return []; } }
   function addLog(r){ var a=getLog(); a.unshift(r); a=a.slice(0,3000); try{ localStorage.setItem(LKEY,JSON.stringify(a)); }catch(e){} renderLog(); renderRec(); }
 
@@ -422,7 +427,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   function firstRecs(){ return getLog().filter(function(r){ return !r.resend; }); }
   function noUsed(no){ return firstRecs().some(function(r){ return r.no===no; }); }
   function recYear(r){ var m=/^(\d+)-/.exec(r.no||""); if(m) return +m[1]; m=/^(\d{4})-/.exec(r.date||""); return m?(+m[1]-1911):0; }
-  function rcYear(){ var m=/^(\d{4})-/.exec($("date").value||""); return m?(+m[1]-1911):(new Date().getFullYear()-1911); }
+  function rcYear(){ if(DEMO) return 0; var m=/^(\d{4})-/.exec($("date").value||""); return m?(+m[1]-1911):(new Date().getFullYear()-1911); }
   function findMember(name,mail,year){
     var nk=nameKey(name), mk=String(mail||"").trim().toLowerCase(), yr=year||rcYear();
     var hits=firstRecs().filter(function(r){ return nameKey(r.name)===nk && recYear(r)===yr; });
@@ -452,13 +457,13 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var l=document.createElement("a"); l.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); l.download="電子收據紀錄.csv"; document.body.appendChild(l); l.click(); l.remove(); });
   $("logReset").addEventListener("click",function(){
     var n=getLog().length;
-    if(!confirm("要清除這支手機上的 "+n+" 筆收據紀錄，並讓下一張收據從「"+(new Date().getFullYear()-1911)+"-001」重新開始嗎？\n\n⚠️ 只適合在「正式開立之前」清掉測試用。\n正式開始後千萬不要再按，否則會重號。\n\n（建議先按「匯出紀錄（CSV）」留底。）")) return;
+    if(!confirm("要清除這支手機上的 "+n+" 筆收據紀錄，並讓下一張收據從「"+ystr(new Date().getFullYear()-1911)+"-001」重新開始嗎？\n\n⚠️ 只適合在「正式開立之前」清掉測試用。\n正式開始後千萬不要再按，否則會重號。\n\n（建議先按「匯出紀錄（CSV）」留底。）")) return;
     if(!confirm("再確認一次：真的要清空並從 001 重來？")) return;
-    try{ localStorage.removeItem(LKEY); localStorage.removeItem(NOKEY); localStorage.removeItem("ebn_rcpt_batch_draft_v2"); }catch(e){}
-    alert("已清除。頁面會重新載入，下一張收據編號會是 "+(new Date().getFullYear()-1911)+"-001。"); location.reload(); });
+    try{ localStorage.removeItem(LKEY); localStorage.removeItem(NOKEY); localStorage.removeItem(BKEY); }catch(e){}
+    alert("已清除。頁面會重新載入，下一張收據編號會是 "+ystr(new Date().getFullYear()-1911)+"-001。"); location.reload(); });
   renderLog();
 
-  function showNext(){ var el=$("bNext"); if(!el) return; if(cloudOn()){ el.value="雲端自動編號"; el.disabled=true; $("bNextSet").disabled=true; return; } var x=nextNo(); el.value=x.y+"-"+pad(x.n,3); }
+  function showNext(){ var el=$("bNext"); if(!el) return; if(cloudOn()){ el.value="雲端自動編號"; el.disabled=true; $("bNextSet").disabled=true; return; } var x=nextNo(); el.value=ystr(x.y)+"-"+pad(x.n,3); }
   $("bNextSet").addEventListener("click",function(){
     var v=$("bNext").value.trim(), m=/^(\d+)-(\d{3,})$/.exec(v);
     if(!m){ alert("編號格式要像 115-001（年度-三位以上數字）。"); showNext(); return; }
@@ -525,7 +530,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   $("bUrl").addEventListener("change",function(){ try{ localStorage.setItem(MURL,$("bUrl").value.trim()); }catch(e){} });
   $("bTok").addEventListener("change",function(){ try{ localStorage.setItem(MTOK,$("bTok").value); }catch(e){} });
   function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
-  var BKEY="ebn_rcpt_batch_draft_v2";
+  var BKEY=DEMO?"ebn_rcpt_batch_draft_demo":"ebn_rcpt_batch_draft_v2";
   function rowEl(d){
     d=d||{};
     var el=document.createElement("div"); el.className="brow";
@@ -635,7 +640,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   function hms(d){ d=d||new Date(); function z(n){return (n<10?'0':'')+n;} return z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds()); }
   function renderBatch(){
     $("bOut").innerHTML=BATCH.map(function(r,i){
-      var st=r.sent==="pending"?'<span style="color:#B7860B">⏳ 寄送中…（'+esc(r.t0||"")+' 開始）</span>':r.sent==="ok"?'<span style="color:#0F5C36">✅ 已寄出</span>':r.sent==="fail"?'<span style="color:#C0392B">❌ 寄失敗：'+esc(r.err||"")+'</span>':r.sent==="unk"?'<span style="color:#C0392B">⚠️ 無法確認結果：'+esc(r.err||"")+'</span>':(r.mail?'<span style="color:#777">待寄</span>':'<span style="color:#C0392B">沒有 Email（只能下載／LINE 傳）</span>');
+      var st=r.sent==="pending"?'<span style="color:#B7860B">⏳ 寄送中…（'+esc(r.t0||"")+' 開始）</span>':r.sent==="ok"?'<span style="color:#0F5C36">✅ 已寄出'+(r.demo?'（示範，未真的寄）':'')+'</span>':r.sent==="fail"?'<span style="color:#C0392B">❌ 寄失敗：'+esc(r.err||"")+'</span>':r.sent==="unk"?'<span style="color:#C0392B">⚠️ 無法確認結果：'+esc(r.err||"")+'</span>':(r.mail?'<span style="color:#777">待寄</span>':'<span style="color:#C0392B">沒有 Email（只能下載／LINE 傳）</span>');
       return '<div style="display:flex;gap:10px;align-items:center;border-bottom:1px solid #EEF1F4;padding:.45rem 0"><img src="'+r.url+'" style="width:56px;height:auto;border:1px solid #D8E0EC;border-radius:6px"><div style="flex:1;min-width:0;font-size:13.5px;line-height:1.6"><b>'+esc(r.no)+'</b>'+(r.resend?' <span style="color:#B7860B">🔁補寄</span>':'')+'　'+esc(r.name)+'　NT$ '+r.amt.toLocaleString("en-US")+'<br><span style="font-size:12.5px;color:#666">'+esc(r.mail||"")+'</span><br>'+st+(r.t0&&r.sent!=="pending"?'<div style="font-size:12px;color:#667">🕒 寄出 '+esc(r.t0)+(r.t1?' → 回應 '+esc(r.t1):'')+'</div>':'')+'</div><button type="button" class="btn o" data-i="'+i+'" style="width:auto;margin:0;padding:.35rem .6rem;font-size:12.5px">⬇</button></div>'; }).join("");
     $("bBtns").style.display=BATCH.length?"flex":"none";
     Array.prototype.forEach.call($("bOut").querySelectorAll("button[data-i]"),function(b){ b.addEventListener("click",function(){ var r=BATCH[+b.getAttribute("data-i")]; var a=document.createElement("a"); a.href=r.url; a.download="收據_"+r.no+"_"+r.name+".png"; document.body.appendChild(a); a.click(); a.remove(); }); });
@@ -645,7 +650,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(ps.errs.length){ $("bStat").style.cssText="background:#FDECEA;color:#C0392B"; $("bStat").innerHTML="⚠️ 名單有問題，請修正後再按：<br>"+ps.errs.map(esc).join("<br>"); return; }
     if(!ps.rows.length){ alert("請先填入至少一位會員（姓名）。"); return; }
     var miss=SEALS.filter(function(s){return !getSeal(s[0]);}).map(function(s){return s[1];});
-    if(miss.length && !confirm("還沒上傳："+miss.join("、")+"。\n沒蓋章的收據不完整，確定要批次產生嗎？")) return;
+    if(!DEMO && miss.length && !confirm("還沒上傳："+miss.join("、")+"。\n沒蓋章的收據不完整，確定要批次產生嗎？")) return;
     var seen={}, dupIn=[];
     ps.rows.forEach(function(x){ var k=nameKey(x.name)+"|"+String(x.mail||"").toLowerCase(); if(seen[k]) dupIn.push(x.name); seen[k]=1; });
     if(dupIn.length){ $("bStat").style.cssText="background:#FDECEA;color:#C0392B"; $("bStat").textContent="⚠️ 名單裡同一個人出現不只一次："+dupIn.join("、")+"。同一位會員只能有一張收據，請刪掉重複的列再按。"; return; }
@@ -681,6 +686,14 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var blob=await z.generateAsync({type:"blob"}); var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="電子收據_"+$("date").value+".zip"; document.body.appendChild(a); a.click(); a.remove(); });
   function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
   $("bSend").addEventListener("click",async function(){
+    if(DEMO){
+      var td=BATCH.filter(function(r){ return r.mail && r.sent!=="ok"; });
+      if(!td.length){ alert("沒有需要寄的（都已寄出，或沒有 Email）。"); return; }
+      if(!confirm("🧪 示範：不會真的寄出任何信，只模擬一遍流程。繼續？")) return;
+      $("bSend").disabled=true;
+      for(var di=0;di<td.length;di++){ td[di].sent="pending"; td[di].t0=hms(); renderBatch(); $("bStat").textContent="（示範）模擬寄信中… "+(di+1)+" / "+td.length; await sleep(500); td[di].sent="ok"; td[di].demo=true; td[di].t1=hms(); renderBatch(); }
+      $("bSend").disabled=false; $("bStat").style.cssText="background:#EAF1FF;color:#1A3A6B"; $("bStat").textContent="🧪 示範完成：模擬寄出 "+td.length+" 封（沒有真的寄信）。正式使用時，這裡會顯示真正寄出的結果。";
+      return; }
     var url=$("bUrl").value.trim(), tok=$("bTok").value;
     if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)){ alert("請先到上面「寄信設定」貼上寄信程式網址（結尾是 /exec）。"); return; }
     if(!tok){ alert("請先到「寄信設定」填寄信密碼。"); return; }
@@ -712,6 +725,16 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     alert("寄信結果：\n✅ 成功 "+okN+" 封\n❌ 失敗 "+failN+" 封\n⚠️ 無法確認 "+unkN+" 封"+(failN+unkN?"\n\n請看每位會員下方的紅字原因。無法確認的，請先查工會 Gmail 寄件匣，不要重複寄。":""));
   });
 
+  if(DEMO){
+    document.title="🧪 示範模式｜"+document.title;
+    var bar=document.createElement("div"); bar.id="demoBar";
+    bar.style.cssText="position:sticky;top:0;z-index:50;background:#1A3A6B;color:#fff;padding:.7rem .9rem;font-size:14.5px;line-height:1.7;border-radius:0 0 12px 12px";
+    bar.innerHTML='🧪 <b>示範模式（練習用）</b>：這裡做的一切都<b>不會動到正式收據</b>，不會真的寄信，編號是 000-xxx，收據上有「示範・無效」。<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:.5rem"><button type="button" id="dmFill" style="padding:.35rem .6rem;border-radius:8px;border:0;font-size:13.5px">填入範例名單</button><button type="button" id="dmClr" style="padding:.35rem .6rem;border-radius:8px;border:0;font-size:13.5px">清除示範紀錄</button><button type="button" id="dmOut" style="padding:.35rem .6rem;border-radius:8px;border:0;font-size:13.5px;background:#FFD54F">離開示範，回到正式</button></div>';
+    var appEl=document.getElementById("app"); appEl.insertBefore(bar,appEl.firstChild);
+    $("dmFill").onclick=function(){ $("bList").value="王小明,demo1@example.com,含,12,郵局轉帳\n李小華,demo2@example.com,含,2,現金\n陳大文,,不含,6,無摺存款"; $("bList").scrollIntoView({behavior:"smooth",block:"center"}); alert("已填入範例。接著按綠框下方「① 轉成下方表格」，再按「批次產生收據」。"); };
+    $("dmClr").onclick=function(){ if(!confirm("清除所有示範紀錄並重新開始？（不影響正式資料）")) return; try{ localStorage.removeItem(LKEY); localStorage.removeItem(NOKEY); localStorage.removeItem(BKEY); }catch(e){} location.reload(); };
+    $("dmOut").onclick=function(){ location.href=location.pathname; };
+  }
   function boot(){ if(boot.done) return; boot.done=true; var pre=applyPrefill(); if(pre && /[?&]auto=1/.test(location.search)) setTimeout(function(){ $("gen").click(); },300); }
   window.addEventListener("ebn-unlocked",boot);
   if(app.style.display==="block") boot();
