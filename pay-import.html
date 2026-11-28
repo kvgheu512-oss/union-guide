@@ -89,6 +89,11 @@
     <h2><span class="num">4</span>一鍵送到批次收據</h2>
     <div id="sendMsg" class="note" style="margin-top:0"></div>
     <button class="btn g" id="send" type="button">✅ 匯入到「批次開立收據」</button>
+    <div class="note" style="margin-top:.8rem"><b>如果開收據的人不是你（例如你整理名單、總務開收據）：</b>按下面的鈕，把名單複製成文字，<b>用 LINE 私訊傳給總務</b>。總務把它貼到批次收據頁最上面綠色框，按「① 轉成下方表格」就好。</div>
+    <button class="btn o" id="copyTxt" type="button">📋 複製成「批次名單文字」（傳給總務）</button>
+    <textarea id="txtOut" rows="5" readonly style="display:none;margin-top:6px"></textarea>
+    <div id="copyMsg" class="note"></div>
+    <div class="warn">⚠️ 名單含會員姓名與 Email，<b>只能私訊給總務本人</b>，不要貼群組。</div>
   </div>
 </main>
 <script>
@@ -186,6 +191,13 @@
     var noref=on.filter(function(o){return !o.ref;}).length;
     $("send").disabled=!!bad.length||!on.length; $("send").style.opacity=$("send").disabled?".45":"1";
     $("sendMsg").innerHTML=(on.length?'要匯入 <b>'+on.length+'</b> 位。':'沒有勾選任何一筆。')+(bad.length?'<br><span style="color:#C0392B">⚠️ 還不能匯入：<br>'+bad.slice(0,6).map(esc).join("<br>")+(bad.length>6?"<br>…共 "+bad.length+" 項":"")+'</span>':'')+(noref&&!bad.length?'<br><span style="color:#B7860B">ℹ️ 有 '+noref+' 筆「入帳核對碼」還空白，匯入後要在批次收據頁補齊才能產生收據。</span>':''); }
+  $("copyTxt").addEventListener("click",function(){
+    var on=ROWS.filter(function(o){return !o.skip;}); if(!on.length){ alert("沒有勾選任何一筆。"); return; }
+    var bad=on.filter(function(o){ return (o.conf==="lo"&&!o.ok)||amtCalc(o)!==o.amt; }); if(bad.length&&!confirm("還有 "+bad.length+" 筆沒確認或金額對不上，仍要複製嗎？")) return;
+    var txt=on.map(function(o){ return [o.name,o.mail||"",o.fee?"含":"不含",o.months,o.method,o.ref||"",String(o.rnote||"").replace(/[,，\t]/g,"、")].join("，"); }).join("\n");
+    var ta=$("txtOut"); ta.style.display="block"; ta.value=txt; ta.select(); ta.setSelectionRange(0,999999);
+    function ok(){ $("copyMsg").style.color="#0F5C36"; $("copyMsg").textContent="✅ 已複製 "+on.length+" 位。去 LINE 貼上傳給總務。"; }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(ok,function(){ try{ document.execCommand("copy"); ok(); }catch(e){ $("copyMsg").textContent="請長按文字框全選後手動複製。"; } }); } else { try{ document.execCommand("copy"); ok(); }catch(e){ $("copyMsg").textContent="請長按文字框全選後手動複製。"; } } });
   $("send").addEventListener("click",function(){
     var on=ROWS.filter(function(o){return !o.skip;}), out=on.map(function(o){ return {name:o.name,mail:o.mail||"",fee:o.fee,mo:o.months,method:o.method,ref:o.ref||"",note:o.rnote||""}; });
     try{ sessionStorage.setItem("ebn_rcpt_batch_prefill",JSON.stringify(out)); }catch(e){ alert("這支手機不讓暫存資料，無法匯入。"); return; }
