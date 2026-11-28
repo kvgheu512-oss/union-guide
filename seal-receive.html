@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<script src="cadre-gate.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1A3A6B">
+<title>收到印章圖檔｜總務版｜高榮企業工會</title>
+<style>
+  :root{--navy:#1A3A6B;--navy-deep:#122A4F;--ink:#1A1A1A;--soft:#666;--bg:#F4F6FA;--card:#fff;--line:#D8E0EC;--green:#1A7A4A;--red:#C0392B;--gold:#FEF9E7;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.8;-webkit-text-size-adjust:100%}
+  .header{background:linear-gradient(160deg,#1A3A6B,#122A4F);color:#fff;padding:1.6rem 1.2rem 1.3rem;text-align:center}
+  .header h1{font-size:20px}.header p{font-size:13px;opacity:.92;margin-top:4px}
+  main{max-width:640px;margin:0 auto;padding:1rem 1rem 4rem}
+  .back{display:inline-block;margin:.8rem 0 0;font-size:14px;color:var(--navy);text-decoration:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.1rem;margin-bottom:1rem;border-top:4px solid var(--navy)}
+  .card h2{font-size:17px;color:var(--navy-deep);margin-bottom:.5rem}
+  .big{font-size:17px}
+  .note{font-size:13.5px;color:var(--soft);line-height:1.75;margin-top:.4rem}
+  .warn{background:#FDECEA;border:1px solid #F3C9C4;color:#7B1818;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .tip{background:var(--gold);border:1px solid #EAD67A;color:#5C4000;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:.6rem 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .dot{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#fff;margin-top:2px}
+  .ok{background:var(--green)}.no{background:var(--red)}.mid{background:#B7860B}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;background:var(--navy);color:#fff;border:0;border-radius:12px;padding:.85rem;font-weight:700;font-size:16px;cursor:pointer;margin-top:.7rem}
+  .btn.g{background:var(--green)}.btn.o{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+  .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:8px;flex:0 0 auto}
+  .step h2{display:flex;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin:.5rem 0}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#EAF0FA}
+  input[type=number],select{width:100%;padding:.6rem .7rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;background:#fff}
+  label{display:block;font-weight:700;font-size:14px;margin:.5rem 0 .2rem;color:var(--navy-deep)}
+  .res{background:#EAF6EE;border:1.5px solid #7FBF97;border-radius:12px;padding:.75rem .9rem;margin-top:.6rem;font-size:16px}
+  details{margin:.4rem 0} summary{cursor:pointer;font-weight:700;padding:.3rem 0}
+  .todo label{display:flex;gap:8px;font-weight:400;font-size:15px;margin:.3rem 0;color:var(--ink)}
+  .todo input{width:20px;height:20px;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="header"><h1>🧮 總務：接收印章圖檔</h1><p>把理事長傳來的圖上傳到收據頁　一步一步</p></div>
+<main>
+  <a class="back" href="fin-desk.html">‹ 回總務工作台</a>
+
+  <div class="card" style="margin-top:.8rem">
+    <h2>先看這裡</h2>
+    <div class="big">理事長會用 LINE 傳給你<b>兩張圖片檔</b>：<b>公章</b>和<b>理事長私章</b>。你要把它們<b>上傳</b>到收據頁，再加上<b>你自己的章</b>，共三個。</div>
+    <div class="warn">⚠️ 印章圖不要轉給別人、不要貼群組。</div>
+  </div>
+
+  <div class="card">
+    <h2>✅ 你這支手機的印章現況（自動檢查）</h2>
+    <div id="chk"></div>
+    <div class="note">做完下面的步驟，回到這頁，三個都會變成 ✓。</div>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">1</span>把 LINE 裡的圖存到手機</h2>
+    <div class="big">① 在 LINE 找到理事長傳的兩個檔案（公章、私章）。<br>② <b>長按</b>檔案，選「<b>儲存</b>」（或「下載」）。<br>③ 兩個都要存。存好後記得哪一個是公章、哪一個是私章（理事長有寫說明）。</div>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">2</span>打開電子收據頁，找到「② 印章」</h2>
+    <div class="big">往下捲，找到標題「<b>② 印章（只存在這台手機，不會上傳）</b>」。裡面有三列：<b>理事長章、總務章、工會章</b>，每一列右邊都有一個「<b>上傳</b>」按鈕。</div>
+    <a class="btn g" href="receipt-image.html">👉 前往：電子收據</a>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">3</span>一列一列上傳</h2>
+    <div class="big">① 「<b>理事長章</b>」那一列，按「上傳」→ 選<b>理事長私章</b>的圖。<br>② 「<b>工會章</b>」那一列，按「上傳」→ 選<b>公章</b>的圖。<br>③ 「<b>總務章</b>」那一列，按「上傳」→ 選<b>你自己的章</b>（拍在白紙上的也可以）。<br>④ 每一列上傳成功，會顯示圖並寫「<b>✓ 已存在這台手機</b>」。</div>
+    <div class="tip">框「拍照／掃描的章：上傳時自動去除白底」<b>預設已勾選，不用動</b>。傳錯了？按那一列的「更換」重傳即可。</div>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">4</span>調整大小</h2>
+    <div class="big">章太大或太小，用那一列的滑桿「<b>印出大小</b>」調整。</div>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">5</span>用「示範模式」看一下蓋得好不好</h2>
+    <div class="big">示範模式是<b>練習用的假環境</b>，不會用掉正式編號、不會寄信。開一張看看三個章的位置、大小有沒有問題。</div>
+    <a class="btn" href="receipt-image.html?demo=1">🧪 進入示範模式（練習用）</a>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">6</span>回報理事長</h2>
+    <div class="big">做完，<b>回 LINE 告訴理事長「收到了，印章上傳好了」</b>。然後繼續做「總務第一次設定」其餘的步驟。</div>
+    <a class="btn o" href="fin-setup.html">🔧 前往：總務第一次設定</a>
+    <div class="note">用完後，可以把 LINE 裡的印章圖檔刪掉（只刪自己手機上的）。</div>
+  </div>
+
+  <div class="card">
+    <h2>❓ 卡住了</h2>
+    <details><summary>上傳後說「圖片太大」</summary><div class="note">圖片超過 1.5MB。請請理事長用「檔案」重傳較小的圖，或自己把圖縮小後再傳。</div></details>
+    <details><summary>章蓋出來有白色方塊</summary><div class="note">確認「自動去除白底」那個框有勾。還是有，請理事長重傳（要用「檔案」傳，不是用照片傳）。</div></details>
+    <details><summary>換了手機，印章不見了</summary><div class="note">印章只存在原本那支手機。請理事長用「檔案」把兩張圖重傳一次，你再上傳一次。</div></details>
+  </div>
+</main>
+<script>
+(function(){
+  function has(k){ try{ return !!localStorage.getItem(k); }catch(e){ return false; } }
+  function render(){
+    var L=[["chair","理事長章"],["fin","總務章"],["union","工會章"]], h="";
+    L.forEach(function(s){ var ok=has("ebn_seal_"+s[0]); h+='<div class="chk"><div class="dot '+(ok?"ok":"no")+'">'+(ok?"✓":"✗")+'</div><div><b>'+s[1]+'</b><div class="note" style="margin-top:0">'+(ok?"已在這支手機。":"還沒有。")+'</div></div></div>'; });
+    document.getElementById("chk").innerHTML=h;
+  }
+  render(); window.addEventListener("focus",render); setTimeout(render,600);
+})();
+</script>
+<script src="org.js" defer></script>
+<script src="common.js" defer></script>
+</body></html>

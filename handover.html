@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<script src="cadre-gate.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1A3A6B">
+<title>網站接手手冊（給一般幹部）｜高榮企業工會</title>
+<style>
+  :root{--navy:#1A3A6B;--navy-deep:#122A4F;--ink:#1A1A1A;--soft:#666;--bg:#F4F6FA;--card:#fff;--line:#D8E0EC;--green:#1A7A4A;--red:#C0392B;--gold:#FEF9E7;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.8;-webkit-text-size-adjust:100%}
+  .header{background:linear-gradient(160deg,#1A3A6B,#122A4F);color:#fff;padding:1.6rem 1.2rem 1.3rem;text-align:center}
+  .header h1{font-size:20px}.header p{font-size:13px;opacity:.92;margin-top:4px}
+  main{max-width:640px;margin:0 auto;padding:1rem 1rem 4rem}
+  .back{display:inline-block;margin:.8rem 0 0;font-size:14px;color:var(--navy);text-decoration:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.1rem;margin-bottom:1rem;border-top:4px solid var(--navy)}
+  .card h2{font-size:17px;color:var(--navy-deep);margin-bottom:.5rem}
+  .big{font-size:17px}
+  .note{font-size:13.5px;color:var(--soft);line-height:1.75;margin-top:.4rem}
+  .warn{background:#FDECEA;border:1px solid #F3C9C4;color:#7B1818;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .tip{background:var(--gold);border:1px solid #EAD67A;color:#5C4000;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:.6rem 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .dot{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#fff;margin-top:2px}
+  .ok{background:var(--green)}.no{background:var(--red)}.mid{background:#B7860B}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;background:var(--navy);color:#fff;border:0;border-radius:12px;padding:.85rem;font-weight:700;font-size:16px;cursor:pointer;margin-top:.7rem}
+  .btn.g{background:var(--green)}.btn.o{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+  .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:8px;flex:0 0 auto}
+  .step h2{display:flex;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin:.5rem 0}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#EAF0FA}
+  input[type=number],select{width:100%;padding:.6rem .7rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;background:#fff}
+  label{display:block;font-weight:700;font-size:14px;margin:.5rem 0 .2rem;color:var(--navy-deep)}
+  .res{background:#EAF6EE;border:1.5px solid #7FBF97;border-radius:12px;padding:.75rem .9rem;margin-top:.6rem;font-size:16px}
+  details{margin:.4rem 0} summary{cursor:pointer;font-weight:700;padding:.3rem 0}
+  .todo label{display:flex;gap:8px;font-weight:400;font-size:15px;margin:.3rem 0;color:var(--ink)}
+  .todo input{width:20px;height:20px;margin-top:4px}
+  .ph td{height:2.4rem}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#F1F4F9;border:1px solid var(--line);border-radius:8px;padding:.5rem .6rem;white-space:pre-wrap;word-break:break-all;display:block}
+  @media print{.noprint,.back,.btn{display:none!important}.header{background:#fff!important;color:#000!important;padding:.4rem}body{background:#fff}.card{break-inside:avoid;border-top-width:1px}}
+</style>
+</head>
+<body>
+<div class="header"><h1>📘 網站接手手冊</h1><p>給「一般幹部」看：不用會寫程式，也能接手維護與守住帳號</p></div>
+<main>
+  <a class="back" href="union.html">‹ 回幹部功能表</a>
+
+  <div class="card" style="margin-top:.8rem">
+    <h2>先看這裡（30 秒）</h2>
+    <div class="big">這個網站的製作者以後可能不在。這份手冊讓<b>一般幹部</b>也能：① 知道網站由哪些東西組成 ② 知道哪些事自己能做 ③ 知道哪些事要找人 ④ 把帳號與權限守住。</div>
+    <div class="warn">⚠️ <b>這份手冊不放任何密碼。</b>密碼寫在「紙本」上，密封交給理事長保管（見第 4 節）。</div>
+    <button class="btn o noprint" type="button" onclick="window.print()" style="margin-top:.4rem">🖨 列印這份手冊</button>
+  </div>
+
+  <div class="card">
+    <h2>1　網站由哪些東西組成</h2>
+    <table>
+      <tr><th>東西</th><th>做什麼</th><th>在哪裡</th></tr>
+      <tr><td>網站本體</td><td>所有頁面（首頁、幹部專區、收據…）</td><td>GitHub 專案 <code>kvgheu512-oss/union-guide</code>；推上去就自動上線（GitHub Pages）</td></tr>
+      <tr><td>工會 Google 帳號</td><td>工會 Gmail、寄信程式、取號試算表、申訴與入會表單</td><td>Google 帳號 <code>kvgheu512</code></td></tr>
+      <tr><td>寄信小程式</td><td>幫總務把收據用工會 Gmail 寄給會員</td><td>該 Google 帳號的 Apps Script（網址與寄信密碼在總務手機與紙本）</td></tr>
+      <tr><td>取號小程式＋試算表</td><td>發收據編號（115-001…），避免撞號</td><td>該 Google 帳號的試算表「工會收據取號」＋它的 Apps Script</td></tr>
+      <tr><td>幹部專區頁面鎖</td><td>擋住一般訪客進幹部頁</td><td>寫在網站頁面裡；<b>只是頁面鎖，不是高強度保護</b>，不要用它保護真正機密</td></tr>
+      <tr><td>印章圖檔</td><td>蓋在收據上</td><td>只存在理事長、總務各自的手機，不在網站上</td></tr>
+      <tr><td>會員個資</td><td>名冊、申請書</td><td>只存各人手機的瀏覽器，<b>不上傳</b></td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>2　一般幹部自己就能做的事（不用寫程式）</h2>
+    <table>
+      <tr><th>想做什麼</th><th>怎麼做</th></tr>
+      <tr><td>改幹部名單、聯絡資料</td><td>打開「基本資料中心」→ 修改 → 按「<b>儲存與發布</b>」。</td></tr>
+      <tr><td>換總務</td><td>照「<a href="fin-setup.html">總務第一次設定</a>」最下面的「換總務時」做：舊總務匯出對帳表、換通行碼與寄信密碼、新總務用示範模式練習。</td></tr>
+      <tr><td>開收據、寄收據、對帳</td><td>總務照「<a href="fin-desk.html">總務工作台</a>」做；對帳用收據頁的「對帳查詢」。</td></tr>
+      <tr><td>印章換新</td><td>理事長照「<a href="seal-guide.html">把印章圖檔交給總務</a>」，總務照「<a href="seal-receive.html">接收印章圖檔</a>」。</td></tr>
+    </table>
+    <div class="note">這些頁面都有一步一步的說明。其他需要「改頁面內容或功能」的事，要找人幫忙（第 3 節）。</div>
+  </div>
+
+  <div class="card">
+    <h2>3　需要改程式時怎麼辦</h2>
+    <div class="big" style="font-size:16px">一般幹部<b>不用自己改程式</b>。需要改的時候，請有 GitHub 權限的人（志工、工程師，或用 AI 助手協助）做，並給他三樣東西：</div>
+    <div class="note" style="font-size:14.5px;color:var(--ink)">① GitHub 專案的權限（第 4 節的清單）。② 這份手冊。③ 專案根目錄的 <code>CLAUDE.md</code>（製作者留下的開發守則與踩雷紀錄）。</div>
+    <div class="tip"><b>可以直接貼給 AI 助手（如 Claude Code）的第一句話：</b>
+      <span class="mono">請先完整閱讀專案根目錄的 CLAUDE.md 與 handover.html，再依我的需求修改。規則：版號只能用 ./bump.sh；commit 訊息用中文；不要把任何密碼、通行碼、印章圖寫進程式或專案；官方表單的版面不可自行改動。改完先說明改了什麼，我確認後再推到 main。</span></div>
+    <div class="note">每次改完都會自動上線，所以<b>改之前先講清楚要改什麼</b>，改完請對方示範給你看。</div>
+  </div>
+
+  <div class="card">
+    <h2>4　帳號與權限備份清單（請印出來，紙本填寫）</h2>
+    <div class="warn">⚠️ <b>密碼、通行碼、救援碼寫在紙本上，密封交給理事長。不要寫在這個網頁、不要放雲端文件、不要用 LINE 群組。</b>下表只記「誰保管、備份放哪」，不寫密碼本身。</div>
+    <table class="ph">
+      <tr><th>項目</th><th>主要保管人</th><th>備份保管人</th><th>紙本放哪</th></tr>
+      <tr><td>GitHub 專案權限（要有第二位 Owner）</td><td></td><td></td><td></td></tr>
+      <tr><td>Google 帳號（備用信箱、備用手機已設定？）</td><td></td><td></td><td></td></tr>
+      <tr><td>Apps Script ／試算表已「共用」給誰</td><td></td><td></td><td></td></tr>
+      <tr><td>幹部專區通行碼</td><td></td><td></td><td></td></tr>
+      <tr><td>收據取號通行碼</td><td></td><td></td><td></td></tr>
+      <tr><td>寄信密碼</td><td></td><td></td><td></td></tr>
+      <tr><td>GitHub／Google 的雙重驗證救援碼</td><td></td><td></td><td></td></tr>
+    </table>
+    <div class="note">日期：＿＿＿＿＿　填表人：＿＿＿＿＿　理事長簽收：＿＿＿＿＿</div>
+    <div class="tip">這張表的重點：<b>每一列的「備份保管人」都不能空白，而且不能是同一個人。</b>只要有一列只有一個人知道，那一項就是風險。</div>
+  </div>
+
+  <div class="card">
+    <h2>5　出事時怎麼辦</h2>
+    <table>
+      <tr><th>狀況</th><th>先做什麼</th></tr>
+      <tr><td>懷疑密碼或網址外流</td><td>① 換取號通行碼與寄信密碼（照「總務第一次設定」最下面的步驟）② 通知理事長 ③ 幹部專區通行碼要換，需要有 GitHub 權限的人改程式。</td></tr>
+      <tr><td>網站被改壞了</td><td>找有 GitHub 權限的人，到專案的提交紀錄把最近一次改動「退回」（Revert）。</td></tr>
+      <tr><td>Google 帳號被鎖、登入不了</td><td>用備用信箱、備用手機做帳號救援；救援碼在紙本。</td></tr>
+      <tr><td>收據編號好像重複了</td><td>停止開收據，打開收據頁「對帳查詢」，看稽核有沒有紅字，截圖給理事長與負責幹部。</td></tr>
+      <tr><td>印章圖外流</td><td>立刻通知理事長；必要時換新的章圖，重新交給總務。</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>6　交接前的演練（建議做一次）</h2>
+    <div class="note" style="font-size:14.5px;color:var(--ink)">在製作者還在的時候，讓接手的幹部親手做完下面 4 件事，能抓出手冊漏掉的地方：<br>
+    ☐ 用「基本資料中心」改一個幹部名字並發布，再改回來。<br>
+    ☐ 用「示範模式」開一張收據並模擬寄信。<br>
+    ☐ 照第 5 節，演練一次「換取號通行碼」。<br>
+    ☐ 把第 4 節的表格填完，紙本交給理事長。</div>
+  </div>
+</main>
+<script src="org.js" defer></script>
+<script src="common.js" defer></script>
+</body></html>
