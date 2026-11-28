@@ -103,6 +103,7 @@
   <div class="card">
     <h2>② 印章（只存在這台手機，不會上傳）</h2>
     <div class="note" style="margin-top:0">請上傳<b>本會自己的印章圖片</b>（去背 PNG 最好；圖片邊緣別留太多空白）。印章只存在這支手機，<b>不會放到網站或網路上</b>，避免被盜用。理事長章、總務章是個人小章，工會章是官印，<b>官印會印得比較大</b>，下面可以微調。</div>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:14px;margin:.5rem 0"><input type="checkbox" id="sealRmBg" checked style="width:20px;height:20px"> 拍照／掃描的章：上傳時自動去除白底（已是透明背景的圖不受影響）</label>
     <div id="seals"></div>
   </div>
 
@@ -332,6 +333,9 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   var HINT={chair:"個人小章",fin:"個人小章",union:"工會官印（比個人章大）"};
   function getSeal(k){ try{ return localStorage.getItem(SKEY+k)||""; }catch(e){ return ""; } }
   function sealScale(k){ try{ var v=+localStorage.getItem(ZKEY+k); return v>=40&&v<=140?v:100; }catch(e){ return 100; } }
+  function removeWhiteSeal(img,maxW){ var sc=Math.min(1,maxW/img.width), w=Math.round(img.width*sc), h=Math.round(img.height*sc), c=document.createElement("canvas"); c.width=w; c.height=h; var x=c.getContext("2d"); x.drawImage(img,0,0,w,h);
+    var d=x.getImageData(0,0,w,h), p=d.data; for(var i=0;i<p.length;i+=4){ if(p[i+3]<10) continue; var mn=Math.min(p[i],p[i+1],p[i+2]), a=(mn>=235)?0:Math.min(255,Math.round((255-mn)*2.1)); p[i+3]=Math.round(a*p[i+3]/255); }
+    x.putImageData(d,0,0); return c.toDataURL("image/png"); }
   function renderSeals(){
     var box=$("seals"); box.innerHTML="";
     SEALS.forEach(function(s){
@@ -344,7 +348,9 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
         (has?'<div style="display:flex;align-items:center;gap:10px;margin-top:.55rem"><span style="font-size:12.5px;color:var(--ink-mid);flex:0 0 auto">印出大小</span><input type="range" min="40" max="140" step="5" value="'+sc+'" style="flex:1;padding:0"><b style="font-size:13px;width:44px;text-align:right">'+sc+'%</b><button type="button" style="border:0;background:none;color:#C0392B;font-size:13px;cursor:pointer;flex:0 0 auto">清除</button></div>':'');
       var inp=row.querySelector('input[type=file]'), clr=row.querySelector('button'), rng=row.querySelector('input[type=range]');
       inp.addEventListener("change",function(){ var f=inp.files&&inp.files[0]; if(!f) return; if(f.size>1500000){ alert("圖片太大（超過 1.5MB），請先縮小再上傳。"); return; }
-        var r=new FileReader(); r.onload=function(){ try{ localStorage.setItem(SKEY+k,r.result); }catch(e){ alert("存不進這支手機，請換較小的圖片。"); } renderSeals(); }; r.readAsDataURL(f); });
+        var r=new FileReader(); r.onload=async function(){ var out=r.result;
+          if($("sealRmBg")&&$("sealRmBg").checked){ var im=await loadImg(r.result); if(im) out=removeWhiteSeal(im,700); }
+          try{ localStorage.setItem(SKEY+k,out); }catch(e){ alert("存不進這支手機，請換較小的圖片。"); } renderSeals(); }; r.readAsDataURL(f); });
       if(clr) clr.addEventListener("click",function(){ try{ localStorage.removeItem(SKEY+k); localStorage.removeItem(ZKEY+k); }catch(e){} renderSeals(); });
       if(rng) rng.addEventListener("input",function(){ try{ localStorage.setItem(ZKEY+k,rng.value); }catch(e){} rng.nextElementSibling.textContent=rng.value+"%"; });
       box.appendChild(row);
