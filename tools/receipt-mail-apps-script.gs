@@ -22,24 +22,49 @@ var ORG_NAME = "高雄榮總企業工會";
 var MAX_PER_DAY = 90;   // 保守值，避免撞到 Gmail 上限
 
 function doGet(e) {
-  // 網址後面加 ?last=1 可以看「最近一次寄信的結果」（排查用，不含收件人資料）
+  // ?last=1 看最近一次；?log=1 看最近 20 次紀錄（時間、成功與否、原因、收據編號；不含收件人資料）
+  var props = PropertiesService.getScriptProperties();
+  if (e && e.parameter && e.parameter.log) {
+    return ContentService.createTextOutput(props.getProperty("log") || "[]").setMimeType(ContentService.MimeType.JSON);
+  }
   if (e && e.parameter && e.parameter.last) {
-    var last = PropertiesService.getScriptProperties().getProperty("last") || JSON.stringify({ msg: "還沒有任何寄信紀錄" });
+    var last = props.getProperty("last") || JSON.stringify({ msg: "還沒有任何寄信紀錄" });
     return ContentService.createTextOutput(last).setMimeType(ContentService.MimeType.JSON);
   }
   return ContentService.createTextOutput(JSON.stringify({ ok: true, msg: "此服務只接受收據寄信 POST" })).setMimeType(ContentService.MimeType.JSON);
 }
 
-function record(out) {
-  var t = Utilities.formatDate(new Date(), "Asia/Taipei", "MM/dd HH:mm:ss");
-  PropertiesService.getScriptProperties().setProperty("last", JSON.stringify({ time: t, ok: !!out.ok, err: out.err || "" }));
+// 記一筆紀錄（失敗也不會讓整支程式跟著失敗）
+function record(out, stage, no) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var t = Utilities.formatDate(new Date(), "Asia/Taipei", "MM/dd HH:mm:ss");
+    var one = { time: t, ok: !!out.ok, err: out.err || "", stage: stage || "", no: no || "" };
+    props.setProperty("last", JSON.stringify(one));
+    var arr = []; try { arr = JSON.parse(props.getProperty("log") || "[]"); } catch (x) {}
+    arr.unshift(one); if (arr.length > 20) arr.length = 20;
+    props.setProperty("log", JSON.stringify(arr));
+  } catch (x) {}
 }
 
 function doPost(e) {
-  var out;
-  try { out = send(JSON.parse(e.postData.contents)); }
-  catch (err) { out = { ok: false, err: String(err && err.message || err) }; }
-  record(out);
+  var out = { ok: false, err: "未知錯誤" }, stage = "開始", no = "";
+  var lock = LockService.getScriptLock();
+  try {
+    stage = "取鎖";
+    lock.waitLock(20000);                       // 一次只處理一封，避免同時寫入打架
+    stage = "解析";
+    var body = JSON.parse(e.postData.contents);
+    no = String(body && body.no || "");
+    stage = "寄信";
+    out = send(body);
+    stage = "完成";
+  } catch (err) {
+    out = { ok: false, err: "［" + stage + "］" + String(err && err.message || err) };
+  } finally {
+    try { lock.releaseLock(); } catch (x) {}
+  }
+  record(out, stage, no);
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
