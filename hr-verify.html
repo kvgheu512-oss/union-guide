@@ -54,7 +54,8 @@
   <div class="card step">
     <h2><span class="num">1</span>有 Excel 名單的人：產生雜湊清單</h2>
     <div class="note" style="margin-top:0">在 Excel 選取「員編、姓名、單位」三欄（含標題列）→ 複製 → 貼到下面。<b>名單不會上傳，只在這支手機計算。</b></div>
-    <textarea id="src" rows="5" style="width:100%;font-size:14px;padding:.6rem;border:1.5px solid var(--line);border-radius:10px" placeholder="員編　姓名　單位（貼上含標題列）"></textarea>
+    <textarea id="src" rows="5" style="width:100%;font-size:14px;padding:.6rem;border:1.5px solid var(--line);border-radius:10px" placeholder="員編　姓名　單位　（選填）舊員編　——貼上含標題列"></textarea>
+    <div class="note">如果有人換過員編（例如轉正職），在 Excel 多加一欄「<b>舊員編</b>」，新舊員編都會被認得。</div>
     <label>密語（自己想一組，要私下告訴核對的人）</label>
     <input type="text" id="pass1" autocomplete="off" style="width:100%;padding:.55rem .65rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px">
     <label>名單月份</label><input type="month" id="mon" style="width:100%;padding:.55rem .65rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px">
@@ -71,6 +72,16 @@
     <button class="btn g" id="imp" type="button">匯入</button>
     <div id="impMsg" class="note"></div>
     <div id="cur" class="note"></div>
+  </div>
+
+  <div class="card">
+    <h2>🔁 員編變更對照（轉正職換員編時用）</h2>
+    <div class="note" style="margin-top:0">同一個人換了員編，把<b>舊、新員編</b>記在這裡，之後核對、對應名冊時就會視為同一人。也可以在名冊編輯時直接改員編，舊的會自動留著。</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><input type="text" id="aOld" placeholder="舊員編" style="padding:.55rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px"><input type="text" id="aNew" placeholder="新員編" style="padding:.55rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px"></div>
+    <input type="text" id="aNote" placeholder="備註（選填，例如轉正職日期；不要寫姓名也可以）" style="width:100%;margin-top:6px;padding:.55rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px">
+    <button class="btn g" id="aAdd" type="button">＋ 記下這組對照</button>
+    <div id="aList"></div>
+    <div class="note">這份對照只存在這支手機，<b>不上傳</b>。</div>
   </div>
 
   <div class="card step">
@@ -90,9 +101,9 @@
   $("mk").addEventListener("click",async function(){
     var rs=parse($("src").value), m=$("mkMsg"), pass=$("pass1").value; m.style.color="#C0392B";
     if(!pass||pass.length<6){ m.textContent="密語至少 6 個字。"; return; } if(rs.length<2){ m.textContent="請貼上含標題列的名單。"; return; }
-    var h=rs[0], iE=h.findIndex(function(x){return /員編|工號|員工/.test(x);}), iN=h.findIndex(function(x){return /姓名|名字/.test(x);}), iD=h.findIndex(function(x){return /單位|部門|科/.test(x);});
+    var h=rs[0], iE=h.findIndex(function(x){return /員編|工號|員工/.test(x);}), iN=h.findIndex(function(x){return /姓名|名字/.test(x);}), iD=h.findIndex(function(x){return /單位|部門|科/.test(x);}), iO=h.findIndex(function(x){return /舊員編|原員編|前員編|舊工號/.test(x);});
     if(iN<0){ m.textContent="標題列要有「姓名」欄。"; return; }
-    var rows=rs.slice(1).map(function(r){ return {emp:iE>=0?r[iE]:"",name:r[iN]||"",dept:iD>=0?r[iD]:""}; }).filter(function(r){return r.name||r.emp;});
+    var rows=rs.slice(1).map(function(r){ return {emp:iE>=0?r[iE]:"",name:r[iN]||"",dept:iD>=0?r[iD]:"",old:iO>=0?String(r[iO]||"").split(/[、;；\/ ]+/).filter(Boolean):[]}; }).filter(function(r){return r.name||r.emp;});
     var list=await H.build(pass,rows); var txt="# EBN-HR "+$("mon").value+" "+rows.length+"人\n"+list.join("\n");
     $("out").value=txt; $("out").style.display="block"; $("cpOut").style.display="block"; m.style.color="#0F5C36"; m.textContent="✅ "+rows.length+" 人，產生 "+list.length+" 筆雜湊。這份清單看不出姓名與員編；密語請另外私下告訴核對的人。"; });
   $("cpOut").addEventListener("click",function(){ var t=$("out"); t.select(); try{ navigator.clipboard.writeText(t.value); }catch(e){ document.execCommand("copy"); } $("cpOut").textContent="✅ 已複製"; });
@@ -106,6 +117,11 @@
     var pass=$("pass2").value, o=$("qOut"); if(!pass){ o.innerHTML='<div class="warn">請輸入密語。</div>'; return; }
     var r=await H.check(pass,$("qe").value,$("qn").value,$("qd").value);
     o.innerHTML=r.st==="nolist"?'<div class="warn">還沒匯入雜湊清單。</div>':r.st==="ok"?'<div class="tip" style="background:#EAF6EE;border-color:#7FBF97;color:#0F5C36">✅ 在名單上（依'+r.by+'比對）</div>':r.st==="mismatch"?'<div class="warn">⚠️ 這個員編在名單上，但<b>姓名對不上</b>，請人工確認。</div>':'<div class="warn">❌ 名單上查無此人（可能密語打錯、單位寫法不同、或名單不是最新）。</div>'; });
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function showAlias(){ var l=H.aliasList(); $("aList").innerHTML=l.length?l.map(function(x,i){ return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #EEF1F4;padding:.3rem 0;font-size:14px"><span>'+x.ids.map(esc).join(" ＝ ")+(x.note?"　（"+esc(x.note)+"）":"")+'</span><button type="button" data-d="'+i+'" style="border:0;background:#eee;border-radius:6px;padding:3px 9px">✕</button></div>'; }).join(""):'<div class="note">還沒有對照。</div>';
+    Array.prototype.forEach.call($("aList").querySelectorAll("button[data-d]"),function(b){ b.addEventListener("click",function(){ if(confirm("刪除這組對照？")){ H.removeAlias(+b.getAttribute("data-d")); showAlias(); } }); }); }
+  $("aAdd").addEventListener("click",function(){ if(!H.addAlias($("aOld").value,$("aNew").value,$("aNote").value.trim())){ alert("請填兩個不同的員編。"); return; } $("aOld").value=""; $("aNew").value=""; $("aNote").value=""; showAlias(); });
+  showAlias();
   showCur();
 })();
 </script>

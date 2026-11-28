@@ -625,6 +625,26 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     const deps = await p.$$eval('#bankTbl tr:not(:first-child)', trs => trs.map(tr => tr.querySelectorAll('td')[2].textContent + '|' + tr.querySelector('input[data-am]').value));
     (mo === '4' && deps.length === 1 && deps[0] === '34567|4750') ? ok('同名王同用員編A003認出（補4個月）；CSV 讀存入、略過提款') : bad('csv-dupname', JSON.stringify([mo, deps])); });
 
+  await T('員編會變（轉正職）：名冊改員編留舊號、雜湊清單可含舊員編、手動對照也認得', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.setItem('ebn_empalias_v1', '[]'); localStorage.setItem('roster_members_v1', JSON.stringify([{ id: 'r1', name: '王小', no: 'B100', dept: '內科', status: 'active', join: '2026-03', feeTo: '2026-08' }])); } catch (e) {} });
+    p.on('dialog', d => { try { d.accept(); } catch (e) {} });
+    await p.goto(BASE + 'roster.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(900);
+    await p.click('button[data-act=edit]'); await p.waitForTimeout(200); await p.fill('#f-no', 'A200'); await p.click('#f-save'); await p.waitForTimeout(250);
+    const m = await p.evaluate(() => JSON.parse(localStorage.getItem('roster_members_v1'))[0]);
+    await p.goto(BASE + 'hr-verify.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(400);
+    await p.fill('#src', '員編\t姓名\t單位\t舊員編\nA200\t王小\t內科\tB100\nA400\t趙丙\t藥劑\t'); await p.fill('#pass1', 'secret99'); await p.click('#mk'); await p.waitForTimeout(450);
+    await p.fill('#inp', await p.inputValue('#out')); await p.click('#imp');
+    const q = async (e, n) => { await p.fill('#pass2', 'secret99'); await p.fill('#qe', e); await p.fill('#qn', n); await p.fill('#qd', ''); await p.click('#q'); await p.waitForTimeout(250); return (await p.textContent('#qOut')).includes('在名單上'); };
+    const oldOk = await q('B100', '王小'); const before = await q('C5', '趙丙');
+    await p.fill('#aOld', 'C5'); await p.fill('#aNew', 'A400'); await p.click('#aAdd'); await p.waitForTimeout(150); const after = await q('C5', '趙丙');
+    (m.no === 'A200' && JSON.stringify(m.noOld) === '["B100"]' && oldOk && !before && after) ? ok('名冊留舊員編；清單含舊員編可認；手動對照後 C5=A400 也認得') : bad('emp-change', JSON.stringify([m.no, m.noOld, oldOk, before, after])); });
+  await T('收款匯入：表上員編與名冊不同→提示「換過員編？」，點了記為同一人', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.setItem('ebn_empalias_v1', '[]'); localStorage.setItem('roster_members_v1', JSON.stringify([{ id: 'r1', name: '王小', no: 'A200', noOld: ['B100'], dept: '內科', status: 'active', join: '2026-03', feeTo: '2026-08' }, { id: 'r2', name: '甲甲', no: 'A001', dept: '洗腎室', status: 'active', join: '2026-03', feeTo: '2026-08' }])); } catch (e) {} });
+    p.on('dialog', d => { try { d.accept(); } catch (e) {} });
+    await p.goto(BASE + 'pay-import.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(500);
+    await p.fill('#raw', '員工編號\t名字\t單位\t2026\nB100\t王小\t內科\t★\nZ999\t甲甲\t洗腎室\t★'); await p.click('#read'); await p.fill('#roc', '115'); await p.click('#go'); await p.waitForTimeout(250);
+    const btns = await p.locator('button[data-al]').count(); const viaOld = (await p.$$eval('#tbl tr:not(:first-child)', trs => trs.map(tr => tr.querySelector('td:nth-child(2)').textContent)))[0].includes('名冊有');
+    await p.click('button[data-al]'); await p.waitForTimeout(200); const al = await p.evaluate(() => JSON.parse(localStorage.getItem('ebn_empalias_v1')).map(x => x.ids.join('=')).join(','));
+    (btns === 1 && viaOld && al === 'a001=z999') ? ok('舊員編 B100 認得王小；Z999≠A001 出現提示，點後記成同一人') : bad('emp-diff', JSON.stringify([btns, viaOld, al])); });
+
   console.log('\n================= 總結 =================');
   console.log('PASS: ' + pass + '   FAIL: ' + fail);
   if (fails.length) { console.log('--- 失敗項目 ---'); fails.forEach(f => console.log(' • ' + f)); }

@@ -455,7 +455,7 @@ function visible(){
   else if(filter==='fee80') list=list.filter(m=>m.join && m.join<FOUND_DATE);
   else if(filter==='fee90') list=list.filter(m=>m.join && m.join>=FOUND_DATE && m.join<=NINETY_DEADLINE);
   else if(filter!=='all') list=list.filter(m=>m.status===filter);
-  if(q){ const k=q.toLowerCase(); list=list.filter(m=>((m.name||'')+(m.dept||'')+(m.no||'')+(m.title||'')+(m.payCode||'')).toLowerCase().includes(k)); }
+  if(q){ const k=q.toLowerCase(); list=list.filter(m=>((m.name||'')+(m.dept||'')+(m.no||'')+((m.noOld||[]).join(''))+(m.title||'')+(m.payCode||'')).toLowerCase().includes(k)); }
   const order={applicant:0,active:1,suspended:2,left:3};
   list.sort((a,b)=>(order[a.status]-order[b.status])||(a.name||'').localeCompare(b.name||'','zh-Hant'));
   return list;
@@ -477,7 +477,7 @@ function render(){
   if(!list.length){ box.innerHTML=feeNote+'<div class="empty">沒有符合的會員。<br>按「＋ 新增會員／申請」開始建立名冊。</div>'; return; }
   box.innerHTML=feeNote+list.map(m=>{
     const owe=isOwe(m);
-    const sub=[m.dept,m.title,m.no].filter(Boolean).map(esc).join('　');
+    const sub=[m.dept,m.title,m.no,(m.noOld&&m.noOld.length?'舊員編 '+m.noOld.join('、'):'')].filter(Boolean).map(esc).join('　');
     const feeTxt=m.status==='active'?`<span class="pill fee ${owe?'owe':''}">${owe?'欠費':'會費'+(m.feeTo?' 至 '+m.feeTo:'正常')}</span>`:'';
     const approve=m.status==='applicant'?`<button class="ok" data-act="approve" data-id="${m.id}">✓ 核准入會</button>`:'';
     const pending=m.status==='applicant';
@@ -687,7 +687,8 @@ $('f-save').addEventListener('click',()=>{
     phone:$('f-phone').value.trim(),lineId:$('f-line').value.trim(),email:$('f-email').value.trim(),note:$('f-note').value.trim(),
     pubOfficial:$('f-pubofficial').checked};
   const id=$('f-id').value;
-  if(id){ Object.assign(members.find(x=>x.id===id),data); } else { members.push(Object.assign({id:uid()},data)); }
+  if(id){ const cur=members.find(x=>x.id===id); if(cur&&cur.no&&data.no&&String(cur.no).trim()!==String(data.no).trim()){ data.noOld=Array.from(new Set((cur.noOld||[]).concat([String(cur.no).trim()]))); }   // 員編改了（例如轉正職）：舊員編留著，之後仍認得是同一人
+    Object.assign(cur,data); } else { members.push(Object.assign({id:uid()},data)); }
   save(); $('form').classList.remove('show'); render(); toast('已儲存');
 });
 
