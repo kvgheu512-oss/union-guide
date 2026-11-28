@@ -75,6 +75,11 @@
 - 測試現有 81 項（含電子收據防重號／一人一號／示範模式／取號隔離／印章交接）。新功能照 `await T(...)` 格式加進 `tests/e2e.cjs`。
 - 沙箱本機跑法：`PW_CORE=playwright CHROME="" bash tests/run.sh`（沙箱的 playwright 路徑與 CI 不同）。
 
+## 電子收據防偽與稽核（11/28）
+- **第一層（流程）**：收據可「作廢」（必填原因；編號永不重用；入帳核對碼可重開；作廢不計入合計）；每月由監事稽核（章程：每月由理事會編製會計月報並由監事稽核）→ `audit-monthly.html`（匯入對帳表 CSV、自動找跳號／重複編號／重複核對碼／同人同年多張、對存摺逐筆打勾、記漏開款項、查驗單張收據、產生可簽名月報告）；監事教學 `sup-desk.html`；收據信內文加「工會不會以 Email 要求另外匯款」。
+- **第二層（部分）**：只做「幹部端離線查驗」（audit-monthly 第 5 步，比對匯入的對帳表）。**沒有**做公開查驗頁／驗證碼／QR，那需要把收據編號日期金額寫到後端（取號 Apps Script 要再部署）——使用者尚未要求。
+- 對帳表 CSV 欄位順序是 audit-monthly 解析的依據：收據編號、日期、繳款人、金額、繳費方式、開立時間、補寄次數、入帳核對碼、同年度第幾筆、狀態、作廢原因。改欄位名要同步改 audit-monthly.html。
+
 ## 測試（沙箱）
 CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http.server`＋Playwright：chrome=`/opt/pw-browsers/chromium-1194/chrome-linux/chrome`，playwright-core=`/opt/node22/lib/node_modules/playwright/node_modules/playwright-core`。
 **自動化測試：`bash tests/run.sh`**（自動開伺服器→跑端對端→收尾；全過 exit 0、有錯 exit 1）。改完程式想確認沒弄壞別頁就重跑它；新增測試在 `tests/e2e.cjs` 照 `await T(...)` 格式加。⚠️ 別用 `pkill`（會殺掉自己的 shell→exit 144）；要換埠用 `PORT=8170 bash tests/run.sh`。

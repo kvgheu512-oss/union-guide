@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<script src="cadre-gate.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1A3A6B">
+<title>每月對帳檢查（監事・總務）｜高榮企業工會</title>
+<style>
+  :root{--navy:#1A3A6B;--navy-deep:#122A4F;--ink:#1A1A1A;--soft:#666;--bg:#F4F6FA;--card:#fff;--line:#D8E0EC;--green:#1A7A4A;--red:#C0392B;--gold:#FEF9E7;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.8;-webkit-text-size-adjust:100%}
+  .header{background:linear-gradient(160deg,#1A3A6B,#122A4F);color:#fff;padding:1.6rem 1.2rem 1.3rem;text-align:center}
+  .header h1{font-size:20px}.header p{font-size:13px;opacity:.92;margin-top:4px}
+  main{max-width:640px;margin:0 auto;padding:1rem 1rem 4rem}
+  .back{display:inline-block;margin:.8rem 0 0;font-size:14px;color:var(--navy);text-decoration:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.1rem;margin-bottom:1rem;border-top:4px solid var(--navy)}
+  .card h2{font-size:17px;color:var(--navy-deep);margin-bottom:.5rem}
+  .big{font-size:17px}
+  .note{font-size:13.5px;color:var(--soft);line-height:1.75;margin-top:.4rem}
+  .warn{background:#FDECEA;border:1px solid #F3C9C4;color:#7B1818;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .tip{background:var(--gold);border:1px solid #EAD67A;color:#5C4000;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:.6rem 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .dot{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#fff;margin-top:2px}
+  .ok{background:var(--green)}.no{background:var(--red)}.mid{background:#B7860B}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;background:var(--navy);color:#fff;border:0;border-radius:12px;padding:.85rem;font-weight:700;font-size:16px;cursor:pointer;margin-top:.7rem}
+  .btn.g{background:var(--green)}.btn.o{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+  .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:8px;flex:0 0 auto}
+  .step h2{display:flex;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin:.5rem 0}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#EAF0FA}
+  input[type=number],select{width:100%;padding:.6rem .7rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;background:#fff}
+  label{display:block;font-weight:700;font-size:14px;margin:.5rem 0 .2rem;color:var(--navy-deep)}
+  .res{background:#EAF6EE;border:1.5px solid #7FBF97;border-radius:12px;padding:.75rem .9rem;margin-top:.6rem;font-size:16px}
+  details{margin:.4rem 0} summary{cursor:pointer;font-weight:700;padding:.3rem 0}
+  .todo label{display:flex;gap:8px;font-weight:400;font-size:15px;margin:.3rem 0;color:var(--ink)}
+  .todo input{width:20px;height:20px;margin-top:4px}
+  .tbl{width:100%;border-collapse:collapse;font-size:13.5px;margin:.4rem 0}
+  .tbl th,.tbl td{border:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:middle}
+  .tbl th{background:#EAF0FA}
+  .tbl tr.void td{opacity:.5;text-decoration:line-through}
+  input[type=text],input[type=month],input[type=date]{width:100%;padding:.55rem .65rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;background:#fff}
+  .okb{background:#EAF6EE;border:1px solid #7FBF97;color:#0F5C36;border-radius:10px;padding:.55rem .7rem;margin:.35rem 0;font-size:14.5px}
+  .bdb{background:#FDECEA;border:1px solid #F3C9C4;color:#7B1818;border-radius:10px;padding:.55rem .7rem;margin:.35rem 0;font-size:14.5px}
+  .iob{background:#FFF6DD;border:1px solid #EAD67A;color:#5C4000;border-radius:10px;padding:.55rem .7rem;margin:.35rem 0;font-size:14.5px}
+  @media print{body.pr main>*:not(#reportCard){display:none!important}body.pr #reportCard{border:0}body.pr .noprint{display:none!important}}
+</style>
+</head>
+<body>
+<div class="header"><h1>🧾 每月對帳檢查</h1><p>監事・總務共用：收據對存摺，逐筆打勾，產生可簽名的月報告</p></div>
+<main>
+  <a class="back" href="union.html">‹ 回幹部功能表</a>
+
+  <div class="card" style="margin-top:.8rem">
+    <h2>先看這裡</h2>
+    <div class="big" style="font-size:16px">章程規定：<b>每月由理事會編製會計月報，並由監事稽核</b>。這一頁就是幫你把「收據」和「郵局存摺」逐筆對起來，並自動找出可疑的地方（跳號、重複、金額怪）。所有資料<b>只在這支手機上處理，不會上傳</b>。</div>
+    <div class="note">資料來源：總務在電子收據頁「對帳查詢」按「⬇ 匯出對帳表（CSV）」，用 LINE 私訊傳給監事。</div>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">1</span>選月份、匯入對帳表</h2>
+    <label>要稽核的月份</label><input type="month" id="mon">
+    <label>匯入總務傳來的對帳表（CSV 檔）</label><input type="file" id="csv" accept=".csv,text/csv,text/plain">
+    <div id="impMsg" class="note"></div>
+    <div class="tip">提醒：對帳表要<b>涵蓋整年度</b>（從 001 開始），系統才能檢查有沒有「跳號」。總務匯出時不要設日期篩選。</div>
+  </div>
+
+  <div class="card step" id="autoCard" style="display:none">
+    <h2><span class="num">2</span>自動檢查結果</h2>
+    <div id="auto"></div>
+  </div>
+
+  <div class="card step" id="bankCard" style="display:none">
+    <h2><span class="num">3</span>對存摺：逐筆打勾</h2>
+    <div class="big" style="font-size:15.5px">拿<b>郵局存摺（或網銀）本月入帳明細</b>，一筆一筆核對：存摺上<b>真的有這筆入帳、金額相符</b>，就在右邊打勾。現金筆不會出現在存摺，改核對收據簿與現金存根。</div>
+    <div id="bankTbl"></div>
+    <label>存摺本月「收據相關入帳」合計（元）</label><input type="text" id="bankTot" inputmode="numeric" placeholder="例：12750">
+    <div id="bankCmp"></div>
+  </div>
+
+  <div class="card step" id="extraCard" style="display:none">
+    <h2><span class="num">4</span>存摺有入帳、但收據清單裡沒有（漏開／未入帳說明）</h2>
+    <div class="note" style="margin-top:0">存摺上有一筆入帳，卻找不到對應的收據？記在這裡，之後請總務說明。</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><input type="date" id="exD"><input type="text" id="exA" inputmode="numeric" placeholder="金額"></div>
+    <input type="text" id="exN" placeholder="備註（例：對方姓名／匯款人）" style="margin-top:6px">
+    <button class="btn o" id="exAdd" type="button">＋ 加入這一筆</button>
+    <div id="exList"></div>
+  </div>
+
+  <div class="card step" id="verCard" style="display:none">
+    <h2><span class="num">5</span>查驗單張收據是否真的</h2>
+    <div class="note" style="margin-top:0">有會員拿一張收據圖給你看？輸入編號與金額，對照剛匯入的對帳表。</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><input type="text" id="vNo" placeholder="收據編號 例 115-001"><input type="text" id="vAmt" inputmode="numeric" placeholder="圖上金額"></div>
+    <button class="btn o" id="vGo" type="button">🔍 查驗</button>
+    <div id="vOut"></div>
+    <div class="note">限制：這只能確認「工會紀錄裡有沒有這張、金額是否相符」，不能證明對方手上那張圖沒被修改過其他地方（例如姓名、日期）。</div>
+  </div>
+
+  <div class="card step" id="repCard" style="display:none">
+    <h2><span class="num">6</span>完成並產生月報告</h2>
+    <label>稽核人（監事）姓名</label><input type="text" id="whoSup" placeholder="例：監事姓名">
+    <label>總務姓名</label><input type="text" id="whoFin" placeholder="例：總務姓名">
+    <button class="btn g" id="mkRep" type="button">📄 產生本月對帳報告</button>
+  </div>
+
+  <div class="card" id="reportCard" style="display:none"></div>
+</main>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  var fmt=function(n){ return Number(n||0).toLocaleString("en-US"); };
+  var ALL=[], RESEND={};
+  function parseCSV(text){
+    text=text.replace(/^\uFEFF/,""); var rows=[], row=[], cur="", q=false;
+    for(var i=0;i<text.length;i++){ var c=text[i];
+      if(q){ if(c==='"'){ if(text[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=c; }
+      else if(c==='"') q=true; else if(c===","){ row.push(cur); cur=""; }
+      else if(c==="\n"||c==="\r"){ if(c==="\r"&&text[i+1]==="\n") i++; row.push(cur); cur=""; if(row.length>1||row[0]!=="") rows.push(row); row=[]; }
+      else cur+=c; }
+    if(cur!==""||row.length){ row.push(cur); rows.push(row); } return rows; }
+  function loadCSV(text){
+    var rs=parseCSV(text); if(rs.length<2) throw new Error("檔案裡沒有資料");
+    var h=rs[0].map(function(x){return x.trim();}), ix=function(n){ return h.indexOf(n); };
+    var iNo=ix("收據編號"), iD=ix("日期"), iN=ix("繳款人"), iA=ix("金額"), iM=ix("繳費方式");
+    if(iNo<0||iD<0||iN<0||iA<0) throw new Error("看不出是『對帳表』格式，請用電子收據頁匯出的 CSV");
+    var iR=ix("入帳核對碼"), iNth=ix("同年度第幾筆"), iS=ix("狀態"), iWhy=ix("作廢原因"), iType=ix("類型"), iRe=ix("補寄次數");
+    var out=[], re={};
+    rs.slice(1).forEach(function(r){
+      if(iType>=0 && r[iType]==="補寄"){ re[r[iNo]]=(re[r[iNo]]||0)+1; return; }
+      var no=(r[iNo]||"").trim(); if(!no) return;
+      out.push({no:no,date:(r[iD]||"").trim(),name:(r[iN]||"").trim(),amt:+r[iA]||0,method:iM>=0?(r[iM]||"").trim():"",ref:iR>=0?(r[iR]||"").trim():"",nth:iNth>=0?(+r[iNth]||1):1,void:iS>=0&&r[iS]==="已作廢",why:iWhy>=0?(r[iWhy]||""):"",resends:iRe>=0?(+r[iRe]||0):(re[no]||0)});
+    });
+    if(!out.length) throw new Error("沒有讀到任何收據"); ALL=out; RESEND=re; }
+  var KEY=function(){ return "ebn_audit_"+$("mon").value; };
+  var ST={chk:{},bank:"",extra:[],sup:"",fin:"",done:0};
+  function loadST(){ try{ ST=JSON.parse(localStorage.getItem(KEY())||"null")||{chk:{},bank:"",extra:[],sup:"",fin:"",done:0}; }catch(e){ ST={chk:{},bank:"",extra:[],sup:"",fin:"",done:0}; } ST.chk=ST.chk||{}; ST.extra=ST.extra||[]; }
+  function saveST(){ try{ localStorage.setItem(KEY(),JSON.stringify(ST)); }catch(e){} }
+  function monthRows(){ var m=$("mon").value; return ALL.filter(function(r){ return (r.date||"").slice(0,7)===m; }); }
+  function yr(no){ var m=/^(\d+)-(\d+)$/.exec(no); return m?{y:+m[1],n:+m[2]}:null; }
+  function findings(){
+    var mr=monthRows(), act=ALL.filter(function(r){return !r.void;}), F=[], good=[];
+    // 跳號
+    var byY={}; ALL.forEach(function(r){ var p=yr(r.no); if(p){ (byY[p.y]=byY[p.y]||[]).push(p.n); } });
+    var gaps=[], startNot1=[]; Object.keys(byY).forEach(function(y){ var a=byY[y].sort(function(x,z){return x-z;}); if(a[0]>1) startNot1.push(y+"年從 "+a[0]+" 號開始"); var s={}; a.forEach(function(n){s[n]=1;}); for(var n=a[0];n<=a[a.length-1];n++){ if(!s[n]) gaps.push(y+"-"+("00"+n).slice(-3)); } });
+    if(gaps.length) F.push({t:"bad",h:"跳號："+gaps.join("、"),d:"這些編號沒有出現在對帳表。請總務說明：是作廢？還是取了號沒開？（作廢的收據應該在表裡標「已作廢」）"}); else good.push("編號連續，沒有跳號");
+    if(startNot1.length) F.push({t:"info",h:"對帳表不是從 001 開始（"+startNot1.join("；")+"）",d:"可能只匯出了部分，跳號檢查不完整。"});
+    // 重複
+    var cn={}; ALL.forEach(function(r){ cn[r.no]=(cn[r.no]||0)+1; }); var d1=Object.keys(cn).filter(function(k){return cn[k]>1;});
+    if(d1.length) F.push({t:"bad",h:"重複的收據編號："+d1.join("、"),d:"同一個編號出現兩次，不應該發生。"}); else good.push("沒有重複編號");
+    var cr={}; act.forEach(function(r){ if(r.ref){ var k=r.ref.replace(/\s+/g,"").toLowerCase(); cr[k]=(cr[k]||0)+1; } }); var d3=Object.keys(cr).filter(function(k){return cr[k]>1;});
+    if(d3.length) F.push({t:"bad",h:"重複的入帳核對碼："+d3.join("、"),d:"同一筆入帳開了兩張以上收據。"}); else good.push("沒有重複的入帳核對碼");
+    var noref=act.filter(function(r){return !r.ref;}); if(noref.length) F.push({t:"info",h:"有 "+noref.length+" 張沒有入帳核對碼："+noref.slice(0,8).map(function(r){return r.no;}).join("、"),d:"舊版收據沒有這個欄位，可略過；新收據應該都有。"});
+    // 同年度多張
+    var bn={}; act.forEach(function(r){ var p=yr(r.no), k=r.name+"@"+(p?p.y:0); (bn[k]=bn[k]||[]).push(r.no); }); var multi=Object.keys(bn).filter(function(k){return bn[k].length>1;});
+    if(multi.length) F.push({t:"info",h:"同一人同一年度多張收據（補繳或需確認是否烏龍）："+multi.map(function(k){return k.split("@")[0]+" "+bn[k].join("/");}).join("；"),d:"請核對存摺，確認是兩筆不同的入帳。"});
+    // 金額
+    var odd=mr.filter(function(r){return !r.void && r.amt%250!==0;}); if(odd.length) F.push({t:"info",h:"金額不是 250 的倍數："+odd.map(function(r){return r.no+" NT$"+fmt(r.amt);}).join("、"),d:"收費是入會費1,250＋每月250，不是倍數的可能有折扣或調整，請確認。"});
+    var cash=mr.filter(function(r){return !r.void && /現金/.test(r.method);}); if(cash.length) F.push({t:"info",h:"本月現金 "+cash.length+" 筆，合計 NT$ "+fmt(cash.reduce(function(a,r){return a+r.amt;},0)),d:"現金不會出現在存摺，請核對收據簿與當天存入帳戶的紀錄。"});
+    var re=mr.filter(function(r){return r.resends>0;}); if(re.length) F.push({t:"info",h:"本月有補寄："+re.map(function(r){return r.no+"×"+r.resends;}).join("、"),d:"補寄次數異常多時，請問總務原因。"});
+    var vd=mr.filter(function(r){return r.void;}); if(vd.length) F.push({t:"info",h:"本月作廢 "+vd.length+" 張："+vd.map(function(r){return r.no+"（"+r.why+"）";}).join("、"),d:"請確認作廢原因合理，且有另外開新收據取代（如有繳費）。"});
+    return {F:F,good:good,mr:mr};
+  }
+  function renderAuto(){
+    var R=findings(), h="";
+    h+=R.F.map(function(f){ return '<div class="'+(f.t==="bad"?"bdb":"iob")+'">'+(f.t==="bad"?"⚠️ ":"ℹ️ ")+'<b>'+esc(f.h)+'</b><div class="note" style="margin:.2rem 0 0;color:inherit">'+esc(f.d)+'</div></div>'; }).join("");
+    h+=R.good.map(function(g){ return '<div class="okb">✅ '+esc(g)+'</div>'; }).join("");
+    $("auto").innerHTML=h; return R; }
+  function renderBank(){
+    var mr=monthRows(), rows=mr.map(function(r){ var cash=/現金/.test(r.method);
+      return '<tr class="'+(r.void?"void":"")+'"><td>'+esc(r.no)+'</td><td>'+esc(r.name)+'</td><td style="text-align:right">'+fmt(r.amt)+'</td><td>'+esc(r.method)+'</td><td>'+(r.void?"作廢":'<input type="checkbox" data-c="'+esc(r.no)+'" style="width:22px;height:22px" '+(ST.chk[r.no]?"checked":"")+'>')+'</td></tr>'; }).join("");
+    $("bankTbl").innerHTML=mr.length?'<table class="tbl"><tr><th>編號</th><th>繳款人</th><th>金額</th><th>方式</th><th>存摺/存根有</th></tr>'+rows+'</table>':'<div class="iob">這個月份沒有收據。</div>';
+    Array.prototype.forEach.call($("bankTbl").querySelectorAll("input[data-c]"),function(c){ c.addEventListener("change",function(){ ST.chk[c.getAttribute("data-c")]=c.checked; saveST(); cmp(); }); });
+    $("bankTot").value=ST.bank||""; cmp(); }
+  function cmp(){
+    var mr=monthRows().filter(function(r){return !r.void;}), nonCash=mr.filter(function(r){return !/現金/.test(r.method);}), tot=nonCash.reduce(function(a,r){return a+r.amt;},0), chk=mr.filter(function(r){return ST.chk[r.no];}), un=mr.length-chk.length;
+    var bank=parseInt(String($("bankTot").value||"").replace(/[^\d]/g,""),10), h='<div class="note">本月收據（非現金）合計：<b>NT$ '+fmt(tot)+'</b>；已打勾 '+chk.length+' / '+mr.length+' 筆，<b>'+(un?"尚有 "+un+" 筆沒核對":"全部核對完")+'</b>。</div>';
+    if(!isNaN(bank)){ var diff=bank-tot; h+= diff===0?'<div class="okb">✅ 存摺合計與收據（非現金）合計<b>相符</b>。</div>':'<div class="bdb">⚠️ 存摺合計 NT$ '+fmt(bank)+' 與收據合計差 <b>NT$ '+fmt(diff)+'</b>（'+(diff>0?"存摺多":"收據多")+'）。請逐筆找原因。</div>'; }
+    $("bankCmp").innerHTML=h; }
+  function renderExtra(){ $("exList").innerHTML=ST.extra.length?'<table class="tbl"><tr><th>日期</th><th>金額</th><th>備註</th><th></th></tr>'+ST.extra.map(function(x,i){ return '<tr><td>'+esc(x.d)+'</td><td style="text-align:right">'+fmt(x.a)+'</td><td>'+esc(x.n)+'</td><td><button type="button" data-x="'+i+'" style="border:0;background:#eee;border-radius:6px;padding:3px 8px">✕</button></td></tr>'; }).join("")+'</table>':'';
+    Array.prototype.forEach.call($("exList").querySelectorAll("button[data-x]"),function(b){ b.addEventListener("click",function(){ ST.extra.splice(+b.getAttribute("data-x"),1); saveST(); renderExtra(); }); }); }
+  $("exAdd").addEventListener("click",function(){ var a=parseInt(String($("exA").value).replace(/[^\d]/g,""),10); if(!$("exD").value||isNaN(a)){ alert("請填日期與金額。"); return; } ST.extra.push({d:$("exD").value,a:a,n:$("exN").value.trim()}); saveST(); $("exA").value=""; $("exN").value=""; renderExtra(); });
+  $("bankTot").addEventListener("input",function(){ ST.bank=$("bankTot").value; saveST(); cmp(); });
+  $("vGo").addEventListener("click",function(){
+    var no=$("vNo").value.trim(), amt=parseInt(String($("vAmt").value).replace(/[^\d]/g,""),10), r=ALL.filter(function(x){return x.no===no;})[0], o=$("vOut");
+    if(!no||isNaN(amt)){ o.innerHTML='<div class="iob">請填編號與金額。</div>'; return; }
+    if(!r) o.innerHTML='<div class="bdb">❌ <b>查無這個編號</b>：工會紀錄裡沒有 '+esc(no)+'。這張可能是假的，或對帳表不是最新。</div>';
+    else if(r.void) o.innerHTML='<div class="bdb">🚫 這張已<b>作廢</b>（'+esc(r.why)+'）。持有人應該有新的收據取代。</div>';
+    else if(r.amt!==amt) o.innerHTML='<div class="bdb">⚠️ 編號存在，但<b>金額不符</b>：工會紀錄是 NT$ '+fmt(r.amt)+'，對方圖上是 NT$ '+fmt(amt)+'。疑似被竄改。</div>';
+    else o.innerHTML='<div class="okb">✅ 工會紀錄相符：'+esc(no)+'，NT$ '+fmt(r.amt)+'，日期 '+esc(r.date)+'。（請再確認姓名、日期與圖上一致）</div>'; });
+  function monthLabel(){ var m=$("mon").value.split("-"); return m[0]+" 年 "+(+m[1])+" 月"; }
+  $("mkRep").addEventListener("click",function(){
+    ST.sup=$("whoSup").value.trim(); ST.fin=$("whoFin").value.trim(); ST.done=Date.now(); saveST();
+    var R=findings(), mr=R.mr.filter(function(r){return !r.void;}), tot=mr.reduce(function(a,r){return a+r.amt;},0), un=mr.filter(function(r){return !ST.chk[r.no];});
+    var h='<h2>高雄榮民總醫院企業工會　收據月對帳報告</h2><div class="big" style="font-size:16px">對帳月份：<b>'+monthLabel()+'</b>　製表日：'+new Date().toLocaleDateString("zh-TW")+'</div>'+
+      '<table class="tbl"><tr><th>項目</th><th>結果</th></tr><tr><td>本月有效收據</td><td>'+mr.length+' 張，合計 NT$ '+fmt(tot)+'</td></tr><tr><td>已與存摺／存根核對</td><td>'+(mr.length-un.length)+' / '+mr.length+' 筆</td></tr><tr><td>存摺合計</td><td>'+(ST.bank?"NT$ "+fmt(parseInt(String(ST.bank).replace(/[^\d]/g,""),10)):"（未填）")+'</td></tr><tr><td>作廢</td><td>'+R.mr.filter(function(r){return r.void;}).length+' 張</td></tr></table>';
+    h+='<h3 style="font-size:15px;margin-top:.6rem">自動檢查</h3>'+(R.F.length?R.F.map(function(f){ return '<div class="'+(f.t==="bad"?"bdb":"iob")+'">'+esc(f.h)+'</div>'; }).join(""):'')+R.good.map(function(g){ return '<div class="okb">'+esc(g)+'</div>'; }).join("");
+    if(un.length) h+='<h3 style="font-size:15px;margin-top:.6rem">尚未核對（'+un.length+' 筆）</h3><div class="note">'+un.map(function(r){return esc(r.no)+" "+esc(r.name)+" NT$"+fmt(r.amt);}).join("、")+'</div>';
+    if(ST.extra.length) h+='<h3 style="font-size:15px;margin-top:.6rem">存摺有入帳、收據清單沒有</h3><table class="tbl"><tr><th>日期</th><th>金額</th><th>備註</th></tr>'+ST.extra.map(function(x){return '<tr><td>'+esc(x.d)+'</td><td>'+fmt(x.a)+'</td><td>'+esc(x.n)+'</td></tr>';}).join("")+'</table>';
+    h+='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:1.4rem;font-size:14px"><div style="border-top:1.5px solid #333;padding-top:6px;text-align:center">總務<br>'+esc(ST.fin||"")+'</div><div style="border-top:1.5px solid #333;padding-top:6px;text-align:center">監事（稽核）<br>'+esc(ST.sup||"")+'</div><div style="border-top:1.5px solid #333;padding-top:6px;text-align:center">理事長</div></div><div class="note">本報告依章程「每月由理事會編製會計月報，並由監事稽核」辦理；請列印簽名後存檔。</div>'+
+      '<button class="btn noprint" type="button" id="prt">🖨 列印／存成 PDF</button>';
+    $("reportCard").innerHTML=h; $("reportCard").style.display="block"; $("prt").addEventListener("click",function(){ document.body.classList.add("pr"); window.print(); setTimeout(function(){ document.body.classList.remove("pr"); },500); }); $("reportCard").scrollIntoView({behavior:"smooth"}); });
+  function show(on){ ["autoCard","bankCard","extraCard","verCard","repCard"].forEach(function(id){ $(id).style.display=on?"block":"none"; }); }
+  function refresh(){ if(!ALL.length) return; loadST(); $("whoSup").value=ST.sup||""; $("whoFin").value=ST.fin||""; show(true); renderAuto(); renderBank(); renderExtra(); }
+  var d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); $("mon").value=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2);
+  $("mon").addEventListener("change",refresh);
+  $("csv").addEventListener("change",function(){ var f=this.files&&this.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ try{ loadCSV(String(r.result)); $("impMsg").style.color="#0F5C36"; $("impMsg").textContent="✅ 讀到 "+ALL.length+" 張收據。"; refresh(); }catch(e){ ALL=[]; show(false); $("impMsg").style.color="#C0392B"; $("impMsg").textContent="❌ "+(e&&e.message||e); } }; r.readAsText(f,"utf-8"); });
+})();
+</script>
+<script src="sealh.js" defer></script>
+<script src="org.js" defer></script>
+<script src="common.js" defer></script>
+</body></html>

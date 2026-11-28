@@ -417,7 +417,7 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     (t && t.includes('正式運營')) ? ok('徽章正確顯示正式運營（不靠本機開關）') : bad('union-badge', 'prepBadge=' + t); });
 
   await T('finance.html 解鎖前phase事件誤觸發不會清空本機帳本（race防護）', async p => {
-    await p.goto(BASE + 'finance.html', { waitUntil: 'domcontentloaded' });
+    await p.goto(BASE + 'finance.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1500);   // 等 public.json 載完，避免測試本身跟頁面搶時間
     // 塞一筆有辨識度的「假帳本資料」進明文鍵，模擬使用者真實資料已經存在
     await p.evaluate(() => { localStorage.setItem('union_fin_db', JSON.stringify({ entries: [{ note: '哨兵資料不應被清空', amt: 123, type: 'in', date: '2026-01-01' }], settings: { prep: true } })); });
     // 模擬 ebnorg:public 搶在 SecLock 解鎖前觸發的最壞情況：dbUnlocked 還是 false 時直接呼叫
@@ -474,9 +474,9 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     (acctBefore.indexOf('尚未公布') < 0 && btnTxt.includes('已複製')) ? ok('帳號已帶入且複製鈕回饋正常') : bad('pay-copy', 'acct=' + acctBefore + ' btn=' + btnTxt); });
 
   console.log('\n========== K. 電子收據防呆／示範模式／印章交接／取號隔離 ==========');
-  const rcpt = async (p, q) => { p.on('dialog', d => d.accept()); await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); } catch (e) {} });
+  const rcpt = async (p, q) => { p.on('dialog', d => { try { d.accept(); } catch (e) {} }); await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); } catch (e) {} });
     await p.goto(BASE + 'receipt-image.html' + (q || ''), { waitUntil: 'domcontentloaded' });
-    await p.evaluate(() => { Object.keys(localStorage).filter(k => k.startsWith('ebn_rcpt')).forEach(k => localStorage.removeItem(k)); });
+    await p.evaluate(() => { Object.keys(localStorage).filter(k => k.startsWith('ebn_rcpt')).forEach(k => localStorage.removeItem(k)); localStorage.removeItem('ebn_org_v1'); });
     await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(800); };
   const rgen = async (p, n, mail, ref) => { await p.fill('#name', n); await p.fill('#mail', mail); await p.fill('#ref', ref); await p.click('#gen'); await p.waitForTimeout(2200); };
   const rlog = p => p.evaluate(() => JSON.parse(localStorage.getItem('ebn_rcpt_log_v1') || '[]').map(r => (r.resend ? 'R:' : 'N:') + r.no + r.name + (r.nth > 1 ? '#' + r.nth : '')));
@@ -502,6 +502,23 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     await p.evaluate(() => localStorage.setItem('ebn_seal_union', 'data:image/png;base64,AAAA')); await p.waitForTimeout(4600);
     const dis2 = await p.locator('button[data-done]').isDisabled();
     (vis && dis && !dis2) ? ok('沒上傳不能完成、上傳後可完成') : bad('seal-handoff', JSON.stringify([vis, dis, dis2])); });
+
+  await T('收據作廢：編號不重用、核對碼可重開、作廢不計入合計', async p => { await rcpt(p); p.removeAllListeners('dialog'); p.on('dialog', d => { try { if (d.type() === 'prompt') d.accept('金額開錯'); else d.accept(); } catch (e) {} });
+    await rgen(p, '王甲', 'a@x.com', 'R-1'); await p.click('#logList button[data-vd]'); await p.waitForTimeout(400); await rgen(p, '王甲', 'a@x.com', 'R-1');
+    const l = await p.evaluate(() => JSON.parse(localStorage.getItem('ebn_rcpt_log_v1')).map(r => r.no + (r.void ? '#void' : '')));
+    const sum = await p.textContent('#rqSum');
+    (l.includes('115-001#void') && l.includes('115-002') && sum.includes('1 張') && sum.includes('已作廢 1 張')) ? ok('作廢後重開=115-002，合計不含作廢') : bad('rcpt-void', JSON.stringify(l) + sum); });
+  await T('每月對帳檢查：匯入CSV找出跳號與重複核對碼、查驗金額', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); } catch (e) {} });
+    await p.goto(BASE + 'audit-monthly.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(500);
+    const csv = '﻿收據編號,日期,繳款人,金額,繳費方式,開立時間,補寄次數,入帳核對碼,同年度第幾筆,狀態,作廢原因\n115-001,2026-11-05,王甲,4250,郵局轉帳,x,0,A1,1,有效,\n115-002,2026-11-06,李乙,1500,現金,x,0,A2,1,有效,\n115-004,2026-11-07,丙丙,4250,郵局轉帳,x,0,A1,1,有效,\n';
+    await p.fill('#mon', '2026-11'); await p.setInputFiles('#csv', { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf-8') }); await p.waitForTimeout(500);
+    const auto = await p.textContent('#auto'); await p.fill('#vNo', '115-001'); await p.fill('#vAmt', '9999'); await p.click('#vGo');
+    const v = await p.textContent('#vOut');
+    (auto.includes('跳號：115-003') && auto.includes('重複的入帳核對碼') && v.includes('金額不符')) ? ok('跳號、重複核對碼、金額不符都抓到') : bad('audit-monthly', auto.slice(0, 80) + '|' + v.slice(0, 30)); });
+  await T('監事工作台：頁面可開並連到對帳檢查', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); } catch (e) {} });
+    await p.goto(BASE + 'sup-desk.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(400);
+    const n = await p.locator('a[href="audit-monthly.html"]').count(); const todo = await p.locator('#todo input').count();
+    (n >= 1 && todo === 4) ? ok('有對帳檢查入口與 4 項每月待辦') : bad('sup-desk', 'links=' + n + ' todo=' + todo); });
 
   console.log('\n================= 總結 =================');
   console.log('PASS: ' + pass + '   FAIL: ' + fail);

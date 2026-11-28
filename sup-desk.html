@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<script src="cadre-gate.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1A3A6B">
+<title>監事工作台（新手一步一步）｜高榮企業工會</title>
+<style>
+  :root{--navy:#1A3A6B;--navy-deep:#122A4F;--ink:#1A1A1A;--soft:#666;--bg:#F4F6FA;--card:#fff;--line:#D8E0EC;--green:#1A7A4A;--red:#C0392B;--gold:#FEF9E7;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.8;-webkit-text-size-adjust:100%}
+  .header{background:linear-gradient(160deg,#1A3A6B,#122A4F);color:#fff;padding:1.6rem 1.2rem 1.3rem;text-align:center}
+  .header h1{font-size:20px}.header p{font-size:13px;opacity:.92;margin-top:4px}
+  main{max-width:640px;margin:0 auto;padding:1rem 1rem 4rem}
+  .back{display:inline-block;margin:.8rem 0 0;font-size:14px;color:var(--navy);text-decoration:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.1rem;margin-bottom:1rem;border-top:4px solid var(--navy)}
+  .card h2{font-size:17px;color:var(--navy-deep);margin-bottom:.5rem}
+  .big{font-size:17px}
+  .note{font-size:13.5px;color:var(--soft);line-height:1.75;margin-top:.4rem}
+  .warn{background:#FDECEA;border:1px solid #F3C9C4;color:#7B1818;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .tip{background:var(--gold);border:1px solid #EAD67A;color:#5C4000;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:.6rem 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .dot{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#fff;margin-top:2px}
+  .ok{background:var(--green)}.no{background:var(--red)}.mid{background:#B7860B}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;background:var(--navy);color:#fff;border:0;border-radius:12px;padding:.85rem;font-weight:700;font-size:16px;cursor:pointer;margin-top:.7rem}
+  .btn.g{background:var(--green)}.btn.o{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+  .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:8px;flex:0 0 auto}
+  .step h2{display:flex;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin:.5rem 0}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#EAF0FA}
+  input[type=number],select{width:100%;padding:.6rem .7rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;background:#fff}
+  label{display:block;font-weight:700;font-size:14px;margin:.5rem 0 .2rem;color:var(--navy-deep)}
+  .res{background:#EAF6EE;border:1.5px solid #7FBF97;border-radius:12px;padding:.75rem .9rem;margin-top:.6rem;font-size:16px}
+  details{margin:.4rem 0} summary{cursor:pointer;font-weight:700;padding:.3rem 0}
+  .todo label{display:flex;gap:8px;font-weight:400;font-size:15px;margin:.3rem 0;color:var(--ink)}
+  .todo input{width:20px;height:20px;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="header"><h1>🛡 監事工作台</h1><p>你是工會的「把關人」：不經手錢，專門檢查錢和會務有沒有照規矩走</p></div>
+<main>
+  <a class="back" href="union.html">‹ 回幹部功能表</a>
+
+  <div class="card" style="margin-top:.8rem">
+    <h2>👋 先看這裡（第一次當監事的人）</h2>
+    <div class="big" style="font-size:16px">監事不用會計專業。你只要<b>固定做 4 件事</b>，並且<b>發現不對勁時知道怎麼辦</b>。這頁一步一步帶你。</div>
+    <div class="tip"><b>最重要的原則：監事不要經手錢、不要開收據、不要保管印章。</b>你要檢查別人，所以不能同時是做事的人，這樣才有制衡。</div>
+  </div>
+
+  <div class="card">
+    <h2>📖 章程怎麼規定監事（白話）</h2>
+    <div class="note" style="font-size:14.5px;color:var(--ink);line-height:1.9">
+    ・<b>稽核經費收支</b>，並審核簿記與財務狀況（章程第二十條、第二十八條）。<br>
+    ・<b>每月</b>由理事會編製「會計月報」，由<b>監事稽核</b>（章程第三十四條）。<br>
+    ・<b>至少每半年</b>向理事會／會員報告一次並稽核帳務（章程第三十四條）。<br>
+    ・<b>可列席理事會</b>並陳述意見（第二十八條）。<br>
+    ・監察理事會有沒有照會員大會的決議做事；審查各項工作執行情形與理事會處理的會務（第二十七條）。<br>
+    ・需要時，可以<b>邀請專業人士（如會計師）協助稽核</b>（第二十條）。<br>
+    ・發現問題，監事可以<b>請求召開臨時會議</b>。</div>
+  </div>
+
+  <div class="card">
+    <h2>🗓 每月固定 4 件事（打勾會記在這支手機）</h2>
+    <div id="mstat" class="note"></div>
+    <div class="todo" id="todo"></div>
+    <a class="btn g" href="audit-monthly.html">🧾 前往：每月對帳檢查（收據 vs 存摺）</a>
+    <a class="btn o" href="finance.html">💰 前往：透明帳本（收支與憑證）</a>
+    <button class="btn o" id="todoClr" type="button" style="margin-top:.4rem">新的一個月：清除打勾</button>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">1</span>跟總務拿資料</h2>
+    <div class="big" style="font-size:16px">每個月初，請總務<b>私訊</b>給你兩樣東西：<br>① <b>收據對帳表</b>（她在電子收據頁按「⬇ 匯出對帳表（CSV）」存下來的檔案）。<br>② <b>本月會計月報</b>（收支表）。<br>你自己再準備：<b>郵局存摺本月入帳明細</b>（存摺影本或網銀截圖）。</div>
+    <div class="note">收據對帳表一定要「整年度」，不要設日期，這樣才查得出有沒有跳號。</div>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">2</span>做「每月對帳檢查」</h2>
+    <div class="big" style="font-size:16px">打開對帳檢查頁，照畫面做：選月份 → 匯入對帳表 → 看紅色警告 → 拿存摺<b>逐筆打勾</b> → 填存摺合計看差額 → 記下「存摺有、收據沒有」的款項 → 產生報告。</div>
+    <a class="btn g" href="audit-monthly.html">👉 前往：每月對帳檢查</a>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">3</span>看帳本與憑證</h2>
+    <div class="big" style="font-size:16px">到透明帳本，看本月<b>支出</b>：每一筆有沒有<b>憑證</b>（發票、收據、簽收單）？金額合理嗎？有沒有超過預算？不確定的，記下來問總務。</div>
+    <a class="btn" href="finance.html">👉 前往：透明帳本</a>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">4</span>簽名存檔</h2>
+    <div class="big" style="font-size:16px">對帳報告<b>列印出來</b>，總務、你、理事長各簽一個名，紙本存檔（也拍照存雲端）。<b>每半年</b>把這幾個月的結果整理成一次書面報告給理事會。</div>
+  </div>
+
+  <div class="card">
+    <h2>🚩 發現不對勁，怎麼辦（照順序）</h2>
+    <table>
+      <tr><th>看到的狀況</th><th>先做什麼</th></tr>
+      <tr><td>收據編號<b>跳號</b></td><td>請總務說明（作廢？取了號沒開？）。作廢的應該在對帳表標「已作廢」並有原因。</td></tr>
+      <tr><td><b>重複</b>的編號或入帳核對碼</td><td>這不該發生。請總務<b>先停止開新收據</b>，並說明原因。</td></tr>
+      <tr><td>存摺合計跟收據<b>對不起來</b></td><td>逐筆找原因：現金？延遲入帳？漏開收據？先記下，請總務書面說明。</td></tr>
+      <tr><td>存摺有入帳、<b>沒有收據</b></td><td>記在對帳檢查第 4 步；請總務補開或說明。</td></tr>
+      <tr><td>有會員拿來的收據<b>疑似假的</b></td><td>用對帳檢查頁第 5 步「查驗單張收據」。查不到或金額不符，立刻通知理事長。</td></tr>
+      <tr><td>總務<b>不配合說明</b>，或你覺得<b>金額很大／可能涉及舞弊</b></td><td>在理事會上提出並<b>要求紀錄在會議紀錄裡</b>；必要時依章程<b>請求召開臨時會議</b>，並可邀請會計師協助稽核。</td></tr>
+    </table>
+    <div class="warn">⚠️ 不要在群組公開指控任何人。先<b>私下書面請總務說明</b>，留下紀錄，再依程序往上提。</div>
+  </div>
+
+  <div class="card">
+    <h2>❓ 常見問題</h2>
+    <details><summary>我不懂會計，真的可以嗎？</summary><div class="note">可以。你不用懂分錄，只要會「拿存摺對收據、看憑證齊不齊、不懂就問」。需要時可以請會計師協助，章程有授權。</div></details>
+    <details><summary>我可以幫總務開收據嗎？</summary><div class="note"><b>不可以。</b>稽核的人不能同時是經手的人。你只看、不開、不收錢、不保管印章。</div></details>
+    <details><summary>這些資料會被上傳嗎？</summary><div class="note">不會。對帳表和你的打勾紀錄只存在你這支手機的瀏覽器裡。換手機要重新匯入。</div></details>
+    <details><summary>多久做一次？</summary><div class="note">對帳檢查<b>每月一次</b>；書面報告<b>至少每半年一次</b>。建議固定每月 5～10 日做，上個月的帳。</div></details>
+  </div>
+</main>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  var STEPS=["向總務拿到：收據對帳表（整年度）＋會計月報","拿存摺入帳明細，做「每月對帳檢查」並產生報告","看透明帳本：支出有憑證、金額合理、沒超預算","報告列印，總務／監事／理事長簽名存檔"];
+  var d=new Date(), last=new Date(d.getFullYear(),d.getMonth()-1,1), LK=last.getFullYear()+"-"+("0"+(last.getMonth()+1)).slice(-2), TK="ebn_supdesk_"+d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2), st={};
+  try{ st=JSON.parse(localStorage.getItem(TK)||"{}"); }catch(e){}
+  function drawTodo(){ $("todo").innerHTML=STEPS.map(function(s,i){ return '<label><input type="checkbox" data-i="'+i+'"'+(st[i]?" checked":"")+'> '+(i+1)+'. '+s+'</label>'; }).join("");
+    Array.prototype.forEach.call($("todo").querySelectorAll("input"),function(c){ c.addEventListener("change",function(){ st[c.getAttribute("data-i")]=c.checked; try{ localStorage.setItem(TK,JSON.stringify(st)); }catch(e){} }); }); }
+  $("todoClr").addEventListener("click",function(){ if(!confirm("清除這個月的打勾，開始新的一個月？")) return; st={}; try{ localStorage.removeItem(TK); }catch(e){} drawTodo(); });
+  var done=false; try{ var a=JSON.parse(localStorage.getItem("ebn_audit_"+LK)||"null"); done=!!(a&&a.done); }catch(e){}
+  $("mstat").innerHTML=done?'✅ 這支手機上，<b>'+LK.replace("-"," 年 ")+' 月</b>的對帳報告已經產生。':'⏳ <b>'+LK.replace("-"," 年 ")+' 月</b>的對帳報告<b>還沒做</b>（在這支手機上）。';
+  drawTodo();
+})();
+</script>
+<script src="sealh.js" defer></script>
+<script src="org.js" defer></script>
+<script src="common.js" defer></script>
+</body></html>
