@@ -258,6 +258,8 @@
 
     <div class="btn-row" style="margin:.4rem 0">
       <button class="btn ghost sm" id="batch-toggle">🗂 批次刪除</button>
+      <button class="btn ghost sm" id="ap-toggle">✅ 批次核准待審</button>
+      <button class="btn ghost sm" id="pu-toggle">📥 匯入繳費更新</button>
     </div>
     <div class="btn-row" id="batch-bar" style="display:none;background:var(--amber-light,#FEF9E7);border:1px solid #EAD67A;border-radius:10px;padding:.6rem;margin-bottom:.5rem">
       <button class="btn ghost sm" id="batch-all">全選</button>
@@ -265,6 +267,8 @@
       <button class="btn ghost sm" id="batch-del" style="background:#C0392B;color:#fff;border-color:#C0392B">🗑 刪除已選（<span id="batch-n">0</span>）</button>
     </div>
 
+    <div id="ap-panel" style="display:none;background:#fff;border:1.5px solid #B7860B;border-radius:12px;padding:.8rem;margin:.5rem 0"></div>
+    <div id="pu-panel" style="display:none;background:#fff;border:1.5px solid #1A3A6B;border-radius:12px;padding:.8rem;margin:.5rem 0"></div>
     <div id="list"></div>
     <div id="trash" style="margin-top:10px"></div>
 
@@ -854,6 +858,103 @@ $('paste-go').addEventListener('click',()=>{
   render();
   out.innerHTML='✅ 新增 <b>'+added+'</b> 筆（待審）、更新 <b>'+updated+'</b> 筆既有資料'+(pubHit?'，其中 <b>'+pubHit+'</b> 筆偵測為公職人員已鎖定「贊助會員」':'')+(mgr?'，其中 <b>'+mgr+'</b> 筆新增已標註「可能不具入會資格」':'')+'。';
   if(added||updated) toast('已同步 '+(added+updated)+' 筆到名冊');
+});
+
+
+/* ===== 批次核准／審查通過名單／通知訊息／匯入繳費更新（11/28）=====
+   章程第七條：入會須填申請書並檢附從業證明，繳交入會費及經常會費，「經理事會審查通過」後始為會員。
+   這裡只是把「理事會審查通過」的結果一次記下來、產出名單附在會議紀錄，不取代理事會的審查。 */
+const APPR_KEY='roster_approvals_v1';
+function getAppr(){ try{ return JSON.parse(localStorage.getItem(APPR_KEY))||[]; }catch(_){ return []; } }
+function setAppr(a){ try{ localStorage.setItem(APPR_KEY,JSON.stringify(a.slice(0,200))); }catch(_){} }
+function apFlags(m){
+  const f=[]; if(!(m.name||'').trim()) f.push('沒有姓名'); if(!m.no) f.push('沒有員編'); if(!m.dept) f.push('沒有單位');
+  if(!getEmail(m)&&!m.phone&&!getLine(m)) f.push('沒有聯絡方式');
+  const nm=(m.name||'').trim(), dup=members.some(x=>x.id!==m.id&&((x.no&&m.no&&x.no===m.no)||(nm&&(x.name||'').trim()===nm))); if(dup) f.push('疑似重複（同名或同員編）');
+  return f; }
+function payPageUrl(){ return location.origin+location.pathname.replace(/[^\/]*$/,'')+'pay.html'; }
+function notifyText(m){
+  const mo=13-(new Date().getMonth()+1), base=1250+mo*250;
+  return (m.name||'')+' 您好：\n您的入會申請已經理事會審查通過，歡迎加入。\n請依「繳費資訊」頁面繳費：\n'+payPageUrl()+'\n\n本次應繳：入會費 1,250 元＋常年會費 '+mo+' 個月（每月 250 元）＝ '+base.toLocaleString('en-US')+' 元。\n（如要一併繳明年整年常年會費，另加 3,000 元。）\n\n匯款時，附言請寫您的繳費代碼：'+(m.payCode||'（請洽總務）')+'\n繳費後，總務會核對並以 Email 寄給您電子收據。\n⚠️ 工會不會以其他方式要求您另外匯款。';
+}
+function copyText(txt,okMsg){ const done=()=>toast(okMsg||'已複製'); if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done,()=>{ fallbackCopy(txt); done(); }); } else { fallbackCopy(txt); done(); } }
+function fallbackCopy(txt){ const ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(_){} ta.remove(); }
+function renderAp(){
+  const box=$('ap-panel'); if(box.style.display==='none') return;
+  const app=members.filter(m=>m.status==='applicant'), hist=getAppr();
+  const rows=app.map(m=>{ const fl=apFlags(m), nofee=!m.feeTo;
+    return `<div style="border-bottom:1px solid #EEF1F4;padding:.45rem 0;display:flex;gap:8px;align-items:flex-start">
+      <input type="checkbox" class="ap-chk" data-id="${esc(m.id)}" ${fl.length?'':'checked'} style="width:22px;height:22px;margin-top:2px;flex:0 0 auto">
+      <div style="flex:1;min-width:0"><b>${esc(m.name||'(未命名)')}</b>　<span style="color:#666;font-size:13px">${esc([m.dept,m.title].filter(Boolean).join('　'))}</span><br>
+      <span style="font-size:12.5px;color:${nofee?'#B7860B':'#0F5C36'}">${nofee?'尚未看到繳費紀錄':'會費已繳至 '+esc(m.feeTo)}</span>
+      ${fl.map(x=>`<span style="display:inline-block;background:#FDECEA;color:#7B1818;border-radius:9px;padding:0 7px;font-size:12px;margin-left:4px">⚠ ${esc(x)}</span>`).join('')}
+      <br><button class="btn ghost sm ap-msg" data-id="${esc(m.id)}" style="margin-top:4px">💬 複製「審核通過」通知訊息</button></div></div>`; }).join('');
+  const histHtml=hist.length?hist.slice(0,10).map((h,i)=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #EEF1F4;padding:.3rem 0;font-size:13.5px"><span>${esc(h.date)}　${h.names.length} 人　${esc(h.note||'')}</span><button class="btn ghost sm ap-print" data-i="${i}">🖨 列印名單</button></div>`).join(''):'<div style="color:#888;font-size:13px">還沒有核准紀錄。</div>';
+  box.innerHTML=`<div style="font-weight:700;margin-bottom:.3rem">✅ 批次核准待審申請（共 ${app.length} 人）</div>
+    <div style="font-size:13px;color:#7A5400;background:#FFF6DD;border-radius:8px;padding:.5rem .6rem;margin-bottom:.5rem">依章程第七條，入會須<b>經理事會審查通過</b>。請在<b>理事會審查決議之後</b>再按核准；系統會留下紀錄並可輸出「審查通過名單」附在會議紀錄。有 ⚠ 的預設不勾，請先確認。</div>
+    ${rows||'<div style="color:#888;padding:.5rem 0">目前沒有待審申請。</div>'}
+    ${app.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:.6rem"><input type="date" id="ap-date" value="${localDateStr()}" style="flex:1;min-width:9em;padding:.45rem;border:1.5px solid #D8E0EC;border-radius:9px"><input id="ap-note" placeholder="理事會／決議名稱（選填）" style="flex:2;min-width:11em;padding:.45rem;border:1.5px solid #D8E0EC;border-radius:9px"></div>
+    <button class="btn" id="ap-go" style="margin-top:.5rem">✅ 核准勾選的人（理事會已審查通過）</button>`:''}
+    <div style="font-weight:700;margin:.9rem 0 .2rem">📋 過去的核准紀錄（可重新列印）</div>${histHtml}`;
+}
+function printApproval(h){
+  const rows=h.names.map((n,i)=>`<tr><td>${i+1}</td><td>${esc(n.name)}</td><td>${esc(n.dept||'')}</td><td>${esc(n.title||'')}</td></tr>`).join('');
+  const w=window.open('','_blank'); if(!w){ toast('瀏覽器擋住了新視窗，請允許彈出視窗'); return; }
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>入會審查通過名單</title><style>body{font-family:'標楷體','DFKai-SB','Noto Serif TC',serif;padding:24px;line-height:1.8}h2{text-align:center}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #333;padding:6px 8px;text-align:left}.sig{display:flex;justify-content:space-around;margin-top:48px}.sig div{border-top:1.5px solid #000;padding-top:6px;min-width:9em;text-align:center}</style>
+  <h2>高雄榮民總醫院企業工會<br>會員入會審查通過名單</h2><div>審查日期：${esc(h.date)}${h.note?'　（'+esc(h.note)+'）':''}</div><div>依據：本會章程第七條（會員入會須經理事會審查通過）</div>
+  <table><tr><th>序號</th><th>姓名</th><th>單位</th><th>職稱</th></tr>${rows}</table><div>共 ${h.names.length} 人，經理事會審查通過。</div>
+  <div class="sig"><div>紀錄</div><div>理事長</div></div><script>setTimeout(function(){window.print();},300)<\/script>`); w.document.close();
+}
+$('ap-toggle').addEventListener('click',()=>{ const b=$('ap-panel'); b.style.display=b.style.display==='none'?'block':'none'; if(b.style.display==='block'){ $('pu-panel').style.display='none'; renderAp(); } });
+$('ap-panel').addEventListener('click',e=>{
+  const msg=e.target.closest('.ap-msg'); if(msg){ const m=members.find(x=>x.id===msg.dataset.id); if(m) copyText(notifyText(m),'已複製通知訊息，去 LINE／Email 貼上傳給 '+(m.name||'會員')); return; }
+  const pr=e.target.closest('.ap-print'); if(pr){ const h=getAppr()[+pr.dataset.i]; if(h) printApproval(h); return; }
+  if(e.target.id==='ap-go'){
+    const ids=[...document.querySelectorAll('.ap-chk:checked')].map(c=>c.dataset.id), sel=members.filter(m=>ids.includes(m.id)&&m.status==='applicant');
+    if(!sel.length){ toast('還沒勾選任何人'); return; }
+    const nofee=sel.filter(m=>!m.feeTo).length, date=($('ap-date')&&$('ap-date').value)||localDateStr(), note=($('ap-note')&&$('ap-note').value.trim())||'';
+    if(!confirm('要核准 '+sel.length+' 人入會嗎？\n\n・審查日期：'+date+(note?'\n・'+note:'')+'\n・其中 '+nofee+' 人還沒看到繳費紀錄\n\n⚠️ 請確認理事會已經審查通過。')) return;
+    const prev=sel.map(m=>({id:m.id,status:m.status,join:m.join}));
+    sel.forEach(m=>{ m.status='active'; if(!m.join) m.join=date; });
+    const rec={date:date,note:note,names:sel.map(m=>({name:m.name||'',dept:m.dept||'',title:m.title||''}))}; const hist=getAppr(); hist.unshift(rec); setAppr(hist);
+    save(); render(); renderAp();
+    showUndo('已核准 '+sel.length+' 人入會',function(){ prev.forEach(p0=>{ const mm=members.find(x=>x.id===p0.id); if(mm){ mm.status=p0.status; mm.join=p0.join||''; } }); const h2=getAppr(); h2.shift(); setAppr(h2); save(); render(); renderAp(); toast('已退回待審'); });
+  }
+});
+/* 匯入繳費更新：貼上電子收據頁「複製繳費更新」的文字，依收據更新「會費已繳至」 */
+function ymAdd(ym,n){ const a=String(ym).split('-'), idx=(+a[0])*12+(+a[1]-1)+n; return Math.floor(idx/12)+'-'+String(idx%12+1).padStart(2,'0'); }
+let PU=[];
+function puParse(txt){
+  return String(txt||'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
+    const c=l.split(/\t|,|，/).map(x=>x.trim()); if(c[0]==='姓名') return null;
+    const name=c[0], no=c[1]||'', fee=/^(含|1|是|y)/i.test(c[2]||''), mo=parseInt(c[3],10)||0, rno=c[4]||'', date=c[5]||'';
+    if(!name) return null; const cand=members.filter(m=>(m.name||'').trim()===name&&(!no||!m.no||m.no===no));
+    const m=cand.length===1?cand[0]:null; let note='', feeTo='';
+    if(!m) note=cand.length>1?'名冊有同名，請加員編':'名冊找不到'; else if(m.paidRcpts&&m.paidRcpts.includes(rno)) note='這張收據已套用過';
+    else if(mo>0){ const start=(fee||!m.feeTo)?((m.join||date||'').slice(0,7)||curMonth()):''; feeTo=(fee||!m.feeTo)?ymAdd(start,mo-1):ymAdd(m.feeTo,mo); }
+    else note=(fee?'只有入會費，沒有會費月數':'沒有月數');
+    return {name,no,fee,mo,rno,date,m,feeTo,note,on:!!(m&&feeTo&&!note)};
+  }).filter(Boolean);
+}
+function renderPu(){
+  const box=$('pu-panel'); if(box.style.display==='none') return;
+  const tbl=PU.length?`<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:.5rem"><tr style="background:#EAF0FA"><th>套用</th><th>姓名</th><th>月數</th><th>收據</th><th>會費已繳至</th><th>說明</th></tr>${PU.map((r,i)=>`<tr style="border-bottom:1px solid #EEF1F4"><td><input type="checkbox" data-i="${i}" class="pu-chk" ${r.on?'checked':''} ${r.m&&r.feeTo&&!r.note?'':'disabled'} style="width:20px;height:20px"></td><td>${esc(r.name)}</td><td>${r.fee?'入會費＋':''}${r.mo}</td><td>${esc(r.rno)}</td><td>${r.m?esc((r.m.feeTo||'—')+(r.feeTo?' → '+r.feeTo:'')):'—'}</td><td style="color:#C0392B">${esc(r.note)}</td></tr>`).join('')}</table><button class="btn" id="pu-go" style="margin-top:.5rem">✅ 套用勾選的更新</button>`:'';
+  box.innerHTML=`<div style="font-weight:700">📥 匯入繳費更新</div><div style="font-size:13px;color:#555;margin:.3rem 0">在<b>電子收據頁「對帳查詢」</b>按「📋 複製繳費更新」，把文字貼到下面。系統會依收據的月數，更新名冊的「會費已繳至」。</div>
+    <textarea id="pu-raw" rows="5" style="width:100%;font-size:13.5px;padding:.5rem;border:1.5px solid #D8E0EC;border-radius:9px" placeholder="姓名，員編，入會費，月數，收據編號，日期"></textarea><button class="btn ghost sm" id="pu-read" style="margin-top:4px">讀取</button>${tbl}`;
+  if(PU.length&&$('pu-raw')) $('pu-raw').value=PU._raw||'';
+}
+$('pu-toggle').addEventListener('click',()=>{ const b=$('pu-panel'); b.style.display=b.style.display==='none'?'block':'none'; if(b.style.display==='block'){ $('ap-panel').style.display='none'; renderPu(); } });
+$('pu-panel').addEventListener('click',e=>{
+  if(e.target.id==='pu-read'){ const raw=$('pu-raw').value; PU=puParse(raw); PU._raw=raw; renderPu(); if(!PU.length) toast('沒有讀到資料'); return; }
+  if(e.target.id==='pu-go'){
+    document.querySelectorAll('.pu-chk').forEach(c=>{ PU[+c.dataset.i].on=c.checked; });
+    const sel=PU.filter(r=>r.on&&r.m&&r.feeTo); if(!sel.length){ toast('沒有勾選任何可套用的列'); return; }
+    if(!confirm('要更新 '+sel.length+' 位的「會費已繳至」嗎？')) return;
+    const undo=sel.map(r=>({id:r.m.id,feeTo:r.m.feeTo||'',paid:(r.m.paidRcpts||[]).slice(),join:r.m.join||''}));
+    sel.forEach(r=>{ r.m.feeTo=r.feeTo; if(!r.m.join&&r.fee) r.m.join=(r.date||'').slice(0,10)||localDateStr(); r.m.paidRcpts=(r.m.paidRcpts||[]).concat(r.rno?[r.rno]:[]); });
+    save(); render(); PU=[]; renderPu();
+    showUndo('已更新 '+sel.length+' 位的會費已繳至',function(){ undo.forEach(u=>{ const mm=members.find(x=>x.id===u.id); if(mm){ mm.feeTo=u.feeTo; mm.paidRcpts=u.paid; mm.join=u.join; } }); save(); render(); toast('已復原'); });
+  }
 });
 
 let toastT; function toast(m){ const e=$('toast'); e.textContent=m; e.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.remove('show'),1900); }

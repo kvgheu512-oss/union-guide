@@ -94,7 +94,7 @@
 
   // ── 收到通知連結：登記到這支手機 ──
   if(qs.get("h")){
-    var id=String(qs.get("h")||""), seals=(qs.get("s")||"").split(",").filter(function(k){return NAMES[k];}), inb=S.load(S.IN);
+    var id=String(qs.get("h")||""), seals=(qs.get("s")||"").split(",").filter(function(k){return Object.prototype.hasOwnProperty.call(NAMES,k);}), inb=S.load(S.IN);
     if(/^SH\d{14}$/.test(id) && seals.length && !inb.some(function(x){return x.id===id;})){
       var snap={}; seals.forEach(function(k){ snap[k]=S.sealHash(k); });
       inb.unshift({id:id,seals:seals,from:qs.get("f")||"對方",date:qs.get("d")||"",ts:Date.now(),snap:snap,manual:{},done:false}); S.save(S.IN,inb);

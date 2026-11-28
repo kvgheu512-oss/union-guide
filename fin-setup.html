@@ -170,7 +170,14 @@
       if(o.mu){ if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(o.mu)) bad.push("寄信網址格式不對"); }
       if(bad.length) throw new Error(bad.join("、"));
       if(!o.q && !o.mu) throw new Error("交接碼裡沒有任何設定");
-      if(o.q){ if(!window.EBNOrg){ throw new Error("頁面還在載入，請 3 秒後再按一次"); } var cur=EBNOrg.get(); cur.rcptQuhaoUrl=o.q; EBNOrg.set(cur); n++; }
+      function tail(u){ var m=/\/s\/([^\/]+)\//.exec(String(u||"")); return m?("…"+m[1].slice(-8)):"（沒有）"; }
+      if(o.q&&!window.EBNOrg){ throw new Error("頁面還在載入，請 3 秒後再按一次"); }
+      var oldQ=(window.EBNOrg&&EBNOrg.get().rcptQuhaoUrl)||"", oldM=localStorage.getItem(MURL)||"", chg=[];
+      if(o.q&&oldQ&&oldQ!==o.q) chg.push("取號網址（原 "+tail(oldQ)+" → 新 "+tail(o.q)+"）");
+      if(o.mu&&oldM&&oldM!==o.mu) chg.push("寄信網址（原 "+tail(oldM)+" → 新 "+tail(o.mu)+"）");
+      var msg="要匯入這份交接碼嗎？\n\n將設定：\n"+(o.q?"・收據取號網址 "+tail(o.q)+"\n":"")+(o.mu?"・寄信網址 "+tail(o.mu)+"，與寄信密碼\n":"")+(chg.length?"\n⚠️ 這會『覆蓋』你這支手機現有的設定：\n"+chg.join("\n")+"\n如果你沒有預期要換，請取消，並向負責幹部確認。":"")+"\n\n⚠️ 只匯入『負責幹部本人親自傳給你的』交接碼。來路不明的不要匯入，否則收據（含印章）與會員資料可能被送到陌生人那裡。";
+      if(!confirm(msg)) throw new Error("你取消了匯入");
+      if(o.q){ var cur=EBNOrg.get(); cur.rcptQuhaoUrl=o.q; EBNOrg.set(cur); n++; }
       if(o.mu&&o.mt){ localStorage.setItem(MURL,o.mu); localStorage.setItem(MTOK,o.mt); n++; }
       m.style.color="#0F5C36"; m.textContent="✅ 匯入成功（"+n+" 項設定）。上面的自動檢查應該會變成 ✓。"; $("impBox").value=""; checks();
     }catch(e){ m.style.color="#C0392B"; m.textContent="❌ 匯入失敗："+(e&&e.message||e)+"。請向負責幹部重新要一次交接碼。"; }

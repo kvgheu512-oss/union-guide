@@ -538,7 +538,7 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     await p.fill('#raw', '職稱\t單位\t員工編號\t名字\t2026\t2027\n護理師\t洗腎室\tA001\t甲甲\t●★\t★\n護理師\t洗腎室\tA003\t老會員\t★\t★\n護理師\t洗腎室\tA005\t已開過\t●★\t★\n護理師\t洗腎室\tA006\t沒繳\t\t');
     await p.click('#read'); await p.fill('#roc', '115'); await p.selectOption('#defJoin', '11'); await p.click('#go'); await p.waitForTimeout(300);
     const r = await p.$$eval('#tbl tr:not(:first-child)', trs => trs.map(tr => [tr.querySelector('input[data-a]').checked, tr.querySelector('select[data-f]').value, tr.querySelector('input[data-m]').value, tr.querySelector('input[data-r]').value]));
-    (r.length === 3 && r[0][1] === '1' && r[0][2] === '14' && r[0][3] === 'EMP-A001' && r[1][1] === '0' && r[1][2] === '16' && r[2][0] === false)
+    (r.length === 3 && r[0][1] === '1' && r[0][2] === '14' && r[0][3] === 'EMP-A001-115' && r[1][1] === '0' && r[1][2] === '16' && r[2][0] === false)
       ? ok('甲甲=入會費＋14個月；老會員=補4＋整年12=16；已開過預設不匯入；沒繳的略過') : bad('pay-import-matrix', JSON.stringify(r)); });
 
   await T('收款匯入：貼郵局入帳明細→讀日期/帳號後5碼/金額、略過支出、依金額唯一時自動對應', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.removeItem('ebn_acctmap_v1'); } catch (e) {} });
@@ -578,6 +578,34 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
   await T('取號隔離：發布資料不含收據取號網址', async p => { await go(p, 'org.html'); await p.waitForTimeout(500);
     const r = await p.evaluate(() => { const o = EBNOrg.get(); o.rcptQuhaoUrl = 'https://script.google.com/macros/s/x/exec?key=SECRETXYZ'; EBNOrg.set(o); return JSON.stringify(EBNOrg.buildPublic()); });
     (!r.includes('SECRETXYZ') && !r.includes('rcptQuhaoUrl')) ? ok('public 資料不含收據取號網址') : bad('quhao-public', 'leaked'); });
+
+  await T('名冊：批次核准（有疑問的預設不勾）＋審查紀錄＋匯入繳費更新算會費已繳至', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.removeItem('roster_approvals_v1'); localStorage.setItem('roster_members_v1', JSON.stringify([
+      { id: 'a1', name: '甲甲', no: 'A001', dept: '洗腎室', title: '護理師', status: 'applicant', email: 'a@x.com', payCode: '0001' },
+      { id: 'a2', name: '乙乙', no: '', dept: '洗腎室', status: 'applicant', payCode: '0002' },
+      { id: 'm3', name: '老會員', no: 'A003', dept: '內科', status: 'active', join: '2026-03', feeTo: '2026-08' }])); } catch (e) {} });
+    p.on('dialog', d => { try { d.accept(); } catch (e) {} });
+    await p.goto(BASE + 'roster.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1000);
+    await p.click('#ap-toggle'); await p.waitForTimeout(200);
+    const chk = await p.$$eval('.ap-chk', cs => cs.map(c => c.dataset.id + ':' + c.checked));
+    await p.fill('#ap-note', '測試理事會'); await p.click('#ap-go'); await p.waitForTimeout(300);
+    await p.click('#pu-toggle'); await p.fill('#pu-raw', '甲甲，，含，14，115-001，2026-11-06\n老會員，，不含，4，115-002，2026-11-08'); await p.click('#pu-read'); await p.waitForTimeout(200); await p.click('#pu-go'); await p.waitForTimeout(300);
+    const st = await p.evaluate(() => JSON.parse(localStorage.getItem('roster_members_v1')).map(m => m.name + ':' + m.status + ':' + (m.feeTo || '—')));
+    const ap = await p.evaluate(() => JSON.parse(localStorage.getItem('roster_approvals_v1') || '[]').length);
+    (chk[0] === 'a1:true' && chk[1] === 'a2:false' && st[0] === '甲甲:active:2027-12' && st[1] === '乙乙:applicant:—' && st[2] === '老會員:active:2026-12' && ap === 1)
+      ? ok('只核准勾選者、留下審查紀錄、入會費+14個月=到2027-12、老會員補4個月=2026-12') : bad('roster-approve-pay', JSON.stringify([chk, st, ap])); });
+
+  await T('收款匯入：小數金額、同名兩列各配各的入帳、無帳號不產生空核對碼、只記住手選帳號', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.setItem('ebn_acctmap_v1', '{}'); localStorage.setItem('ebn_rcpt_log_v1', '[]'); localStorage.setItem('roster_members_v1', '[]'); } catch (e) {} });
+    p.on('dialog', d => { try { d.accept(); } catch (e) {} });
+    await p.goto(BASE + 'pay-import.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(500);
+    await p.fill('#raw', '姓名\t金額\n小數\t3,000.00'); await p.click('#read'); await p.click('#go'); await p.waitForTimeout(200);
+    const dec = await p.textContent('#tbl'); const decOk = dec.includes('3,000') && !dec.includes('300,000');
+    await p.fill('#raw', '員工編號\t名字\t2026\n1\t王同\t●★\n2\t王同\t●★'); await p.click('#read'); await p.fill('#roc', '115'); await p.selectOption('#defJoin', '11'); await p.click('#go'); await p.waitForTimeout(250);
+    await p.fill('#bankRaw', '115/11/01 轉入 000002353 12345601 +1,750\n115/11/02 轉入 +1,750'); await p.click('#bankRead'); await p.waitForTimeout(200);
+    const sels = await p.$$('#bankTbl select'); await sels[0].selectOption({ index: 1 }); await p.waitForTimeout(150);
+    await p.click('#bankApply'); await p.waitForTimeout(200);
+    const refs = await p.$$eval('#tbl input[data-r]', is => is.map(i => i.value)); const acts = await p.$$eval('#tbl tr:not(:first-child)', trs => trs.map(tr => /實收/.test(tr.textContent)));
+    const mapN = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ebn_acctmap_v1') || '{}')).length);
+    (decOk && acts[0] === true && acts[1] === true && refs[0] === '20261101-45601' && refs[1] === '' && mapN === 1) ? ok('小數金額正確；同名兩列各配各的入帳；無帳號時核對碼留空；只記住手選的帳號') : bad('pay-import-r3', JSON.stringify([decOk, acts, refs, mapN])); });
 
   console.log('\n================= 總結 =================');
   console.log('PASS: ' + pass + '   FAIL: ' + fail);

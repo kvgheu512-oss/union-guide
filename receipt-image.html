@@ -130,7 +130,8 @@
     <input id="rqKey" placeholder="姓名或編號（可空白）" autocomplete="off">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><input id="rqFrom" type="date"><input id="rqTo" type="date"></div>
     <input id="rqAmt" type="number" inputmode="numeric" placeholder="金額（可空白）" style="margin-top:6px">
-    <div class="btns"><button class="btn" id="rqGo" type="button">🔍 一鍵對帳</button><button class="btn o" id="rqCsv" type="button">⬇ 匯出對帳表（CSV）</button></div>
+    <div class="btns"><button class="btn" id="rqGo" type="button">🔍 一鍵對帳</button><button class="btn o" id="rqCsv" type="button">⬇ 匯出對帳表（CSV）</button>
+      <button class="btn o" id="rqPu" type="button">📋 複製繳費更新（貼到名冊）</button></div>
     <div id="rqAud" style="margin-top:.6rem"></div><div id="rqSum" style="margin-top:.6rem"></div><div id="rqList" style="font-size:13.5px;line-height:1.7;margin-top:.4rem"></div>
   </div>
 
@@ -446,7 +447,8 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   window.addEventListener("online",netState); window.addEventListener("offline",netState); netState();
   var LKEY=DEMO?"ebn_rcpt_log_demo":"ebn_rcpt_log_v1";
   function getLog(){ try{ return JSON.parse(localStorage.getItem(LKEY)||"[]"); }catch(e){ return []; } }
-  function addLog(r){ var a=getLog(); a.unshift(r); a=a.slice(0,3000); try{ localStorage.setItem(LKEY,JSON.stringify(a)); }catch(e){} renderLog(); renderRec(); }
+  function saveLogSafe(a){ var s=JSON.stringify(a); try{ localStorage.setItem(LKEY,s); if(localStorage.getItem(LKEY)!==s) throw new Error("readback"); return true; }catch(e){ alert("⚠️⚠️ 這支手機的儲存空間已滿，這筆收據的「開立紀錄」沒有存進去！\n\n收據圖片已經產生，但防重複與對帳都會漏掉它。\n請立刻：①按「對帳查詢」的「匯出對帳表」留底 ②清出空間（例如刪掉用不到的印章圖或其他網站資料）③通知負責幹部。"); return false; } }
+  function addLog(r){ var a=getLog(); a.unshift(r); a=a.slice(0,3000); saveLogSafe(a); renderLog(); renderRec(); }
 
   function nameKey(s){ return String(s||"").replace(/\s+/g,""); }
   function firstRecs(){ return getLog().filter(function(r){ return !r.resend; }); }
@@ -488,7 +490,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var reason=prompt("請輸入作廢原因（必填，例如：金額開錯、姓名寫錯）："); if(!reason||!reason.trim()){ alert("沒有填原因，已取消作廢。"); return; }
     if(!confirm("最後確認：作廢 "+no+"，原因「"+reason.trim()+"」？")) return;
     a[idx].void={ts:new Date().toISOString(),reason:reason.trim()};
-    try{ localStorage.setItem(LKEY,JSON.stringify(a)); }catch(e){}
+    if(!saveLogSafe(a)) return;
     renderLog(); renderRec(); }
   function renderLog(){ var a=getLog(); $("logCard").style.display=a.length?"block":"none"; if(!a.length) return;
     $("logList").innerHTML=a.slice(0,8).map(function(r){ return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #EEF1F4;padding:.25rem 0'+(r.void?';opacity:.55;text-decoration:line-through':'')+'"><span>'+(r.resend?'🔁補寄 ':'')+(r.void?'🚫已作廢 ':'')+r.no+'　'+esc(r.name)+'</span><span style="white-space:nowrap">NT$ '+Number(r.amt).toLocaleString("en-US")+'　<span style="color:var(--ink-soft)">'+r.date+'</span>'+((r.resend||r.void)?'':' <button type="button" class="btn o" data-rs="'+esc(r.no)+'" style="width:auto;margin:0 0 0 4px;padding:.2rem .5rem;font-size:12.5px">補寄</button> <button type="button" class="btn o" data-vd="'+esc(r.no)+'" style="width:auto;margin:0 0 0 4px;padding:.2rem .5rem;font-size:12.5px;color:#C0392B;border-color:#C0392B">作廢</button>')+'</span></div>'; }).join("")+(a.length>8?'<div class="note">只顯示最近 8 筆，共 '+a.length+' 筆，完整請到下方「對帳查詢」。</div>':"");
@@ -539,6 +541,12 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     $("rqList").innerHTML=rows.slice(0,200).map(function(r){ return '<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #EEF1F4;padding:.2rem 0"><span>'+esc(r.no)+'　'+esc(r.name)+(reCnt[r.no]?' <span style="color:#B7860B">🔁補寄'+reCnt[r.no]+'次</span>':'')+'</span><span style="white-space:nowrap">NT$ '+Number(r.amt).toLocaleString("en-US")+'　'+esc(r.method||"")+'　<span style="color:#888">'+esc(r.date||"")+'</span>'+(r.ref?'<br><span style="color:#999;font-size:12px">核對碼 '+esc(r.ref)+'</span>':'')+'</span></div>'; }).join("")+(rows.length>200?'<div class="note">只顯示前 200 筆，完整請匯出。</div>':""); }
   ["rqKey","rqFrom","rqTo","rqAmt"].forEach(function(id){ $(id).addEventListener("input",renderRec); });
   $("rqGo").addEventListener("click",renderRec);
+  $("rqPu").addEventListener("click",function(){
+    var rows=activeRecs().filter(rqMatch).filter(function(r){ return r.f; });
+    if(!rows.length){ alert("目前篩選條件下沒有可用的收據（舊紀錄沒存完整內容的不會列入）。"); return; }
+    var txt=rows.slice().reverse().map(function(r){ return [r.name,"",r.f.fee?"含":"不含",r.f.dues?(+r.f.months||0):0,r.no,r.date||""].join("，"); }).join("\n");
+    function ok(){ alert("已複製 "+rows.length+" 筆繳費更新。\n\n請到「會員名冊」頁，按「📥 匯入繳費更新」貼上，就會更新每位會員的「會費已繳至」。\n（可先用上面的日期篩選，只複製這一批。）"); }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(ok,function(){ prompt("請手動複製下面文字：",txt); }); } else { prompt("請手動複製下面文字：",txt); } });
   $("rqCsv").addEventListener("click",function(){
     var all=getLog(), rc={}; all.filter(function(r){return r.resend;}).forEach(function(r){ rc[r.no]=(rc[r.no]||0)+1; });
     var rows=[["收據編號","日期","繳款人","金額","繳費方式","開立時間","補寄次數","入帳核對碼","同年度第幾筆","狀態","作廢原因"]].concat(all.filter(function(r){return !r.resend;}).filter(rqMatch).map(function(r){ return [r.no,r.date,r.name,r.amt,r.method,r.ts,rc[r.no]||0,r.ref||"",r.nth||1,r.void?"已作廢":"有效",r.void?r.void.reason:""]; }));
@@ -629,10 +637,11 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var box=$("bRows"); var saved=null;
     try{ saved=JSON.parse(localStorage.getItem(BKEY)||"null"); }catch(e){}
     if(saved&&saved.length) saved.forEach(function(d){ d.mo=d.moS; addRow(d); }); else { for(var k=0;k<3;k++) addRow(); }
-    (function(){ var pf=null; try{ pf=JSON.parse(sessionStorage.getItem("ebn_rcpt_batch_prefill")||"null"); sessionStorage.removeItem("ebn_rcpt_batch_prefill"); }catch(e){}
+    (function(){ var pf=null; try{ pf=JSON.parse(sessionStorage.getItem("ebn_rcpt_batch_prefill")||"null"); }catch(e){}
       if(!pf||!pf.length) return;
       var has=[].some.call(box.querySelectorAll(".brow"),function(r){ return r.querySelector(".n").value.trim(); });
       if(has && !confirm("目前批次表格已經有填寫的列。\n匯入「收款匯入」的 "+pf.length+" 位，會取代它們。要取代嗎？")) return;
+      try{ sessionStorage.removeItem("ebn_rcpt_batch_prefill"); }catch(e){}
       box.innerHTML=""; pf.forEach(function(d){ addRow(d); }); saveDraft();
       setTimeout(function(){ var st=$("bStat"); if(st){ st.style.cssText="background:#EAF1FF;color:#1A3A6B"; st.textContent="📥 已從「收款匯入」帶入 "+pf.length+" 位。請檢查每一列，把空白的「入帳核對碼」補齊，再按「批次產生收據」。"; } var bc=$("batchCard"); if(bc) bc.scrollIntoView({behavior:"smooth"}); },400); })();
     box.addEventListener("input",function(e){ var r=e.target.closest(".brow"); if(r){ rowAmt(r); recheck(r);} saveDraft(); });

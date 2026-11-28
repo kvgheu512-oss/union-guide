@@ -132,7 +132,7 @@
     rs.slice(1).forEach(function(r){
       if(iType>=0 && r[iType]==="補寄"){ re[r[iNo]]=(re[r[iNo]]||0)+1; return; }
       var no=(r[iNo]||"").trim(); if(!no) return;
-      out.push({no:no,date:(r[iD]||"").trim(),name:(r[iN]||"").trim(),amt:+r[iA]||0,method:iM>=0?(r[iM]||"").trim():"",ref:iR>=0?(r[iR]||"").trim():"",nth:iNth>=0?(+r[iNth]||1):1,void:iS>=0&&r[iS]==="已作廢",why:iWhy>=0?(r[iWhy]||""):"",resends:iRe>=0?(+r[iRe]||0):(re[no]||0)});
+      var dd=(r[iD]||"").trim().replace(/[\/.]/g,"-").replace(/^(\d{4})-(\d{1,2})-(\d{1,2}).*$/,function(_,y,m,d){ return y+"-"+("0"+m).slice(-2)+"-"+("0"+d).slice(-2); }); out.push({no:no,date:dd,name:(r[iN]||"").trim(),amt:+r[iA]||0,method:iM>=0?(r[iM]||"").trim():"",ref:iR>=0?(r[iR]||"").trim():"",nth:iNth>=0?(+r[iNth]||1):1,void:iS>=0&&r[iS]==="已作廢",why:iWhy>=0?(r[iWhy]||""):"",resends:iRe>=0?(+r[iRe]||0):(re[no]||0)});
     });
     if(!out.length) throw new Error("沒有讀到任何收據"); ALL=out; RESEND=re; }
   var KEY=function(){ return "ebn_audit_"+$("mon").value; };
@@ -151,7 +151,7 @@
     // 重複
     var cn={}; ALL.forEach(function(r){ cn[r.no]=(cn[r.no]||0)+1; }); var d1=Object.keys(cn).filter(function(k){return cn[k]>1;});
     if(d1.length) F.push({t:"bad",h:"重複的收據編號："+d1.join("、"),d:"同一個編號出現兩次，不應該發生。"}); else good.push("沒有重複編號");
-    var cr={}; act.forEach(function(r){ if(r.ref){ var k=r.ref.replace(/\s+/g,"").toLowerCase(); cr[k]=(cr[k]||0)+1; } }); var d3=Object.keys(cr).filter(function(k){return cr[k]>1;});
+    var cr={}; act.forEach(function(r){ if(r.ref){ var k=r.ref.normalize("NFKC").toLowerCase().replace(/[\s\-_—–\/.・]/g,""); cr[k]=(cr[k]||0)+1; } }); var d3=Object.keys(cr).filter(function(k){return cr[k]>1;});
     if(d3.length) F.push({t:"bad",h:"重複的入帳核對碼："+d3.join("、"),d:"同一筆入帳開了兩張以上收據。"}); else good.push("沒有重複的入帳核對碼");
     var noref=act.filter(function(r){return !r.ref;}); if(noref.length) F.push({t:"info",h:"有 "+noref.length+" 張沒有入帳核對碼："+noref.slice(0,8).map(function(r){return r.no;}).join("、"),d:"舊版收據沒有這個欄位，可略過；新收據應該都有。"});
     // 同年度多張
