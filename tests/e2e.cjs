@@ -607,6 +607,24 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     const mapN = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ebn_acctmap_v1') || '{}')).length);
     (decOk && acts[0] === true && acts[1] === true && refs[0] === '20261101-45601' && refs[1] === '' && mapN === 1) ? ok('小數金額正確；同名兩列各配各的入帳；無帳號時核對碼留空；只記住手選的帳號') : bad('pay-import-r3', JSON.stringify([decOk, acts, refs, mapN])); });
 
+  await T('在職名單核對：雜湊清單看不出姓名、密語對才認得、姓名不符會警告', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.setItem('ebn_hrhash_v1', ''); } catch (e) {} });
+    await p.goto(BASE + 'hr-verify.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(500);
+    await p.fill('#src', '員編\t姓名\t單位\nA001\t甲甲\t洗腎室\nA002\t王同\t內科'); await p.fill('#pass1', 'secret99'); await p.click('#mk'); await p.waitForTimeout(400);
+    const lst = await p.inputValue('#out'); await p.fill('#inp', lst); await p.click('#imp'); await p.waitForTimeout(200);
+    await p.fill('#pass2', 'secret99'); await p.fill('#qe', 'A001'); await p.fill('#qn', '甲甲'); await p.click('#q'); await p.waitForTimeout(250); const ok1 = (await p.textContent('#qOut')).includes('在名單上');
+    await p.fill('#qn', '錯名'); await p.click('#q'); await p.waitForTimeout(250); const mm = (await p.textContent('#qOut')).includes('姓名');
+    await p.fill('#pass2', 'wrongpw'); await p.fill('#qn', '甲甲'); await p.click('#q'); await p.waitForTimeout(250); const none = (await p.textContent('#qOut')).includes('查無');
+    (!/甲甲|A001|王同/.test(lst) && ok1 && mm && none) ? ok('清單不含姓名／員編；對的密語認得，姓名錯→警告，密語錯→查無') : bad('hr-verify', JSON.stringify([ok1, mm, none])); });
+  await T('收款匯入：Big5 的郵局CSV（存入/支出欄）能讀；同名用員編＋單位分辨', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.setItem('ebn_acctmap_v1', '{}'); localStorage.setItem('roster_members_v1', JSON.stringify([{ id: '1', name: '王同', no: 'A002', dept: '內科', status: 'applicant' }, { id: '2', name: '王同', no: 'A003', dept: '外科', status: 'active', join: '2026-03', feeTo: '2026-08' }])); } catch (e) {} });
+    p.on('dialog', d => { try { d.accept(); } catch (e) {} });
+    await p.goto(BASE + 'pay-import.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(500);
+    await p.fill('#raw', '員工編號\t名字\t單位\t2026\nA003\t王同\t外科\t★'); await p.click('#read'); await p.fill('#roc', '115'); await p.click('#go'); await p.waitForTimeout(250);
+    const mo = await p.inputValue('#tbl input[data-m]');
+    const csv = '交易日,摘要,備註,存入,支出,餘額\n115/11/01,跨行轉入,0000023531234567,"4,750",,"20,000"\n115/11/03,提款,,,"500","19,500"\n';
+    await p.setInputFiles('#bankCsv', { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf-8') }); await p.waitForTimeout(300);
+    const deps = await p.$$eval('#bankTbl tr:not(:first-child)', trs => trs.map(tr => tr.querySelectorAll('td')[2].textContent + '|' + tr.querySelector('input[data-am]').value));
+    (mo === '4' && deps.length === 1 && deps[0] === '34567|4750') ? ok('同名王同用員編A003認出（補4個月）；CSV 讀存入、略過提款') : bad('csv-dupname', JSON.stringify([mo, deps])); });
+
   console.log('\n================= 總結 =================');
   console.log('PASS: ' + pass + '   FAIL: ' + fail);
   if (fails.length) { console.log('--- 失敗項目 ---'); fails.forEach(f => console.log(' • ' + f)); }

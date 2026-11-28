@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<script src="cadre-gate.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1A3A6B">
+<title>在職名單核對（保護隱私）｜高榮企業工會</title>
+<style>
+  :root{--navy:#1A3A6B;--navy-deep:#122A4F;--ink:#1A1A1A;--soft:#666;--bg:#F4F6FA;--card:#fff;--line:#D8E0EC;--green:#1A7A4A;--red:#C0392B;--gold:#FEF9E7;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.8;-webkit-text-size-adjust:100%}
+  .header{background:linear-gradient(160deg,#1A3A6B,#122A4F);color:#fff;padding:1.6rem 1.2rem 1.3rem;text-align:center}
+  .header h1{font-size:20px}.header p{font-size:13px;opacity:.92;margin-top:4px}
+  main{max-width:640px;margin:0 auto;padding:1rem 1rem 4rem}
+  .back{display:inline-block;margin:.8rem 0 0;font-size:14px;color:var(--navy);text-decoration:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.1rem;margin-bottom:1rem;border-top:4px solid var(--navy)}
+  .card h2{font-size:17px;color:var(--navy-deep);margin-bottom:.5rem}
+  .big{font-size:17px}
+  .note{font-size:13.5px;color:var(--soft);line-height:1.75;margin-top:.4rem}
+  .warn{background:#FDECEA;border:1px solid #F3C9C4;color:#7B1818;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .tip{background:var(--gold);border:1px solid #EAD67A;color:#5C4000;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:.6rem 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .dot{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#fff;margin-top:2px}
+  .ok{background:var(--green)}.no{background:var(--red)}.mid{background:#B7860B}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;background:var(--navy);color:#fff;border:0;border-radius:12px;padding:.85rem;font-weight:700;font-size:16px;cursor:pointer;margin-top:.7rem}
+  .btn.g{background:var(--green)}.btn.o{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+  .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:8px;flex:0 0 auto}
+  .step h2{display:flex;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin:.5rem 0}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#EAF0FA}
+  input[type=number],select{width:100%;padding:.6rem .7rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;background:#fff}
+  label{display:block;font-weight:700;font-size:14px;margin:.5rem 0 .2rem;color:var(--navy-deep)}
+  .res{background:#EAF6EE;border:1.5px solid #7FBF97;border-radius:12px;padding:.75rem .9rem;margin-top:.6rem;font-size:16px}
+  details{margin:.4rem 0} summary{cursor:pointer;font-weight:700;padding:.3rem 0}
+  .todo label{display:flex;gap:8px;font-weight:400;font-size:15px;margin:.3rem 0;color:var(--ink)}
+  .todo input{width:20px;height:20px;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="header"><h1>🔐 在職名單核對</h1><p>核對「這個人是不是在職名單上的人」，但<b>工會手上不留姓名與員編</b></p></div>
+<main>
+  <a class="back" href="union.html">‹ 回幹部功能表</a>
+
+  <div class="card" style="margin-top:.8rem">
+    <h2>這是在解決什麼</h2>
+    <div class="big" style="font-size:16px">你們有每月更新的 Excel 工作名單，用來核對入會者身分。但名單有姓名、員編、單位，<b>不適合整份交給每個幹部、也不適合傳來傳去</b>。<br>這頁的做法：<b>有 Excel 的人</b>把名單轉成一份「<b>雜湊清單</b>」（看不出姓名與員編的亂碼）；<b>核對的人</b>只拿這份清單＋一組密語，就能查「某人在不在名單上」，<b>看不到名單本身</b>。</div>
+    <div class="warn">⚠️ 這是<b>降低外流風險</b>，不是絕對安全：密語要<b>另外私下</b>告訴核對的人，<b>不要跟清單放在一起</b>。員編只有幾位數，密語外流時，拿到清單的人可以用「猜」的方式驗證特定的人。<br>另外，使用院方人事名單核對會員身分，是否符合個資法與院方規定，請先確認有授權。</div>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">1</span>有 Excel 名單的人：產生雜湊清單</h2>
+    <div class="note" style="margin-top:0">在 Excel 選取「員編、姓名、單位」三欄（含標題列）→ 複製 → 貼到下面。<b>名單不會上傳，只在這支手機計算。</b></div>
+    <textarea id="src" rows="5" style="width:100%;font-size:14px;padding:.6rem;border:1.5px solid var(--line);border-radius:10px" placeholder="員編　姓名　單位（貼上含標題列）"></textarea>
+    <label>密語（自己想一組，要私下告訴核對的人）</label>
+    <input type="text" id="pass1" autocomplete="off" style="width:100%;padding:.55rem .65rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px">
+    <label>名單月份</label><input type="month" id="mon" style="width:100%;padding:.55rem .65rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px">
+    <button class="btn g" id="mk" type="button">產生雜湊清單</button>
+    <div id="mkMsg" class="note"></div>
+    <textarea id="out" rows="4" readonly style="display:none;width:100%;font-size:12.5px;padding:.6rem;border:1.5px solid var(--line);border-radius:10px;margin-top:6px"></textarea>
+    <button class="btn o" id="cpOut" type="button" style="display:none">📋 複製雜湊清單（傳給核對的人）</button>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">2</span>核對的人：匯入雜湊清單</h2>
+    <div class="note" style="margin-top:0">把收到的雜湊清單整段貼上，按匯入。每個月拿到新清單就重新匯入一次（會取代舊的）。</div>
+    <textarea id="inp" rows="4" style="width:100%;font-size:12.5px;padding:.6rem;border:1.5px solid var(--line);border-radius:10px" placeholder="貼上雜湊清單"></textarea>
+    <button class="btn g" id="imp" type="button">匯入</button>
+    <div id="impMsg" class="note"></div>
+    <div id="cur" class="note"></div>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">3</span>查一個人（也可以到「收款匯入」頁批次核對）</h2>
+    <label>密語</label><input type="text" id="pass2" autocomplete="off" style="width:100%;padding:.55rem .65rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px"><input type="text" id="qe" placeholder="員編" style="padding:.55rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px"><input type="text" id="qn" placeholder="姓名" style="padding:.55rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px"><input type="text" id="qd" placeholder="單位" style="padding:.55rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px"></div>
+    <button class="btn" id="q" type="button">查詢</button>
+    <div id="qOut"></div>
+  </div>
+</main>
+<script src="hrhash.js"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);}, H=window.EBNHr;
+  var d=new Date(); $("mon").value=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2);
+  function parse(t){ return String(t||"").split(/\r?\n/).map(function(l){ return l.split(/\t|,|，/).map(function(x){return x.trim();}); }).filter(function(r){return r.some(Boolean);}); }
+  $("mk").addEventListener("click",async function(){
+    var rs=parse($("src").value), m=$("mkMsg"), pass=$("pass1").value; m.style.color="#C0392B";
+    if(!pass||pass.length<6){ m.textContent="密語至少 6 個字。"; return; } if(rs.length<2){ m.textContent="請貼上含標題列的名單。"; return; }
+    var h=rs[0], iE=h.findIndex(function(x){return /員編|工號|員工/.test(x);}), iN=h.findIndex(function(x){return /姓名|名字/.test(x);}), iD=h.findIndex(function(x){return /單位|部門|科/.test(x);});
+    if(iN<0){ m.textContent="標題列要有「姓名」欄。"; return; }
+    var rows=rs.slice(1).map(function(r){ return {emp:iE>=0?r[iE]:"",name:r[iN]||"",dept:iD>=0?r[iD]:""}; }).filter(function(r){return r.name||r.emp;});
+    var list=await H.build(pass,rows); var txt="# EBN-HR "+$("mon").value+" "+rows.length+"人\n"+list.join("\n");
+    $("out").value=txt; $("out").style.display="block"; $("cpOut").style.display="block"; m.style.color="#0F5C36"; m.textContent="✅ "+rows.length+" 人，產生 "+list.length+" 筆雜湊。這份清單看不出姓名與員編；密語請另外私下告訴核對的人。"; });
+  $("cpOut").addEventListener("click",function(){ var t=$("out"); t.select(); try{ navigator.clipboard.writeText(t.value); }catch(e){ document.execCommand("copy"); } $("cpOut").textContent="✅ 已複製"; });
+  function showCur(){ var o=H.load(); $("cur").textContent=o?("目前這支手機的清單：月份 "+o.month+"，"+o.list.length+" 筆雜湊（匯入於 "+new Date(o.ts).toLocaleDateString("zh-TW")+"）"+((Date.now()-o.ts>40*86400000)?"　⚠️ 超過 40 天沒更新，建議換新的。":"")):"這支手機還沒有匯入清單。"; }
+  $("imp").addEventListener("click",function(){
+    var lines=$("inp").value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean), month="", list=[];
+    lines.forEach(function(l){ var m=/^#\s*EBN-HR\s+(\d{4}-\d{2})/.exec(l); if(m) month=m[1]; else if(/^[0-9a-f]{20}$/.test(l)) list.push(l); });
+    var m=$("impMsg"); if(!list.length){ m.style.color="#C0392B"; m.textContent="沒有讀到雜湊（每行 20 個英數字）。請整段複製。"; return; }
+    if(H.store(month||"",list)){ m.style.color="#0F5C36"; m.textContent="✅ 已匯入 "+list.length+" 筆（月份 "+(month||"未標示")+"）。"; $("inp").value=""; showCur(); } else { m.style.color="#C0392B"; m.textContent="存不進這支手機（空間不足）。"; } });
+  $("q").addEventListener("click",async function(){
+    var pass=$("pass2").value, o=$("qOut"); if(!pass){ o.innerHTML='<div class="warn">請輸入密語。</div>'; return; }
+    var r=await H.check(pass,$("qe").value,$("qn").value,$("qd").value);
+    o.innerHTML=r.st==="nolist"?'<div class="warn">還沒匯入雜湊清單。</div>':r.st==="ok"?'<div class="tip" style="background:#EAF6EE;border-color:#7FBF97;color:#0F5C36">✅ 在名單上（依'+r.by+'比對）</div>':r.st==="mismatch"?'<div class="warn">⚠️ 這個員編在名單上，但<b>姓名對不上</b>，請人工確認。</div>':'<div class="warn">❌ 名單上查無此人（可能密語打錯、單位寫法不同、或名單不是最新）。</div>'; });
+  showCur();
+})();
+</script>
+<script src="sealh.js" defer></script>
+<script src="org.js" defer></script>
+<script src="common.js" defer></script>
+</body></html>
