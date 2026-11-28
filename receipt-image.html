@@ -143,6 +143,8 @@
       .brow input,.brow select{width:100%;font-size:15px;padding:7px;box-sizing:border-box}
       .brow .r2{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;align-items:center}
       .brow .amt{font-size:13px;color:#245;grid-column:1/3}
+      .brow .qs{grid-column:1/3;display:flex;gap:5px;flex-wrap:wrap}
+      .brow .qb{background:#e6f0ff;border:1px solid #9bc;border-radius:14px;padding:3px 9px;font-size:13px}
       .brow .del{background:#eee;border:0;border-radius:6px;padding:7px 10px;font-size:15px}
     </style>
     <div id="bRows"></div>
@@ -436,6 +438,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     d=d||{};
     var el=document.createElement("div"); el.className="brow";
     el.innerHTML='<input class="n" placeholder="姓名" autocomplete="off"><input class="m" type="email" placeholder="Email（沒有就留空）" autocomplete="off">'+
+      '<div class="qs">'+["@gmail.com","@yahoo.com.tw","@hotmail.com","@outlook.com"].map(function(s){return '<button type="button" class="qb" data-s="'+s+'">'+s+'</button>';}).join("")+'</div>'+
       '<div class="r2"><select class="f"><option value="1">入會費：含</option><option value="0">入會費：不含</option></select>'+
       '<input class="o" type="number" min="0" max="36" placeholder="月數"><select class="d"><option>郵局轉帳</option><option>無摺存款</option><option>現金</option></select>'+
       '<button type="button" class="del" title="刪除這列">✕</button></div><div class="amt"></div>';
@@ -482,7 +485,10 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(saved&&saved.length) saved.forEach(function(d){ d.mo=d.moS; addRow(d); }); else { for(var k=0;k<3;k++) addRow(); }
     box.addEventListener("input",function(e){ var r=e.target.closest(".brow"); if(r){ r.classList.remove("bad"); rowAmt(r);} saveDraft(); });
     box.addEventListener("change",function(e){ var r=e.target.closest(".brow"); if(r) rowAmt(r); saveDraft(); });
-    box.addEventListener("click",function(e){ if(e.target.classList.contains("del")){ e.target.closest(".brow").remove(); if(!box.children.length) addRow(); saveDraft(); }});
+    box.addEventListener("click",function(e){
+      if(e.target.classList.contains("qb")){ var r=e.target.closest(".brow"), m=r.querySelector(".m"), v=m.value.trim().split("@")[0];
+        if(!v){ m.focus(); return; } m.value=v+e.target.dataset.s; r.classList.remove("bad"); saveDraft(); return; }
+      if(e.target.classList.contains("del")){ e.target.closest(".brow").remove(); if(!box.children.length) addRow(); saveDraft(); }});
     box.addEventListener("paste",function(e){
       var txt=(e.clipboardData||window.clipboardData).getData("text");
       if(/[\n\t]/.test(txt.trim())){ e.preventDefault(); fillFromText(txt,e.target.closest(".brow")); }
