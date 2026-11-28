@@ -483,8 +483,8 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var box=$("bRows"); var saved=null;
     try{ saved=JSON.parse(localStorage.getItem(BKEY)||"null"); }catch(e){}
     if(saved&&saved.length) saved.forEach(function(d){ d.mo=d.moS; addRow(d); }); else { for(var k=0;k<3;k++) addRow(); }
-    box.addEventListener("input",function(e){ var r=e.target.closest(".brow"); if(r){ r.classList.remove("bad"); rowAmt(r);} saveDraft(); });
-    box.addEventListener("change",function(e){ var r=e.target.closest(".brow"); if(r) rowAmt(r); saveDraft(); });
+    box.addEventListener("input",function(e){ var r=e.target.closest(".brow"); if(r){ rowAmt(r); recheck(r);} saveDraft(); });
+    box.addEventListener("change",function(e){ var r=e.target.closest(".brow"); if(r){ rowAmt(r); recheck(r);} saveDraft(); });
     box.addEventListener("click",function(e){
       if(e.target.classList.contains("qb")){ var r=e.target.closest(".brow"), m=r.querySelector(".m"), v=m.value.trim().split("@")[0];
         if(!v){ m.focus(); return; } m.value=v+e.target.dataset.s; r.classList.remove("bad"); saveDraft(); return; }
@@ -502,13 +502,23 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     $("bConv").onclick=convList;
     $("bConvGen").onclick=function(){ if(convList()) $("bGen").click(); };
   })();
+  function rowErr(el){
+    var d=rowData(el); if(!d.name && !d.mail) return "";
+    if(!d.name) return "沒有姓名";
+    if(d.mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.mail)) return "Email 格式不對「"+d.mail+"」";
+    var mo=d.moS===""?12:parseInt(d.moS,10);
+    if(isNaN(mo)||mo<0||mo>36) return "月數要是 0～36 的數字";
+    if(!d.fee && mo===0) return "入會費不含、月數又是 0，沒有任何收費項目";
+    return "";
+  }
+  function recheck(r){ if(!r.classList.contains("bad")) return; var m=rowErr(r); r.classList.toggle("bad",!!m); var a=r.querySelector(".amt"); if(m) a.textContent="⚠ "+m; else rowAmt(r); }
   function parseBatch(){
     var rows=[], errs=[];
     [].forEach.call(document.querySelectorAll("#bRows .brow"),function(el,i){
       el.classList.remove("bad");
       var d=rowData(el), n="第 "+(i+1)+" 列";
       if(!d.name && !d.mail) return;                         // 整列空白就略過
-      var bad=function(m){ errs.push(n+(d.name?"（"+d.name+"）":"")+"："+m); el.classList.add("bad"); };
+      var bad=function(m){ errs.push(n+(d.name?"（"+d.name+"）":"")+"："+m); el.classList.add("bad"); el.querySelector(".amt").textContent="⚠ "+m; };
       if(!d.name){ bad("沒有姓名"); return; }
       if(d.mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.mail)){ bad("Email 格式不對「"+d.mail+"」"); return; }
       var mo=d.moS===""?12:parseInt(d.moS,10);
