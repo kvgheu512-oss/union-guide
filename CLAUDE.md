@@ -95,11 +95,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-28
 
 最近 commits：
+  35e0643 新增收款匯入：貼上試算表自動判讀入會費／會費月數／含明年，一鍵送批次收據；批次列加收據備註 版本 2026112825
+  34fcdcc 自動更新 CLAUDE.md 最近進度（Stop hook）
   5f5b383 收據作廢、每月對帳檢查、監事工作台、離線查驗收據、信件防詐提醒；測試 84 項 版本 2026112824
   ec2b35c 自動更新 CLAUDE.md 最近進度（Stop hook）
   9545780 自動更新 CLAUDE.md 最近進度（Stop hook）
-  705bf46 D：自動化測試上線（push／每週排程／手動），新增收據防呆等 6 項測試 版本 2026112823
-  93cac1e 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
