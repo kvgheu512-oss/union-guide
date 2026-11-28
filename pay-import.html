@@ -111,12 +111,13 @@
 (function(){
   var $=function(id){return document.getElementById(id);};
   function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
-  var FEE=1250, MON=250, TABLE=[], HEAD=[], MAP={}, ROWS=[], ROSTER=null, MODE="list", YC=[];
+  function fw(s){ return String(s==null?"":s).replace(/[０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-65248); }); }   // 全形數字→半形
+  var FEE=1250, MON=250, TABLE=[], HEAD=[], MAP={}, ROWS=[], ROSTER=null, MODE="list", YC=[], DROPPED=0;
   function nameKey(s){ return String(s||"").replace(/\s+/g,""); }
   function loadRoster(){ try{ var a=JSON.parse(localStorage.getItem("roster_members_v1")||"null"); ROSTER=Array.isArray(a)?a:null; }catch(e){ ROSTER=null; } }
   function emailOf(m){ if(!m) return ""; if(m.email!=null&&m.email!=="") return m.email; return (m.contact&&String(m.contact).indexOf("@")>=0)?m.contact:""; }
   function parse(text){
-    text=String(text||"").replace(/^\uFEFF/,""); var delim=text.indexOf("\t")>=0?"\t":",", rows=[], row=[], cur="", q=false;
+    text=fw(text).replace(/^\uFEFF/,""); var delim=text.indexOf("\t")>=0?"\t":",", rows=[], row=[], cur="", q=false;
     for(var i=0;i<text.length;i++){ var c=text[i];
       if(q){ if(c==='"'){ if(text[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=c; }
       else if(c==='"') q=true; else if(c===delim){ row.push(cur); cur=""; }
@@ -171,7 +172,7 @@
     if(isNew){ if(kF==null){ res.why="標示/名冊是新會員，但金額 "+A+" 不是『入會費1,250＋250的倍數』"; }
       else { res.fee=true; res.months=kF; res.conf=goodNew(kF,remainNew)?"hi":"mid"; res.why="新會員：入會費1,250＋"+kF+" 個月"+(goodNew(kF,remainNew)?"（符合入會月份規則）":"（月數不符常見規則，請看一下）"); res.remain=remainNew; } }
     else if(isOld){ if(kN==null||kN<1){ res.why="名冊有此人，但金額 "+A+" 不是250的倍數（1～24個月）"; }
-      else { res.fee=false; res.months=kN; res.conf=goodOld(kN,remainOld)?"hi":"mid"; res.why="既有會員：常年會費 "+kN+" 個月"+(goodOld(kN,remainOld)?"（符合補足當年／整年規則）":"（月數不符常見規則，請看一下）"); res.remain=remainOld; } }
+      else { res.fee=false; res.months=kN; res.conf=goodOld(kN,remainOld)?"hi":"mid"; res.why="既有會員：常年會費 "+kN+" 個月"+(goodOld(kN,remainOld)?"（符合補足當年／整年規則）":"（月數不符常見規則，請看一下）"); res.remain=remainOld; if(!m.feeTo){ res.remain=null; if(res.conf==="hi") res.conf="mid"; res.why+="；名冊沒有『會費已繳至』，無法判斷是否含明年"; } } }
     else {
       var okF=(kF!=null&&kF>=1&&kF<=24), okN=(kN!=null&&kN>=1&&kN<=24);
       if(okF&&okN){ var gF=goodNew(kF,remainNew), gN=goodOld(kN,remainNew);
@@ -214,6 +215,7 @@
       var dup=recs.filter(function(x){ return nameKey(x.name)===nameKey(name)&&/^(\d+)-/.exec(x.no||"")&&+/^(\d+)-/.exec(x.no)[1]===yr; })[0];
       if(dup){ o.skip=true; o.conf="mid"; o.why+="　⚠ 今年已開過收據 "+dup.no+"，預設不匯入"; }
       ROWS.push(o); });
+    DROPPED=TABLE.length-ROWS.length;
     if(!ROWS.length){ alert("沒有讀到任何有符號的列。請確認符號設定（入會費、經常性會費的符號）。"); return; }
     $("resCard").style.display="block"; $("sendCard").style.display="block"; render(); $("resCard").scrollIntoView({behavior:"smooth"}); }
   $("go").addEventListener("click",function(){
@@ -227,6 +229,7 @@
       if(/現金/.test(o.method)) o.method="現金"; else if(/存款|臨櫃/.test(o.method)) o.method="無摺存款"; else o.method="郵局轉帳";
       var dm=monthOf(o.date); if(o.ref&&dm&&!/^\d{4}-/.test(o.ref)) o.ref=("0"+dm.m).slice(-2)+(function(){ var dd=/(\d{1,2})\s*(?:日)?$/.exec(o.date.replace(/\s+$/,"")); return dd?("0"+dd[1]).slice(-2):""; })()+"-"+o.ref;
       o.ok=(o.conf!=="lo"); o.skip=false; return o; }).filter(Boolean);
+    DROPPED=TABLE.length-ROWS.length;
     if(!ROWS.length){ alert("沒有讀到有效的資料列（需要姓名與金額）。"); return; }
     $("resCard").style.display="block"; $("sendCard").style.display="block"; render(); $("resCard").scrollIntoView({behavior:"smooth"}); });
   function amtCalc(o){ return (o.fee?FEE:0)+o.months*MON; }
@@ -234,7 +237,7 @@
     $("bankCard").style.display="block";
     var n={hi:0,mid:0,lo:0}; ROWS.forEach(function(o){ n[o.conf]++; });
     var roster=ROSTER?"（已讀到這支手機上的名冊 "+ROSTER.length+" 人）":"（這支手機沒有名冊資料，只用金額與備註判讀）";
-    $("sum").innerHTML='<div class="note" style="margin-top:0">共 '+ROWS.length+' 筆。🟢 很有把握 '+n.hi+'　🟡 請看一下 '+n.mid+'　🔴 一定要確認 '+n.lo+'　'+roster+'</div>';
+    $("sum").innerHTML='<div class="note" style="margin-top:0">共 '+ROWS.length+' 筆'+(DROPPED?'（另有 <b>'+DROPPED+' 列被略過</b>：缺姓名、金額不是數字，或年度表那列沒有任何符號）':'')+'。🟢 很有把握 '+n.hi+'　🟡 請看一下 '+n.mid+'　🔴 一定要確認 '+n.lo+'　'+roster+'</div>';
     $("tbl").innerHTML='<table class="tbl"><tr><th>匯入</th><th>姓名</th><th>金額</th><th>入會費</th><th>會費月數</th><th>方式</th><th>入帳核對碼</th><th>備註</th><th>判讀</th></tr>'+ROWS.map(function(o,i){
       var diff=!o.matrix&&amtCalc(o)!==o.amt;
       return '<tr class="'+o.conf+'"><td><input type="checkbox" data-a="'+i+'" '+(o.skip?"":"checked")+' style="width:22px;height:22px"></td><td>'+esc(o.name)+'<br><span class="badge '+(o.mem.st==="one"?"b-hi":o.mem.st==="noroster"?"b-mid":"b-lo")+'">'+(o.mem.st==="one"?"名冊有":o.mem.st==="multi"?"名冊同名":o.mem.st==="noroster"?"無名冊":"名冊沒有")+'</span></td><td style="text-align:right">'+(o.matrix?amtCalc(o):o.amt).toLocaleString("en-US")+(o.matrix?'<br><span style="color:#667;font-size:11.5px">應收</span>':'')+(o.actual!=null?'<br><span style="color:'+(o.actual===amtCalc(o)?'#0F5C36':'#C0392B')+';font-size:11.5px">實收 '+o.actual.toLocaleString("en-US")+'</span>':'')+(diff?'<br><span style="color:#C0392B;font-size:11.5px">拆出 '+amtCalc(o).toLocaleString("en-US")+'</span>':'')+'</td><td><select data-f="'+i+'"><option value="1"'+(o.fee?" selected":"")+'>含</option><option value="0"'+(o.fee?"":" selected")+'>不含</option></select></td><td><input type="number" min="0" max="36" data-m="'+i+'" value="'+o.months+'"></td><td><select data-d="'+i+'">'+["郵局轉帳","無摺存款","現金"].map(function(x){return '<option'+(o.method===x?" selected":"")+'>'+x+'</option>';}).join("")+'</select></td><td><input type="text" data-r="'+i+'" value="'+esc(o.ref)+'" placeholder="必填"></td><td><input type="text" data-n="'+i+'" value="'+esc(o.rnote)+'"></td><td style="min-width:11em"><span class="badge b-'+o.conf+'">'+({hi:"有把握",mid:"請看",lo:"要確認"})[o.conf]+'</span> '+esc(o.why)+(o.conf==="lo"&&!o.ok?'<br><label style="font-weight:400"><input type="checkbox" data-ok="'+i+'" style="width:auto"> 我已確認</label>':'')+'</td></tr>'; }).join("")+'</table>';
@@ -260,7 +263,7 @@
   function saveMap(m){ try{ localStorage.setItem(AKEY,JSON.stringify(m)); }catch(e){} }
   function rowKey(o){ return o.emp?("E:"+o.emp):("N:"+nameKey(o.name)); }
   function parseBank(text){
-    var tx=String(text||"").replace(/\r/g,"\n"), re=/(1\d{2})\/(\d{1,2})\/(\d{1,2})/g, st=[], m;
+    var tx=fw(text).replace(/[＋]/g,"+").replace(/[－—–]/g,"-").replace(/[，]/g,",").replace(/[．]/g,".").replace(/\r/g,"\n"), re=/(1\d{2})\/(\d{1,2})\/(\d{1,2})/g, st=[], m;
     while((m=re.exec(tx))) st.push({i:m.index,e:m.index+m[0].length,y:+m[1],mo:+m[2],d:+m[3],raw:m[0]});
     var out=[];
     st.forEach(function(s,k){
@@ -270,22 +273,23 @@
       var rest=seg; if(acct){ runs.forEach(function(r){ if(r.replace(/[\s\-]/g,"")===acct) rest=rest.replace(r," "); }); }
       var toks=[], rg=/([+\-－＋]?)\s*(\d{1,3}(?:,\d{3})+|\d{2,7})(?:\.\d+)?/g, mm;
       while((mm=rg.exec(rest))) toks.push({sign:mm[1],v:parseInt(mm[2].replace(/,/g,""),10)});
-      var tk=toks.length?toks[toks.length-1]:null; if(!tk) return;
+      var plus=toks.filter(function(x){return x.sign==="+";}), tk=plus.length?plus[0]:(toks.length?toks[toks.length-1]:null), amb=!plus.length&&toks.length>1; if(!tk) return;
       var memo=rest.replace(/[+\-－＋]?\s*\d[\d,\.]*/g," ").replace(/\s+/g," ").trim();
-      var out_=(tk.sign==="-"||tk.sign==="－"||/支出|提款|轉出|扣款|手續費/.test(memo));
+      var out_=(tk.sign==="-"||(tk.sign!=="+"&&/支出|提款|轉出|扣款|手續費/.test(memo)));
       if(out_) return;
-      out.push({date:s.raw,iso:(s.y+1911)+"-"+("0"+s.mo).slice(-2)+"-"+("0"+s.d).slice(-2),mmdd:("0"+s.mo).slice(-2)+("0"+s.d).slice(-2),memo:memo,acct:acct,l5:acct?acct.slice(-5):"",amt:tk.v,pick:"",remember:true});
+      var isoS=(s.y+1911)+"-"+("0"+s.mo).slice(-2)+"-"+("0"+s.d).slice(-2); out.push({date:s.raw,iso:isoS,ymd:isoS.replace(/-/g,""),mmdd:("0"+s.mo).slice(-2)+("0"+s.d).slice(-2),memo:memo,acct:acct,l5:acct?acct.slice(-5):"",amt:tk.v,amb:amb||(acct.length>16),pick:"",remember:true});
     });
     return out; }
   function rowLabel(o){ return o.name+(o.emp?"（"+o.emp+"）":""); }
   function renderBank(){
     var map=amap(), used={};
-    DEPS.forEach(function(d){ d.pick=d.pick||""; if(!d.pick&&d.acct){ var v=map[h53(d.acct)]; if(v&&ROWS.some(function(o){return rowKey(o)===v.key;})){ d.pick=v.key; d.from="map"; } } });
-    DEPS.forEach(function(d){ if(!d.pick){ var c=ROWS.filter(function(o){ return amtCalc(o)===d.amt && !DEPS.some(function(x){return x!==d&&x.pick===rowKey(o);}); }); if(c.length===1){ d.pick=rowKey(c[0]); d.from="amt"; } } });
+    DEPS.forEach(function(d){ d.pick=d.pick||""; if(!d.pick&&!d.locked&&d.acct){ var v=map[h53(d.acct)]; if(v&&ROWS.some(function(o){return rowKey(o)===v.key;})){ d.pick=v.key; d.from="map"; } } });
+    DEPS.forEach(function(d){ if(!d.pick&&!d.locked){ var c=ROWS.filter(function(o){ return amtCalc(o)===d.amt && !DEPS.some(function(x){return x!==d&&x.pick===rowKey(o);}); }); if(c.length===1){ d.pick=rowKey(c[0]); d.from="amt"; } } });
     $("bankTbl").innerHTML='<table class="tbl"><tr><th>日期</th><th>摘要</th><th>帳號後5碼</th><th>金額</th><th>是誰匯的</th><th>記住</th></tr>'+DEPS.map(function(d,i){
       var opts='<option value="">（未指定）</option>'+ROWS.map(function(o){ return '<option value="'+esc(rowKey(o))+'"'+(d.pick===rowKey(o)?" selected":"")+'>'+esc(rowLabel(o))+'　應收 '+amtCalc(o).toLocaleString("en-US")+'</option>'; }).join("");
-      return '<tr class="'+(d.pick?(d.from==="amt"?"mid":"hi"):"lo")+'"><td>'+esc(d.date)+'</td><td>'+esc(d.memo)+'</td><td>'+esc(d.l5||"—")+'</td><td style="text-align:right">'+d.amt.toLocaleString("en-US")+'</td><td><select data-p="'+i+'">'+opts+'</select>'+(d.from==="map"?'<br><span class="badge b-hi">帳號已記住</span>':d.from==="amt"?'<br><span class="badge b-mid">依金額猜的，請確認</span>':'')+'</td><td>'+(d.acct?'<input type="checkbox" data-rm="'+i+'" '+(d.remember?"checked":"")+' style="width:20px;height:20px">':"—")+'</td></tr>'; }).join("")+'</table>';
-    Array.prototype.forEach.call($("bankTbl").querySelectorAll("select[data-p]"),function(s){ s.addEventListener("change",function(){ var d=DEPS[+s.getAttribute("data-p")]; d.pick=s.value; d.from=""; renderBank(); }); });
+      return '<tr class="'+(d.pick?(d.from==="amt"?"mid":"hi"):"lo")+'"><td>'+esc(d.date)+'</td><td>'+esc(d.memo)+'</td><td>'+esc(d.l5||"—")+'</td><td style="text-align:right"><input type="number" data-am="'+i+'" value="'+d.amt+'" style="width:6em">'+(d.amb?'<br><span class="badge b-lo">金額請確認</span>':'')+'</td><td><select data-p="'+i+'">'+opts+'</select>'+(d.from==="map"?'<br><span class="badge b-hi">帳號已記住</span>':d.from==="amt"?'<br><span class="badge b-mid">依金額猜的，請確認</span>':'')+'</td><td>'+(d.acct?'<input type="checkbox" data-rm="'+i+'" '+(d.remember?"checked":"")+' style="width:20px;height:20px">':"—")+'</td></tr>'; }).join("")+'</table>';
+    Array.prototype.forEach.call($("bankTbl").querySelectorAll("select[data-p]"),function(s){ s.addEventListener("change",function(){ var d=DEPS[+s.getAttribute("data-p")]; d.pick=s.value; d.from=""; d.locked=true; renderBank(); }); });
+    Array.prototype.forEach.call($("bankTbl").querySelectorAll("input[data-am]"),function(c){ c.addEventListener("change",function(){ var d=DEPS[+c.getAttribute("data-am")]; var v=parseInt(c.value,10); if(!isNaN(v)&&v>0){ d.amt=v; d.amb=false; } if(!d.locked&&d.from==="amt"){ d.pick=""; d.from=""; } renderBank(); }); });
     Array.prototype.forEach.call($("bankTbl").querySelectorAll("input[data-rm]"),function(c){ c.addEventListener("change",function(){ DEPS[+c.getAttribute("data-rm")].remember=c.checked; }); });
     $("bankApply").style.display="block"; }
   $("bankRead").addEventListener("click",function(){
@@ -298,7 +302,7 @@
     DEPS.forEach(function(d){ if(d.pick){ (assigned[d.pick]=assigned[d.pick]||[]).push(d); if(d.remember&&d.acct){ var o=ROWS.filter(function(x){return rowKey(x)===d.pick;})[0]; map[h53(d.acct)]={key:d.pick,l5:d.l5,name:o?o.name:""}; } } });
     saveMap(map);
     ROWS.forEach(function(o){ var ds=assigned[rowKey(o)];
-      if(ds){ var sum=ds.reduce(function(a,d){return a+d.amt;},0); o.actual=sum; o.ref=ds[0].mmdd+"-"+ds[0].l5; o.method="郵局轉帳"; o.skip=false;
+      if(ds){ var sum=ds.reduce(function(a,d){return a+d.amt;},0); o.actual=sum; o.ref=ds[0].ymd+"-"+ds[0].l5; o.method="郵局轉帳"; o.skip=false;
         if(sum===amtCalc(o)){ o.conf="hi"; o.ok=true; o.why=(o.why||"")+"　✅ 郵局實收 "+sum.toLocaleString("en-US")+" 與應收相符"; } else { o.conf="lo"; o.ok=false; o.why=(o.why||"")+"　⚠ 郵局實收 "+sum.toLocaleString("en-US")+"，應收 "+amtCalc(o).toLocaleString("en-US")+" 不符"; } }
       else if(o.method!=="現金"){ o.actual=null; o.skip=true; if(o.conf==="hi") o.conf="mid"; if((o.why||"").indexOf("找不到入帳")<0) o.why=(o.why||"")+"　⚠ 郵局明細找不到入帳，預設不匯入（現金請把方式改成「現金」並填核對碼）"; } });
     var un=DEPS.filter(function(d){return !d.pick;});

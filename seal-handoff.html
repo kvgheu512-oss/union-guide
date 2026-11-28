@@ -94,8 +94,8 @@
 
   // ── 收到通知連結：登記到這支手機 ──
   if(qs.get("h")){
-    var id=qs.get("h"), seals=(qs.get("s")||"").split(",").filter(function(k){return NAMES[k];}), inb=S.load(S.IN);
-    if(seals.length && !inb.some(function(x){return x.id===id;})){
+    var id=String(qs.get("h")||""), seals=(qs.get("s")||"").split(",").filter(function(k){return NAMES[k];}), inb=S.load(S.IN);
+    if(/^SH\d{14}$/.test(id) && seals.length && !inb.some(function(x){return x.id===id;})){
       var snap={}; seals.forEach(function(k){ snap[k]=S.sealHash(k); });
       inb.unshift({id:id,seals:seals,from:qs.get("f")||"對方",date:qs.get("d")||"",ts:Date.now(),snap:snap,manual:{},done:false}); S.save(S.IN,inb);
     }
@@ -114,12 +114,12 @@
     var inb=S.load(S.IN), pend=inb.filter(function(x){return !x.done;}); $("inCard").style.display=pend.length?"block":"none";
     $("inList").innerHTML=pend.map(function(x,i){
       var rows=x.seals.map(function(k){ var cur=S.sealHash(k), changed=cur && cur!==x.snap[k], ok=changed||x.manual[k];
-        return '<div class="chk"><div class="dot '+(ok?"ok":"no")+'">'+(ok?"✓":"✗")+'</div><div><b>'+esc(NAMES[k])+'</b><div class="note" style="margin-top:0">'+(changed?"已更新到這支手機。":(cur?"這支手機已有這個章，但還沒偵測到更新。":"還沒上傳。"))+'</div>'+(!changed&&cur&&!x.manual[k]?'<label style="font-weight:400;font-size:13.5px"><input type="checkbox" data-m="'+x.id+'|'+k+'" style="width:auto"> 圖沒有變，我確認目前這個章是對的</label>':'')+'</div></div>'; }).join("");
+        return '<div class="chk"><div class="dot '+(ok?"ok":"no")+'">'+(ok?"✓":"✗")+'</div><div><b>'+esc(NAMES[k])+'</b><div class="note" style="margin-top:0">'+(changed?"已更新到這支手機。":(cur?"這支手機已有這個章，但還沒偵測到更新。":"還沒上傳。"))+'</div>'+(!changed&&cur&&!x.manual[k]?'<label style="font-weight:400;font-size:13.5px"><input type="checkbox" data-m="'+esc(x.id)+'|'+k+'" style="width:auto"> 圖沒有變，我確認目前這個章是對的</label>':'')+'</div></div>'; }).join("");
       var allOk=x.seals.every(function(k){ var cur=S.sealHash(k); return (cur&&cur!==x.snap[k])||x.manual[k]; });
       return '<div style="border:1px solid var(--line);border-radius:12px;padding:.7rem;margin-bottom:.7rem"><div class="big" style="font-size:16px"><b>'+esc(x.from)+'</b> 通知你接收：<b>'+esc(S.seg(x.seals))+'</b>（'+esc(x.date||"")+'）</div>'+
         '<div class="tip">步驟：① 在 LINE 把對方傳的檔案「儲存」② 打開收據頁「② 印章」，在對應那列按「上傳」③ 回到這頁，下面會自動變 ✓。詳細步驟看 <a href="seal-receive.html">接收教學</a>。</div>'+
         '<a class="btn g" href="receipt-image.html">👉 前往收據頁上傳印章</a>'+rows+
-        '<button class="btn" type="button" data-done="'+x.id+'" '+(allOk?'':'disabled style="opacity:.45"')+'>'+(allOk?"✅ 我完成接收了，產生回覆訊息":"（全部變 ✓ 才能按）")+'</button></div>'; }).join("");
+        '<button class="btn" type="button" data-done="'+esc(x.id)+'" '+(allOk?'':'disabled style="opacity:.45"')+'>'+(allOk?"✅ 我完成接收了，產生回覆訊息":"（全部變 ✓ 才能按）")+'</button></div>'; }).join("");
     Array.prototype.forEach.call($("inList").querySelectorAll("input[data-m]"),function(c){ c.addEventListener("change",function(){ var p=c.getAttribute("data-m").split("|"), a=S.load(S.IN); a.forEach(function(x){ if(x.id===p[0]) x.manual[p[1]]=c.checked; }); S.save(S.IN,a); renderIn(); }); });
     Array.prototype.forEach.call($("inList").querySelectorAll("button[data-done]"),function(b){ b.addEventListener("click",function(){ var a=S.load(S.IN), it=a.filter(function(x){return x.id===b.getAttribute("data-done");})[0]; if(!it) return; it.done=true; it.doneTs=Date.now(); S.save(S.IN,a);
       var txt="【印章接收完成】\n我已經收到並上傳："+S.seg(it.seals)+"。請點下面的連結確認（要在你發出通知的那支手機打開）：\n"+BASE+"?ack="+encodeURIComponent(it.id);
@@ -147,7 +147,7 @@
     if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t.value).then(ok,function(){ try{ document.execCommand("copy"); ok(); }catch(e){ $("cpMsg").textContent="請長按文字框全選後手動複製。"; } }); } else { try{ document.execCommand("copy"); ok(); }catch(e){ $("cpMsg").textContent="請長按文字框全選後手動複製。"; } } });
   function renderOut(){
     var out=S.load(S.OUT);
-    $("outList").innerHTML=out.length?out.map(function(x){ return '<div class="chk"><div class="dot '+(x.ack?"ok":"mid")+'">'+(x.ack?"✓":"…")+'</div><div style="flex:1"><b>'+esc(S.seg(x.seals))+'</b><div class="note" style="margin-top:0">'+esc(x.date)+' 發出　'+(x.ack?'✅ 對方已在 '+mmdd(x.ack)+' 確認':'⏳ 還沒確認（已 '+S.days(x.ts)+' 天）')+'</div>'+(x.ack?'':'<button class="btn o" type="button" data-r="'+x.id+'" style="margin:.4rem 0 0">🔔 再提醒一次（產生提醒訊息）</button>')+'</div></div>'; }).join(""):'<div class="note">還沒有交出紀錄。</div>';
+    $("outList").innerHTML=out.length?out.map(function(x){ return '<div class="chk"><div class="dot '+(x.ack?"ok":"mid")+'">'+(x.ack?"✓":"…")+'</div><div style="flex:1"><b>'+esc(S.seg(x.seals))+'</b><div class="note" style="margin-top:0">'+esc(x.date)+' 發出　'+(x.ack?'✅ 對方已在 '+mmdd(x.ack)+' 確認':'⏳ 還沒確認（已 '+S.days(x.ts)+' 天）')+'</div>'+(x.ack?'':'<button class="btn o" type="button" data-r="'+esc(x.id)+'" style="margin:.4rem 0 0">🔔 再提醒一次（產生提醒訊息）</button>')+'</div></div>'; }).join(""):'<div class="note">還沒有交出紀錄。</div>';
     Array.prototype.forEach.call($("outList").querySelectorAll("button[data-r]"),function(b){ b.addEventListener("click",function(){ var it=S.load(S.OUT).filter(function(x){return x.id===b.getAttribute("data-r");})[0]; if(it) showMsg(msgFor(it,true)); }); });
   }
   renderIn(); renderOut();

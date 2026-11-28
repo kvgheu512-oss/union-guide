@@ -331,7 +331,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
 
   var SEALS=[["chair","理事長章"],["fin","總務章"],["union","工會章"]], SKEY="ebn_seal_", ZKEY="ebn_sealsz_";
   var HINT={chair:"個人小章",fin:"個人小章",union:"工會官印（比個人章大）"};
-  function getSeal(k){ try{ return localStorage.getItem(SKEY+k)||""; }catch(e){ return ""; } }
+  function getSeal(k){ try{ var v=localStorage.getItem(SKEY+k)||""; return /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v)?v:""; }catch(e){ return ""; } }
   function sealScale(k){ try{ var v=+localStorage.getItem(ZKEY+k); return v>=40&&v<=140?v:100; }catch(e){ return 100; } }
   function removeWhiteSeal(img,maxW){ var sc=Math.min(1,maxW/img.width), w=Math.round(img.width*sc), h=Math.round(img.height*sc), c=document.createElement("canvas"); c.width=w; c.height=h; var x=c.getContext("2d"); x.drawImage(img,0,0,w,h);
     var d=x.getImageData(0,0,w,h), p=d.data; for(var i=0;i<p.length;i+=4){ if(p[i+3]<10) continue; var mn=Math.min(p[i],p[i+1],p[i+2]), a=(mn>=235)?0:Math.min(255,Math.round((255-mn)*2.1)); p[i+3]=Math.round(a*p[i+3]/255); }
@@ -365,13 +365,16 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       if(!Object.keys(data.seals).length){ alert("還沒有任何印章可以匯出，請先上傳。"); return; }
       var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})); a.download="印章檔_"+SEALS.filter(function(s){return data.seals[s[0]];}).map(function(s){return s[1];}).join("＋")+"_請勿公開.json"; document.body.appendChild(a); a.click(); a.remove(); });
     $("sealImp").addEventListener("change",function(){ var f=this.files&&this.files[0]; if(!f) return; var r=new FileReader();
-      r.onload=function(){ try{ var d=JSON.parse(r.result), n=0; if(d&&d.seals){ SEALS.forEach(function(s){ if(d.seals[s[0]]){ localStorage.setItem(SKEY+s[0],d.seals[s[0]]); if(d.scale&&d.scale[s[0]]) localStorage.setItem(ZKEY+s[0],d.scale[s[0]]); n++; } }); } alert(n?("已匯入 "+n+" 個印章。"):"這個檔案裡沒有印章資料。"); renderSeals(); }catch(e){ alert("檔案讀取失敗，請確認是匯出的印章檔。"); } };
+      r.onload=function(){ try{ var d=JSON.parse(r.result), n=0; if(d&&d.seals){ SEALS.forEach(function(s){ if(/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(d.seals[s[0]]||"")){ localStorage.setItem(SKEY+s[0],d.seals[s[0]]); var sc=Number(d.scale&&d.scale[s[0]]); if(sc>=40&&sc<=140) localStorage.setItem(ZKEY+s[0],String(sc)); n++; } }); } alert(n?("已匯入 "+n+" 個印章。"):"這個檔案裡沒有印章資料。"); renderSeals(); }catch(e){ alert("檔案讀取失敗，請確認是匯出的印章檔。"); } };
       r.readAsText(f); });
   }
+  function csvCell(c){ var s=String(c==null?"":c); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return '"'+s.replace(/"/g,'""')+'"'; }
   function loadImg(src){ return new Promise(function(res){ if(!src){ res(null); return; } var i=new Image(); i.onload=function(){ res(i); }; i.onerror=function(){ res(null); }; i.src=src; }); }
   function taxId(){ return orgInfo().taxId; }
   var lastCanvas=null, RESEND="", NTH=1;
-  $("gen").addEventListener("click",async function(){
+  var GENBUSY=false, RSBUSY=false;
+  $("gen").addEventListener("click",async function(){ if(GENBUSY) return; GENBUSY=true; try{ await genOne(); } finally{ GENBUSY=false; } });
+  async function genOne(){
     var nm=$("name").value.trim();
     if(!nm){ alert("請先填繳款人姓名"); $("name").focus(); return; }
     var ref=$("ref").value.trim();
@@ -393,13 +396,14 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(!DEMO && window.EBNSealH && EBNSealH.inPending() && !confirm("⚠️ 你有「印章交接」還沒完成接收。\n現在開的正式收據，印章可能還是舊的。\n\n建議先到「印章交接中心」完成接收。\n仍要現在開正式收據嗎？")) return;
     var miss=SEALS.filter(function(s){return !getSeal(s[0]);}).map(function(s){return s[1];});
     if(!DEMO && miss.length && !confirm("還沒上傳："+miss.join("、")+"。\n沒蓋章的收據不完整，確定要先產生嗎？")) return;
+    if(issuedNo && noUsed(issuedNo)){ issuedNo=""; if(!cloudOn()) fillNo(); }   // 同一人第二張（補繳）要用新編號，不能沿用上一張的
     if(!(await ensureNo())) return;
     var no=$("no").value.trim();
     if(noUsed(no)){ alert("編號 "+no+" 已經開過了，不能重複。請改用別的編號。"); issuedNo=""; return; }
     NTH=nth; var cv=await draw(); NTH=1; lastCanvas=cv;
     addLog({no:no,date:$("date").value,name:nm,mail:$("mail").value.trim(),ref:ref,nth:nth,f:snap(),amt:+$("amt").value||0,method:$("method").value,ts:new Date().toLocaleString("zh-TW")}); $("preview").src=cv.toDataURL("image/png"); $("out").style.display="block"; if(!cloudOn()) bumpNo();
     setTimeout(function(){ $("out").scrollIntoView({behavior:"smooth"}); },80);
-  });
+  }
   function fname(){ return "收據_"+($("no").value.trim()||"電子")+"_"+($("name").value.trim()||"會員")+".png"; }
   $("dl").addEventListener("click",function(){ if(!lastCanvas) return; var a=document.createElement("a"); a.href=lastCanvas.toDataURL("image/png"); a.download=fname(); document.body.appendChild(a); a.click(); a.remove(); });
   $("share").addEventListener("click",function(){ if(!lastCanvas) return;
@@ -457,7 +461,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var ex=hits.filter(function(r){ return String(r.mail||"").trim().toLowerCase()===mk; });
     return ex.length?{rec:ex[0],recs:ex,exact:true}:{rec:hits[0],recs:hits,exact:false};
   }
-  function normRef(s){ return String(s||"").replace(/\s+/g,"").toLowerCase(); }
+  function normRef(s){ return String(s||"").normalize("NFKC").toLowerCase().replace(/[\s\-_—–\/.・]/g,""); }
   function refRec(ref){ var k=normRef(ref); if(!k) return null; return activeRecs().filter(function(r){ return normRef(r.ref)===k; })[0]||null; }
   function daysAgo(r){ var d=new Date((r.date||"")+"T00:00:00"); return isNaN(d)?9999:Math.round((Date.now()-d.getTime())/86400000); }
   function suspects(recs,amt){ return recs.filter(function(r){ var n=daysAgo(r); return +r.amt===+amt && n<=7 && n>=-1; }); }
@@ -468,11 +472,14 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   function askSame(name,rec){ return confirm("已有同名會員「"+name+"」開過收據 "+rec.no+"，但 Email 不同。\n\n是同一個人嗎？\n按「確定」＝同一人（只能補寄原收據，不能開新號）\n按「取消」＝另一位同名的人（可開新收據）"); }
   async function singleResend(rec){
     if(rec.void){ alert("這張收據已作廢，不能補寄。請另外開一張新收據。"); return; }
+    if(RSBUSY) return; RSBUSY=true; try{
+    var _d=$("date").value;
     setForm(rec.f); $("no").value=rec.no; issuedNo=rec.no; RESEND=rocDate(todayIso()); NTH=rec.nth||1;
-    var cv=await draw(); RESEND=""; NTH=1; lastCanvas=cv;
+    var cv=await draw(); RESEND=""; NTH=1; lastCanvas=cv; $("date").value=_d;
     addLog({resend:true,no:rec.no,date:rec.f.date||"",name:rec.name,amt:+rec.f.amt||0,method:rec.f.method,ts:new Date().toLocaleString("zh-TW")});
     $("preview").src=cv.toDataURL("image/png"); $("out").style.display="block";
     setTimeout(function(){ $("out").scrollIntoView({behavior:"smooth"}); },80);
+    } finally{ RSBUSY=false; }
   }
   function voidRec(no){
     var a=getLog(), idx=-1; for(var i=0;i<a.length;i++){ if(!a[i].resend && a[i].no===no){ idx=i; break; } }
@@ -491,7 +498,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       if(!rec) return; if(!rec.f){ alert("這筆是舊紀錄，沒有存完整內容，無法補寄。請洽負責幹部。"); return; }
       if(confirm("要補寄「"+rec.name+"」的收據 "+rec.no+" 嗎？\n圖上會加註『補寄』字樣，編號與金額不變。")) singleResend(rec); }); }); }
   $("logCsv").addEventListener("click",function(){ var a=getLog(); var rows=[["收據編號","日期","繳款人","金額","繳費方式","開立時間","類型","狀態","作廢原因","入帳核對碼"]].concat(a.map(function(r){ return [r.no,r.date,r.name,r.amt,r.method,r.ts,r.resend?"補寄":"首開",r.void?"已作廢":"有效",r.void?r.void.reason:"",r.ref||""]; }));
-    var csv="\ufeff"+rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(","); }).join("\n");
+    var csv="\ufeff"+rows.map(function(r){ return r.map(csvCell).join(","); }).join("\n");
     var l=document.createElement("a"); l.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); l.download="電子收據紀錄.csv"; document.body.appendChild(l); l.click(); l.remove(); });
   $("logReset").addEventListener("click",function(){
     var n=getLog().length;
@@ -535,7 +542,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   $("rqCsv").addEventListener("click",function(){
     var all=getLog(), rc={}; all.filter(function(r){return r.resend;}).forEach(function(r){ rc[r.no]=(rc[r.no]||0)+1; });
     var rows=[["收據編號","日期","繳款人","金額","繳費方式","開立時間","補寄次數","入帳核對碼","同年度第幾筆","狀態","作廢原因"]].concat(all.filter(function(r){return !r.resend;}).filter(rqMatch).map(function(r){ return [r.no,r.date,r.name,r.amt,r.method,r.ts,rc[r.no]||0,r.ref||"",r.nth||1,r.void?"已作廢":"有效",r.void?r.void.reason:""]; }));
-    var csv="﻿"+rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(","); }).join("\n");
+    var csv="﻿"+rows.map(function(r){ return r.map(csvCell).join(","); }).join("\n");
     var l=document.createElement("a"); l.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); l.download="對帳表.csv"; document.body.appendChild(l); l.click(); l.remove(); });
   renderRec();
 
@@ -601,6 +608,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   }
   function addRow(d){ var el=rowEl(d); $("bRows").appendChild(el); rowAmt(el); return el; }
   function fillFromText(txt,startEl){
+    txt=String(txt).replace(/[０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-65248); });
     var lines=txt.split(/\r?\n/).filter(function(l){return l.trim();}), added=[];
     lines.forEach(function(line){
       var c=line.split(/\t|,|，/).map(function(x){return x.trim();});
@@ -722,12 +730,13 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var todoRows=ps.rows.filter(function(x){ return !x.skip; });
     if(!todoRows.length){ bad("沒有要處理的列。"); return; }
     if(!confirm("要處理 "+todoRows.length+" 位嗎？\n\n🆕 新開收據："+nNew+" 位\n➕ 同年度第 2 張以上（補繳）："+nNth+" 位\n🔁 同一筆入帳、改為「補寄」原收據："+nRe+" 位\n\n⚠️ 新開的請先確認：已核對入帳、申請書審核通過。新開的編號會被占用，無法收回。")) return;
-    BATCH=[]; BATCH_OFF=false; $("bGen").disabled=true; $("bStat").style.cssText="";
+    BATCH=[]; BATCH_OFF=false; $("bGen").disabled=true; $("bStat").style.cssText=""; var failed=false;
+    try{
     for(var i=0;i<todoRows.length;i++){
       var r=todoRows[i]; $("bStat").textContent="產生中… "+(i+1)+" / "+todoRows.length+"（"+r.name+"）";
       if(r.resend){
-        var rec=r.resend; setForm(rec.f); if(r.mail) $("mail").value=r.mail; $("no").value=rec.no; issuedNo=rec.no; RESEND=rocDate(todayIso()); NTH=rec.nth||1;
-        var cvr=await draw(); RESEND=""; NTH=1; var blobr=await toBlob(cvr), urlr=URL.createObjectURL(blobr), b64r=cvr.toDataURL("image/png").split(",")[1];
+        var rec=r.resend, _d0=$("date").value; setForm(rec.f); if(r.mail) $("mail").value=r.mail; $("no").value=rec.no; issuedNo=rec.no; RESEND=rocDate(todayIso()); NTH=rec.nth||1;
+        var cvr=await draw(); RESEND=""; NTH=1; $("date").value=_d0; var blobr=await toBlob(cvr), urlr=URL.createObjectURL(blobr), b64r=cvr.toDataURL("image/png").split(",")[1];
         BATCH.push({no:rec.no,name:r.name,mail:r.mail||rec.f.mail||"",amt:+rec.f.amt||0,method:rec.f.method,blob:blobr,url:urlr,b64:b64r,sent:"",resend:true});
         addLog({resend:true,no:rec.no,date:rec.f.date||"",name:r.name,amt:+rec.f.amt||0,method:rec.f.method,ts:new Date().toLocaleString("zh-TW")});
         continue; }
@@ -739,7 +748,10 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       BATCH.push({no:no,name:r.name,mail:r.mail,amt:amt,method:r.method,blob:blob,url:url,b64:b64,sent:""});
       addLog({no:no,date:$("date").value,name:r.name,mail:r.mail,ref:r.ref,nth:r.nth,f:snap(),amt:amt,method:r.method,ts:new Date().toLocaleString("zh-TW")});
     }
-    $("bGen").disabled=false; $("bStat").style.cssText="background:#EAF6EE;color:#0F5C36"; $("bStat").textContent="✅ 已產生 "+BATCH.length+" 張收據（其中 "+BATCH.filter(function(x){return x.mail;}).length+" 位有 Email）。請先看過圖片確認無誤，再下載或寄出。"; renderBatch();
+    }catch(err){ failed=true; $("bStat").style.cssText="background:#FDECEA;color:#C0392B"; $("bStat").textContent="⚠️ 產生到一半出錯："+(err&&err.message||err)+"。已產生的收據仍顯示在下方，請先到「對帳查詢」確認，再處理剩下的。"; }
+    finally{ $("bGen").disabled=false; }
+    if(!failed){ $("bStat").style.cssText="background:#EAF6EE;color:#0F5C36"; $("bStat").textContent="✅ 已產生 "+BATCH.length+" 張收據（其中 "+BATCH.filter(function(x){return x.mail;}).length+" 位有 Email）。請先看過圖片確認無誤，再下載或寄出。"; }
+    renderBatch();
   });
   $("bZip").addEventListener("click",async function(){
     if(!BATCH.length) return;
@@ -761,6 +773,8 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(!tok){ alert("請先到「寄信設定」填寄信密碼。"); return; }
     try{ localStorage.setItem(MURL,url); localStorage.setItem(MTOK,tok); }catch(e){}
     var todo=BATCH.filter(function(r){ return r.mail && r.sent!=="ok"; });
+    var unkN=todo.filter(function(r){ return r.sent==="unk"; }).length;
+    if(unkN && !confirm("有 "+unkN+" 封是「無法確認」：可能其實已經寄出了。\n重寄可能讓會員收到兩封。\n\n請先到工會 Gmail 的「寄件匣」確認。\n確定仍要重寄這 "+unkN+" 封嗎？\n（按「取消」＝只寄其他還沒寄的）")) todo=todo.filter(function(r){ return r.sent!=="unk"; });
     if(!todo.length){ alert("沒有需要寄的（都已寄出，或沒有 Email）。"); return; }
     if(!confirm("要用工會 Gmail 寄出 "+todo.length+" 封收據信嗎？\n\n寄出後無法收回。請先確認上面每張圖片都沒錯。")) return;
     $("bSend").disabled=true;

@@ -146,7 +146,7 @@
     // 跳號
     var byY={}; ALL.forEach(function(r){ var p=yr(r.no); if(p){ (byY[p.y]=byY[p.y]||[]).push(p.n); } });
     var gaps=[], startNot1=[]; Object.keys(byY).forEach(function(y){ var a=byY[y].sort(function(x,z){return x-z;}); if(a[0]>1) startNot1.push(y+"年從 "+a[0]+" 號開始"); var s={}; a.forEach(function(n){s[n]=1;}); for(var n=a[0];n<=a[a.length-1];n++){ if(!s[n]) gaps.push(y+"-"+("00"+n).slice(-3)); } });
-    if(gaps.length) F.push({t:"bad",h:"跳號："+gaps.join("、"),d:"這些編號沒有出現在對帳表。請總務說明：是作廢？還是取了號沒開？（作廢的收據應該在表裡標「已作廢」）"}); else good.push("編號連續，沒有跳號");
+    if(gaps.length) F.push({t:"bad",h:"跳號："+gaps.join("、"),d:"這些編號沒有出現在對帳表。請總務說明：是作廢？還是取了號沒開？（作廢的收據應該在表裡標「已作廢」）。⚠️ 如果有兩支以上手機開過收據，對帳表只含一支手機的紀錄，會被誤判成跳號，請先合併各手機的對帳表。"}); else good.push("編號連續，沒有跳號");
     if(startNot1.length) F.push({t:"info",h:"對帳表不是從 001 開始（"+startNot1.join("；")+"）",d:"可能只匯出了部分，跳號檢查不完整。"});
     // 重複
     var cn={}; ALL.forEach(function(r){ cn[r.no]=(cn[r.no]||0)+1; }); var d1=Object.keys(cn).filter(function(k){return cn[k]>1;});

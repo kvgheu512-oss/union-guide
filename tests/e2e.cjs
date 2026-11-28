@@ -499,7 +499,7 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     (r[0] === true && r[1] === false) ? ok('收據啟用、公文維持關閉') : bad('quhao-split', JSON.stringify(r)); });
   await T('印章交接：收到通知→要上傳才能完成', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); } catch (e) {} });
     await p.goto(BASE + 'seal-handoff.html', { waitUntil: 'domcontentloaded' }); await p.evaluate(() => { localStorage.removeItem('ebn_sealh_in'); localStorage.removeItem('ebn_sealh_out'); localStorage.removeItem('ebn_seal_union'); });
-    await p.goto(BASE + 'seal-handoff.html?h=SHTEST1&s=union&f=%E7%90%86%E4%BA%8B%E9%95%B7&d=11%2F28', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(700);
+    await p.goto(BASE + 'seal-handoff.html?h=SH20261128120012&s=union&f=%E7%90%86%E4%BA%8B%E9%95%B7&d=11%2F28', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(700);
     const vis = await p.locator('#inCard').isVisible(), dis = await p.locator('button[data-done]').isDisabled();
     await p.evaluate(() => localStorage.setItem('ebn_seal_union', 'data:image/png;base64,AAAA')); await p.waitForTimeout(4600);
     const dis2 = await p.locator('button[data-done]').isDisabled();
@@ -547,11 +547,37 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     await p.fill('#raw', '職稱\t單位\t員工編號\t名字\t2026\t2027\n護理師\t洗腎室\tA001\t甲甲\t●★\t★\n護理師\t洗腎室\tA002\t乙乙\t★\t★');
     await p.click('#read'); await p.fill('#roc', '115'); await p.selectOption('#defJoin', '11'); await p.click('#go'); await p.waitForTimeout(300);
     await p.fill('#bankRaw', '交易日/摘要 備註 金額\n115/11/01\n跨行轉入\n000002353 12345601\n+4,750\n115/11/04\n提款\n-500\n115/11/05 轉帳存入 00000235311122233 6,000\n'); await p.click('#bankRead'); await p.waitForTimeout(200);
-    const deps = await p.$$eval('#bankTbl tr:not(:first-child)', trs => trs.map(tr => [...tr.querySelectorAll('td')].slice(2, 4).map(x => x.textContent.trim()).join('|') + '|' + tr.querySelector('select').selectedOptions[0].textContent.slice(0, 2)));
+    const deps = await p.$$eval('#bankTbl tr:not(:first-child)', trs => trs.map(tr => tr.querySelectorAll('td')[2].textContent.trim() + '|' + Number(tr.querySelector('input[data-am]').value).toLocaleString('en-US') + '|' + tr.querySelector('select').selectedOptions[0].textContent.slice(0, 2)));
     await p.click('#bankApply'); await p.waitForTimeout(200);
     const rows = await p.$$eval('#tbl tr:not(:first-child)', trs => trs.map(tr => tr.querySelector('input[data-r]').value));
-    (deps.length === 2 && deps[0].startsWith('45601|4,750|甲甲') && deps[1].startsWith('22233|6,000|乙乙') && rows[0] === '1101-45601' && rows[1] === '1105-22233')
+    (deps.length === 2 && deps[0].startsWith('45601|4,750|甲甲') && deps[1].startsWith('22233|6,000|乙乙') && rows[0] === '20261101-45601' && rows[1] === '20261105-22233')
       ? ok('讀到2筆入帳、支出略過、金額唯一自動對應、核對碼=日期-後5碼') : bad('pay-import-bank', JSON.stringify([deps, rows])); });
+
+  await T('收據：連點兩下「產生」只會開一張（防重複送出）', async p => { await rcpt(p, '?demo=1'); await p.fill('#name', '連點'); await p.fill('#mail', 'c@x.com'); await p.fill('#ref', 'DBL-1');
+    await p.evaluate(() => { const b = document.getElementById('gen'); b.click(); b.click(); }); await p.waitForTimeout(3000);
+    const n = await p.evaluate(() => JSON.parse(localStorage.getItem('ebn_rcpt_log_demo') || '[]').length); n === 1 ? ok('連點只產生 1 筆') : bad('rcpt-dblclick', 'n=' + n); });
+  await T('收據：補寄不會汙染新收據日期；同一人第二張（補繳）可順利開出', async p => { await rcpt(p); await p.evaluate(() => { localStorage.setItem('ebn_rcpt_log_v1', JSON.stringify([{ no: '115-001', date: '2020-01-02', name: '舊人', mail: 'o@x.com', ref: 'OLD-1', nth: 1, f: { name: '舊人', mail: 'o@x.com', fee: true, dues: true, months: 12, method: '郵局轉帳', amt: 4250, date: '2020-01-02', ref: 'OLD-1' }, amt: 4250, method: '郵局轉帳', ts: 'x' }])); });
+    await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(600);
+    const d0 = await p.inputValue('#date'); await p.click('#logList button[data-rs]'); await p.waitForTimeout(2200); const d1 = await p.inputValue('#date');
+    await rgen(p, '新人', 'n@x.com', 'N-1'); await rgen(p, '新人', 'n@x.com', 'N-2');
+    const l = await rlog(p); (d0 === d1 && l.includes('N:115-002新人') && l.includes('N:115-003新人#2')) ? ok('補寄後日期不變；補繳第二張=115-003') : bad('rcpt-date-nth', JSON.stringify([d0, d1, l])); });
+  await T('收據：全形核對碼視為同一筆（不能繞過一筆入帳一張）', async p => { await rcpt(p); await rgen(p, '甲', 'a@x.com', '1128-12345'); await rgen(p, '乙', 'b@x.com', '１１２８－１２３４５');
+    const l = await rlog(p); (l.length === 1) ? ok('全形/半形核對碼被視為相同') : bad('rcpt-fwref', JSON.stringify(l)); });
+  await T('收款匯入：全形數字能讀、被略過的列會說明；郵局明細取「+」金額不取餘額', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); } catch (e) {} });
+    p.on('dialog', d => { try { d.accept(); } catch (e) {} });
+    await p.goto(BASE + 'pay-import.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(500);
+    await p.fill('#raw', '姓名\t金額\n全形\t１７５０\n沒金額\t'); await p.click('#read'); await p.click('#go'); await p.waitForTimeout(300);
+    const sum = await p.textContent('#sum');
+    await p.fill('#bankRaw', '115/11/01 轉入 0000023531234567 +1,250 餘額 20,345'); await p.click('#bankRead'); await p.waitForTimeout(200);
+    const am = await p.inputValue('#bankTbl input[data-am]');
+    (sum.includes('1 列被略過') && am === '1250') ? ok('全形金額可讀、顯示略過列數、取 +金額 1,250') : bad('pay-import-fixes', sum.slice(0, 60) + '|' + am); });
+  await T('印章交接：連結裡的怪編號不會被登記（防 XSS）', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); } catch (e) {} });
+    await p.goto(BASE + 'seal-handoff.html', { waitUntil: 'domcontentloaded' }); await p.evaluate(() => { localStorage.removeItem('ebn_sealh_in'); });
+    await p.goto(BASE + 'seal-handoff.html?h=' + encodeURIComponent('x"><img src=x onerror=window.__pwn=1>') + '&s=chair', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(600);
+    const r = await p.evaluate(() => ({ pwn: !!window.__pwn, inb: (localStorage.getItem('ebn_sealh_in') || '[]') })); (!r.pwn && r.inb === '[]') ? ok('怪編號被拒絕、未執行') : bad('seal-xss', JSON.stringify(r)); });
+  await T('取號隔離：發布資料不含收據取號網址', async p => { await go(p, 'org.html'); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => { const o = EBNOrg.get(); o.rcptQuhaoUrl = 'https://script.google.com/macros/s/x/exec?key=SECRETXYZ'; EBNOrg.set(o); return JSON.stringify(EBNOrg.buildPublic()); });
+    (!r.includes('SECRETXYZ') && !r.includes('rcptQuhaoUrl')) ? ok('public 資料不含收據取號網址') : bad('quhao-public', 'leaked'); });
 
   console.log('\n================= 總結 =================');
   console.log('PASS: ' + pass + '   FAIL: ' + fail);
