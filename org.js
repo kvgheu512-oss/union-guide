@@ -35,6 +35,7 @@
     ["docWordPrep", "籌備期文號「字別」", "籌備會的選舉公告、公報專用，與成立後公文分開編號，例：高總籌工"],
     ["docSeqPrep", "籌備期文號目前流水號", "下一件會用這個號，發文後自動+1"],
     ["quhaoUrl", "雲端取號服務網址", "進階（解決撞號）：部署 Apps Script 取號服務後，把網址加 ?key=通行碼 貼進來。⚠️ 此欄只存這台裝置、發布時自動剔除不會公開——網址請由幹部間私下傳（LINE），每台要用的裝置各貼一次"],
+    ["rcptQuhaoUrl", "電子收據取號服務網址（只管收據，跟公文完全分開）", "部署「收據取號」Apps Script 後，把網址加 ?key=通行碼 貼進來。⚠️ 此欄只存這台裝置、發布時自動剔除不會公開——網址請由幹部間私下傳（LINE），每台要開收據的裝置各貼一次。這個服務只算收據編號（115-001…），不會動到公文文號"],
     ["beikeUrl", "貝殼集器繳款連結", "申請開通貝殼集器後把收款連結貼這裡並發布；繳費方式頁（pay.html）會自動顯示線上繳費按鈕。未開通前留空"],
     ["joinSheetUrl", "入會申請書自動回傳網址", "部署「入會申請自動寫入 Google Sheet」服務後，把網址貼這裡並發布；join-form.html 送出申請時會自動回傳，不用再靠會員手動傳連結。這欄會公開（寫在網頁原始碼裡讓所有申請人都連得到），不是機密，未部署前留空"]
   ];
@@ -103,6 +104,7 @@
   function buildPublic(orgObj) {
     var base = _pub ? JSON.parse(JSON.stringify(_pub)) : {};
     base.org = JSON.parse(JSON.stringify(orgObj || get()));
+    delete base.org.rcptQuhaoUrl;           // 收據取號網址同樣不發布
     delete base.org.quhaoUrl;               // 雲端取號網址（含通行碼）絕不發布——公開等於把鑰匙貼在門上
     base.cadres = cadres();                 // 連同幹部名單一起發布（全站讀同一份）
     base.candidates = candidates();         // 連同理監事候選人名單一起發布（成立大會手冊選舉公報讀這份）
@@ -187,8 +189,10 @@
   }
   function quhaoBase() { return String(get().quhaoUrl || "").trim(); }
   function quhaoEnabled() { return !!quhaoBase(); }
-  function quhaoCall(params) {
-    var base = quhaoBase();
+  function rcptBase() { return String(get().rcptQuhaoUrl || "").trim(); }   // 收據專用，跟公文取號完全分開
+  function rcptEnabled() { return !!rcptBase(); }
+  function quhaoCall(params, baseOverride) {
+    var base = baseOverride || quhaoBase();
     if (!base) return Promise.reject(new Error("未設定雲端取號服務網址"));
     var sep = base.indexOf("?") >= 0 ? "&" : "?";
     var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
@@ -207,9 +211,10 @@
   }
   function quhaoGetLog(limit) { return quhaoCall("action=log&limit=" + (limit || 50)); }
   // 電子收據編號：跟公文共用同一個雲端計數服務，但獨立一條序列（series=rcpt），編號格式「115-001」
-  function quhaoReceipt(year, note) { return quhaoCall("action=next&series=rcpt&year=" + encodeURIComponent(year || "") + "&subject=" + encodeURIComponent(note || "")); }
+  function quhaoReceipt(year, note) { return quhaoCall("action=next&series=rcpt&year=" + encodeURIComponent(year || "") + "&subject=" + encodeURIComponent(note || ""), rcptBase()); }
+  function rcptPeek() { return quhaoCall("action=peek", rcptBase()); }
 
-  window.EBNOrg = { get: get, set: set, fill: fill, peekDocNo: peekDocNo, nextDocNo: nextDocNo, getLog: getLog, setLog: setLog, getInLog: getInLog, setInLog: setInLog, addIncoming: addIncoming, publicData: publicData, publicAddr: publicAddr, publicLoaded: publicLoaded, hasPublicData: hasPublicData, loadPublic: loadPublic, buildPublic: buildPublic, FIELDS: FIELDS, KEY: KEY, LOG: LOG, PUB: PUB, cadres: cadres, setCadres: setCadres, cadreName: cadreName, CADRE_ROLES: CADRE_ROLES, CADRE_DEFAULTS: CADRE_DEFAULTS, CKEY: CKEY, candidates: candidates, setCandidates: setCandidates, CANDKEY: CANDKEY, fmtNo: fmtNo, localDateStr: localDateStr, quhao: { receipt: quhaoReceipt, enabled: quhaoEnabled, peek: quhaoPeek, next: quhaoNext, log: quhaoGetLog } };
+  window.EBNOrg = { get: get, set: set, fill: fill, peekDocNo: peekDocNo, nextDocNo: nextDocNo, getLog: getLog, setLog: setLog, getInLog: getInLog, setInLog: setInLog, addIncoming: addIncoming, publicData: publicData, publicAddr: publicAddr, publicLoaded: publicLoaded, hasPublicData: hasPublicData, loadPublic: loadPublic, buildPublic: buildPublic, FIELDS: FIELDS, KEY: KEY, LOG: LOG, PUB: PUB, cadres: cadres, setCadres: setCadres, cadreName: cadreName, CADRE_ROLES: CADRE_ROLES, CADRE_DEFAULTS: CADRE_DEFAULTS, CKEY: CKEY, candidates: candidates, setCandidates: setCandidates, CANDKEY: CANDKEY, fmtNo: fmtNo, localDateStr: localDateStr, quhao: { receipt: quhaoReceipt, rcptEnabled: rcptEnabled, rcptPeek: rcptPeek, enabled: quhaoEnabled, peek: quhaoPeek, next: quhaoNext, log: quhaoGetLog } };
   // 先用本機草稿即時填一次（不必等網路）；public.json 載到後再填一次（公告版蓋上來）
   function init() { fill(); loadPublic(function () { fill(); try { document.dispatchEvent(new CustomEvent("ebnorg:public")); } catch (e) {} }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

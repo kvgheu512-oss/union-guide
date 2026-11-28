@@ -148,7 +148,7 @@
   function checks(){
     var seals=[["chair","理事長章"],["fin","總務章"],["union","工會章"]], miss=seals.filter(function(s){return !has("ebn_seal_"+s[0]);}).map(function(s){return s[1];});
     var mailOk=has("ebn_rcpt_mail_url")&&has("ebn_rcpt_mail_tok");
-    var cloud=false; try{ cloud=!!(window.EBNOrg&&EBNOrg.quhao&&EBNOrg.quhao.enabled()); }catch(e){}
+    var cloud=false; try{ cloud=!!(window.EBNOrg&&EBNOrg.quhao&&EBNOrg.quhao.rcptEnabled()); }catch(e){}
     var h="";
     h+=item(!miss.length?"ok":"no","① 印章已放進這支手機",!miss.length?"理事長章、總務章、工會章都有了。":"還缺：<b>"+miss.join("、")+"</b>。請理事長用 LINE <b>私訊</b>傳「印章檔」給你，你到收據頁最下方按「匯入印章檔」。",!miss.length?"":'<a class="btn o" href="receipt-image.html" style="margin-top:.4rem;padding:.55rem">去收據頁匯入印章</a>');
     h+=item(mailOk?"ok":"no","② 寄信設定已完成",mailOk?"已設定，可以批次寄信。":"還沒設定。這是<b>只做一次</b>的設定，請負責幹部幫你做（需要「寄信網址」和「寄信密碼」，貼在批次收據頁的『寄信設定』）。",mailOk?"":'<a class="btn o" href="receipt-image.html#batchCard" style="margin-top:.4rem;padding:.55rem">去貼寄信設定</a>');
