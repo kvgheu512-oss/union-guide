@@ -91,6 +91,23 @@
   </div>
 
   <div class="card">
+    <h2>4-0　機密明細（只列「有哪些」，不含內容）</h2>
+    <div class="note" style="margin-top:0">下面是整個系統裡<b>所有需要保密的東西</b>。接手人只要知道這張表，就知道要向誰拿什麼、丟了怎麼補。</div>
+    <table>
+      <tr><th>#</th><th>名稱</th><th>用來做什麼</th><th>存在哪裡</th><th>弄丟或外流怎麼辦</th></tr>
+      <tr><td>1</td><td>GitHub 帳號登入密碼＋雙重驗證</td><td>控制網站程式碼（能改、能刪整個網站）</td><td>紙本（理事長）；GitHub 帳號 <code>kvgheu512-oss</code></td><td>用備用信箱重設；救援碼在紙本</td></tr>
+      <tr><td>2</td><td>Google 帳號登入密碼＋雙重驗證＋備用信箱／手機</td><td>控制工會 Gmail、寄信與取號小程式、試算表、表單（<b>所有雲端服務的總鑰匙</b>）</td><td>紙本（理事長）；Google 帳號 <code>kvgheu512</code></td><td>用備用信箱／手機做帳號救援；救援碼在紙本</td></tr>
+      <tr><td>3</td><td>幹部專區通行碼</td><td>進入幹部專區頁面</td><td>寫在網站程式裡（公開原始碼看得到，只是頁面鎖）；幹部口頭／LINE 私訊知道</td><td>要換就得改程式（找有 GitHub 權限的人）；請勿拿它保護真正機密</td></tr>
+      <tr><td>4</td><td>收據取號通行碼（<code>SECRET_KEY</code>）</td><td>防止外人亂取收據號碼</td><td>Apps Script「指令碼屬性」；總務手機「基本資料中心」的取號網址欄（含在網址後面）</td><td>到 Apps Script 改屬性，所有總務手機重貼新網址</td></tr>
+      <tr><td>5</td><td>寄信密碼（<code>TOKEN</code>）</td><td>防止外人用工會 Gmail 亂寄信</td><td>Apps Script 程式碼；總務手機收據頁「寄信設定」</td><td>到 Apps Script 改，再「新增版本」部署；所有總務手機重填</td></tr>
+      <tr><td>6</td><td>取號網址、寄信網址</td><td>系統找到小程式的位置（取號網址內含第 4 項通行碼）</td><td>總務手機；負責幹部手機</td><td>不能公開；外流時一併換第 4、5 項</td></tr>
+      <tr><td>7</td><td>印章圖檔（公章、理事長私章、總務章）</td><td>蓋在收據上</td><td>理事長、總務各自的手機；LINE 對話</td><td>通知理事長；必要時換新章圖重傳</td></tr>
+      <tr><td>8</td><td>雙重驗證救援碼（GitHub、Google 各一份）</td><td>手機掉了也能登入</td><td>只放紙本，理事長保管</td><td>沒有備份＝帳號可能永久進不去，請現在就備份</td></tr>
+    </table>
+    <div class="tip">「交接碼」（EBN1. 開頭那串）<b>不是獨立的機密</b>：它只是把第 4、5、6 項打包，要用時隨時可以在「總務第一次設定」重新產生。</div>
+  </div>
+
+  <div class="card">
     <h2>4　帳號與權限備份清單（請印出來，紙本填寫）</h2>
     <div class="warn">⚠️ <b>密碼、通行碼、救援碼寫在紙本上，密封交給理事長。不要寫在這個網頁、不要放雲端文件、不要用 LINE 群組。</b>下表只記「誰保管、備份放哪」，不寫密碼本身。</div>
     <table class="ph">
