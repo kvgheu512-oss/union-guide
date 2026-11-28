@@ -79,6 +79,7 @@
       <tr><td>③ 入會費</td><td>第一次入會寫「<b>含</b>」；之前繳過寫「不含」</td></tr>
       <tr><td>④ 月數</td><td>經常會費繳幾個月。用下面的小工具算</td></tr>
       <tr><td>⑤ 繳費方式</td><td>郵局轉帳／無摺存款／現金</td></tr>
+      <tr><td>⑥ 入帳核對碼</td><td><b>必填</b>。郵局／銀行：匯款日期＋帳號後 5 碼（例 1128-12345）；現金：收款日期＋收據簿單號。<b>同一筆入帳只能開一張</b>，系統靠它擋重複。</td></tr>
     </table>
     <button class="btn o" id="dlTpl" type="button">⬇ 下載空白名單範本（用 Excel 或 Google 試算表開）</button>
 
@@ -158,7 +159,7 @@
     $("calcRes").innerHTML="➡ 月數填 <b style='font-size:20px'>"+mo+"</b><br>（第一次入會）應收 入會費 1,250 ＋ "+mo+" 個月 × 250 ＝ <b style='font-size:20px'>"+amt.toLocaleString("en-US")+" 元</b><br><span style='font-size:13.5px;color:#666'>如果入會費之前繳過，就只有 "+(250*mo).toLocaleString("en-US")+" 元。</span>"; }
   sel.addEventListener("change",calc); $("next").addEventListener("change",calc); calc();
   $("dlTpl").addEventListener("click",function(){
-    var csv="﻿姓名,Email,入會費,月數,繳費方式\n"; var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download="收據名單範本.csv"; document.body.appendChild(a); a.click(); a.remove(); });
+    var csv="﻿姓名,Email,入會費,月數,繳費方式,入帳核對碼\n"; var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download="收據名單範本.csv"; document.body.appendChild(a); a.click(); a.remove(); });
   var STEPS=["看過郵局入帳明細，抄下誰入帳","整理好名單（姓名、Email、入會費、月數、方式）","貼到批次收據，按「產生」，看過每一張","按「批次寄信」，並把沒 Email 的用 LINE 傳","到名冊登記「會費已繳至」"], TK="ebn_findesk_todo_v1", st={};
   try{ st=JSON.parse(localStorage.getItem(TK)||"{}"); }catch(e){}
   function drawTodo(){ $("todo").innerHTML=STEPS.map(function(s,i){ return '<label><input type="checkbox" data-i="'+i+'"'+(st[i]?" checked":"")+'> '+(i+1)+'. '+s+'</label>'; }).join("");
