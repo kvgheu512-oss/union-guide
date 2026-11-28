@@ -541,6 +541,18 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     (r.length === 3 && r[0][1] === '1' && r[0][2] === '14' && r[0][3] === 'EMP-A001' && r[1][1] === '0' && r[1][2] === '16' && r[2][0] === false)
       ? ok('甲甲=入會費＋14個月；老會員=補4＋整年12=16；已開過預設不匯入；沒繳的略過') : bad('pay-import-matrix', JSON.stringify(r)); });
 
+  await T('收款匯入：貼郵局入帳明細→讀日期/帳號後5碼/金額、略過支出、依金額唯一時自動對應', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.removeItem('ebn_acctmap_v1'); } catch (e) {} });
+    p.on('dialog', d => { try { d.accept(); } catch (e) {} });
+    await p.goto(BASE + 'pay-import.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(500);
+    await p.fill('#raw', '職稱\t單位\t員工編號\t名字\t2026\t2027\n護理師\t洗腎室\tA001\t甲甲\t●★\t★\n護理師\t洗腎室\tA002\t乙乙\t★\t★');
+    await p.click('#read'); await p.fill('#roc', '115'); await p.selectOption('#defJoin', '11'); await p.click('#go'); await p.waitForTimeout(300);
+    await p.fill('#bankRaw', '交易日/摘要 備註 金額\n115/11/01\n跨行轉入\n000002353 12345601\n+4,750\n115/11/04\n提款\n-500\n115/11/05 轉帳存入 00000235311122233 6,000\n'); await p.click('#bankRead'); await p.waitForTimeout(200);
+    const deps = await p.$$eval('#bankTbl tr:not(:first-child)', trs => trs.map(tr => [...tr.querySelectorAll('td')].slice(2, 4).map(x => x.textContent.trim()).join('|') + '|' + tr.querySelector('select').selectedOptions[0].textContent.slice(0, 2)));
+    await p.click('#bankApply'); await p.waitForTimeout(200);
+    const rows = await p.$$eval('#tbl tr:not(:first-child)', trs => trs.map(tr => tr.querySelector('input[data-r]').value));
+    (deps.length === 2 && deps[0].startsWith('45601|4,750|甲甲') && deps[1].startsWith('22233|6,000|乙乙') && rows[0] === '1101-45601' && rows[1] === '1105-22233')
+      ? ok('讀到2筆入帳、支出略過、金額唯一自動對應、核對碼=日期-後5碼') : bad('pay-import-bank', JSON.stringify([deps, rows])); });
+
   console.log('\n================= 總結 =================');
   console.log('PASS: ' + pass + '   FAIL: ' + fail);
   if (fails.length) { console.log('--- 失敗項目 ---'); fails.forEach(f => console.log(' • ' + f)); }
