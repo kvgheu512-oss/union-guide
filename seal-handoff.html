@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<script src="cadre-gate.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1A3A6B">
+<title>印章交接中心｜高榮企業工會</title>
+<style>
+  :root{--navy:#1A3A6B;--navy-deep:#122A4F;--ink:#1A1A1A;--soft:#666;--bg:#F4F6FA;--card:#fff;--line:#D8E0EC;--green:#1A7A4A;--red:#C0392B;--gold:#FEF9E7;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.8;-webkit-text-size-adjust:100%}
+  .header{background:linear-gradient(160deg,#1A3A6B,#122A4F);color:#fff;padding:1.6rem 1.2rem 1.3rem;text-align:center}
+  .header h1{font-size:20px}.header p{font-size:13px;opacity:.92;margin-top:4px}
+  main{max-width:640px;margin:0 auto;padding:1rem 1rem 4rem}
+  .back{display:inline-block;margin:.8rem 0 0;font-size:14px;color:var(--navy);text-decoration:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.1rem;margin-bottom:1rem;border-top:4px solid var(--navy)}
+  .card h2{font-size:17px;color:var(--navy-deep);margin-bottom:.5rem}
+  .big{font-size:17px}
+  .note{font-size:13.5px;color:var(--soft);line-height:1.75;margin-top:.4rem}
+  .warn{background:#FDECEA;border:1px solid #F3C9C4;color:#7B1818;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .tip{background:var(--gold);border:1px solid #EAD67A;color:#5C4000;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:.6rem 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .dot{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#fff;margin-top:2px}
+  .ok{background:var(--green)}.no{background:var(--red)}.mid{background:#B7860B}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;background:var(--navy);color:#fff;border:0;border-radius:12px;padding:.85rem;font-weight:700;font-size:16px;cursor:pointer;margin-top:.7rem}
+  .btn.g{background:var(--green)}.btn.o{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+  .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:8px;flex:0 0 auto}
+  .step h2{display:flex;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin:.5rem 0}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#EAF0FA}
+  input[type=number],select{width:100%;padding:.6rem .7rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;background:#fff}
+  label{display:block;font-weight:700;font-size:14px;margin:.5rem 0 .2rem;color:var(--navy-deep)}
+  .res{background:#EAF6EE;border:1.5px solid #7FBF97;border-radius:12px;padding:.75rem .9rem;margin-top:.6rem;font-size:16px}
+  details{margin:.4rem 0} summary{cursor:pointer;font-weight:700;padding:.3rem 0}
+  .todo label{display:flex;gap:8px;font-weight:400;font-size:15px;margin:.3rem 0;color:var(--ink)}
+  .todo input{width:20px;height:20px;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="header"><h1>🔁 印章交接中心</h1><p>理事長與總務之間，隨時可以用：交出印章、接收印章、提醒、確認</p></div>
+<main>
+  <a class="back" href="union.html">‹ 回幹部功能表</a>
+
+  <div id="ackCard" class="card" style="display:none;margin-top:.8rem"></div>
+
+  <div id="inCard" class="card" style="display:none;margin-top:.8rem;border-top-color:#C0392B">
+    <h2>📥 有人要把印章交給你（請接收）</h2>
+    <div id="inList"></div>
+  </div>
+
+  <div class="card" style="margin-top:.8rem;border-top-color:#B7860B">
+    <h2>📤 我要交出印章</h2>
+    <div class="big" style="font-size:16px">例如：理事長把公章、私章圖檔交給總務；或總務離任，把總務章交給新總務。以後每次換章、換人，都從這裡開始。</div>
+    <label>我是</label>
+    <select id="who"><option>理事長</option><option>總務</option><option>幹部</option></select>
+    <label>要交出的印章（可複選）</label>
+    <div class="todo">
+      <label><input type="checkbox" class="sk" value="chair"> 理事長私章</label>
+      <label><input type="checkbox" class="sk" value="union"> 工會公章</label>
+      <label><input type="checkbox" class="sk" value="fin"> 總務章</label>
+    </div>
+    <div class="tip"><b>先做這件事：</b>把圖檔用 LINE「<b>檔案</b>」傳給對方（不要用照片傳）。傳完再回來按下面的按鈕。怎麼傳，請看 <a href="seal-guide.html">理事長版教學</a>。</div>
+    <button class="btn g" id="mk" type="button">建立交接＋產生通知訊息</button>
+    <div id="mkOut" style="display:none">
+      <textarea id="msg" rows="9" readonly style="width:100%;font-size:14.5px;padding:.6rem;border:1.5px solid var(--line);border-radius:10px;margin-top:.5rem"></textarea>
+      <button class="btn" id="cp" type="button">📋 複製，去 LINE 傳給對方</button>
+      <div id="cpMsg" class="note"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📋 我交出的紀錄</h2>
+    <div id="outList"></div>
+    <div class="note">對方接收完成後，會傳一段回覆訊息給你。你<b>點開訊息裡的連結</b>，這裡就會變成「✅ 已確認」。</div>
+  </div>
+
+  <div class="card">
+    <h2>怎麼運作（30 秒）</h2>
+    <div class="note" style="font-size:14.5px;color:var(--ink)">這個網站沒有伺服器，所以理事長和總務<b>不會自動收到通知</b>。我們用 LINE 傳「連結」來通知：<br>① 交出的人按「建立交接」→ 複製訊息傳 LINE。<br>② 接收的人點連結 → 這支手機就會記下「有交接待接收」，並在<b>總務工作台、電子收據頁頂端顯示紅色提醒</b>，<b>直到她完成接收</b>。<br>③ 接收完成 → 產生回覆訊息傳回去 → 交出的人點連結 → 變成「已確認」。<br>④ 如果接收的人一直沒做，開正式收據時會跳出防呆提醒。<br>⑤ 交出的人會在頂端看到「對方還沒確認」，並可以<b>一鍵再提醒</b>。</div>
+  </div>
+</main>
+<script src="sealh.js"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);}, S=window.EBNSealH, NAMES=S.NAMES;
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  var BASE=location.origin+location.pathname.replace(/[^\/]*$/,"")+"seal-handoff.html";
+  function mmdd(ts){ var d=new Date(ts||Date.now()); return (d.getMonth()+1)+"/"+d.getDate(); }
+  var qs=new URLSearchParams(location.search);
+
+  // ── 收到通知連結：登記到這支手機 ──
+  if(qs.get("h")){
+    var id=qs.get("h"), seals=(qs.get("s")||"").split(",").filter(function(k){return NAMES[k];}), inb=S.load(S.IN);
+    if(seals.length && !inb.some(function(x){return x.id===id;})){
+      var snap={}; seals.forEach(function(k){ snap[k]=S.sealHash(k); });
+      inb.unshift({id:id,seals:seals,from:qs.get("f")||"對方",date:qs.get("d")||"",ts:Date.now(),snap:snap,manual:{},done:false}); S.save(S.IN,inb);
+    }
+    history.replaceState(null,"",location.pathname);
+  }
+  // ── 收到對方的確認連結 ──
+  if(qs.get("ack")){
+    var out=S.load(S.OUT), hit=out.filter(function(x){return x.id===qs.get("ack");})[0], c=$("ackCard"); c.style.display="block";
+    if(hit){ if(!hit.ack){ hit.ack=Date.now(); S.save(S.OUT,out); } c.style.borderTopColor="#1A7A4A"; c.innerHTML='<h2>✅ 對方已確認收到</h2><div class="big" style="font-size:16px">'+esc(S.seg(hit.seals))+'，已在 '+mmdd(hit.ack)+' 確認接收完成。這筆交接結案。</div>'; }
+    else { c.innerHTML='<h2>⚠️ 找不到這筆交接</h2><div class="note">這個確認連結不是這支手機發出的交接（可能在別支手機建立）。請到發出交接的那支手機打開。</div>'; }
+    history.replaceState(null,"",location.pathname);
+  }
+
+  // ── 接收區 ──
+  function renderIn(){
+    var inb=S.load(S.IN), pend=inb.filter(function(x){return !x.done;}); $("inCard").style.display=pend.length?"block":"none";
+    $("inList").innerHTML=pend.map(function(x,i){
+      var rows=x.seals.map(function(k){ var cur=S.sealHash(k), changed=cur && cur!==x.snap[k], ok=changed||x.manual[k];
+        return '<div class="chk"><div class="dot '+(ok?"ok":"no")+'">'+(ok?"✓":"✗")+'</div><div><b>'+esc(NAMES[k])+'</b><div class="note" style="margin-top:0">'+(changed?"已更新到這支手機。":(cur?"這支手機已有這個章，但還沒偵測到更新。":"還沒上傳。"))+'</div>'+(!changed&&cur&&!x.manual[k]?'<label style="font-weight:400;font-size:13.5px"><input type="checkbox" data-m="'+x.id+'|'+k+'" style="width:auto"> 圖沒有變，我確認目前這個章是對的</label>':'')+'</div></div>'; }).join("");
+      var allOk=x.seals.every(function(k){ var cur=S.sealHash(k); return (cur&&cur!==x.snap[k])||x.manual[k]; });
+      return '<div style="border:1px solid var(--line);border-radius:12px;padding:.7rem;margin-bottom:.7rem"><div class="big" style="font-size:16px"><b>'+esc(x.from)+'</b> 通知你接收：<b>'+esc(S.seg(x.seals))+'</b>（'+esc(x.date||"")+'）</div>'+
+        '<div class="tip">步驟：① 在 LINE 把對方傳的檔案「儲存」② 打開收據頁「② 印章」，在對應那列按「上傳」③ 回到這頁，下面會自動變 ✓。詳細步驟看 <a href="seal-receive.html">接收教學</a>。</div>'+
+        '<a class="btn g" href="receipt-image.html">👉 前往收據頁上傳印章</a>'+rows+
+        '<button class="btn" type="button" data-done="'+x.id+'" '+(allOk?'':'disabled style="opacity:.45"')+'>'+(allOk?"✅ 我完成接收了，產生回覆訊息":"（全部變 ✓ 才能按）")+'</button></div>'; }).join("");
+    Array.prototype.forEach.call($("inList").querySelectorAll("input[data-m]"),function(c){ c.addEventListener("change",function(){ var p=c.getAttribute("data-m").split("|"), a=S.load(S.IN); a.forEach(function(x){ if(x.id===p[0]) x.manual[p[1]]=c.checked; }); S.save(S.IN,a); renderIn(); }); });
+    Array.prototype.forEach.call($("inList").querySelectorAll("button[data-done]"),function(b){ b.addEventListener("click",function(){ var a=S.load(S.IN), it=a.filter(function(x){return x.id===b.getAttribute("data-done");})[0]; if(!it) return; it.done=true; it.doneTs=Date.now(); S.save(S.IN,a);
+      var txt="【印章接收完成】\n我已經收到並上傳："+S.seg(it.seals)+"。請點下面的連結確認（要在你發出通知的那支手機打開）：\n"+BASE+"?ack="+encodeURIComponent(it.id);
+      var c=$("ackCard"); c.style.display="block"; c.style.borderTopColor="#1A7A4A"; c.innerHTML='<h2>✅ 接收完成</h2><div class="big" style="font-size:16px">請把下面這段訊息傳回給對方：</div><textarea id="ackMsg" rows="5" readonly style="width:100%;font-size:14.5px;padding:.6rem;border:1.5px solid var(--line);border-radius:10px;margin-top:.5rem">'+esc(txt)+'</textarea><button class="btn" id="ackCp" type="button">📋 複製</button><div class="note">最後建議：用「示範模式」開一張練習收據，看章蓋得對不對。</div>';
+      $("ackCp").addEventListener("click",function(){ var t=$("ackMsg"); t.select(); try{ navigator.clipboard.writeText(t.value); }catch(e){ document.execCommand("copy"); } $("ackCp").textContent="✅ 已複製，去 LINE 貼上"; });
+      renderIn(); window.scrollTo(0,0); }); });
+  }
+
+  // ── 交出區 ──
+  function msgFor(it,remind){
+    var url=BASE+"?h="+encodeURIComponent(it.id)+"&s="+it.seals.join(",")+"&f="+encodeURIComponent(it.who)+"&d="+encodeURIComponent(it.date);
+    return (remind?"【印章交接・提醒】\n"+it.who+"在 "+it.date+" 通知你接收印章（"+S.seg(it.seals)+"），目前還沒收到你的確認。\n":"【印章交接通知】\n我是"+it.who+"。我已經用 LINE「檔案」把"+S.seg(it.seals)+"的圖檔傳給你了（在這則訊息的上面）。\n")+
+      "請打開下面連結，照畫面一步一步接收（要輸入幹部通行碼，我另外告訴你）：\n"+url+"\n接收完成後，頁面會幫你產生一段回覆，傳給我就好。\n⚠️ 印章圖不要轉貼給任何人。";
+  }
+  function showMsg(txt){ $("mkOut").style.display="block"; $("msg").value=txt; $("cpMsg").textContent=""; $("msg").scrollIntoView({behavior:"smooth",block:"center"}); }
+  $("mk").addEventListener("click",function(){
+    var seals=Array.prototype.map.call(document.querySelectorAll(".sk:checked"),function(c){return c.value;});
+    if(!seals.length){ alert("請先勾選要交出的印章。"); return; }
+    if(!confirm("確定你已經用 LINE「檔案」把圖檔傳給對方了嗎？\n（還沒傳的話，請先傳，再回來按確定）")) return;
+    var d=new Date(), id="SH"+d.getFullYear()+("0"+(d.getMonth()+1)).slice(-2)+("0"+d.getDate()).slice(-2)+("0"+d.getHours()).slice(-2)+("0"+d.getMinutes()).slice(-2)+Math.floor(Math.random()*90+10);
+    var it={id:id,seals:seals,who:$("who").value,date:mmdd(),ts:Date.now(),ack:0}, out=S.load(S.OUT); out.unshift(it); S.save(S.OUT,out);
+    showMsg(msgFor(it,false)); renderOut();
+  });
+  $("cp").addEventListener("click",function(){ var t=$("msg"); t.select(); t.setSelectionRange(0,99999); function ok(){ $("cpMsg").style.color="#0F5C36"; $("cpMsg").textContent="✅ 已複製，去 LINE 貼上傳給對方。"; }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t.value).then(ok,function(){ try{ document.execCommand("copy"); ok(); }catch(e){ $("cpMsg").textContent="請長按文字框全選後手動複製。"; } }); } else { try{ document.execCommand("copy"); ok(); }catch(e){ $("cpMsg").textContent="請長按文字框全選後手動複製。"; } } });
+  function renderOut(){
+    var out=S.load(S.OUT);
+    $("outList").innerHTML=out.length?out.map(function(x){ return '<div class="chk"><div class="dot '+(x.ack?"ok":"mid")+'">'+(x.ack?"✓":"…")+'</div><div style="flex:1"><b>'+esc(S.seg(x.seals))+'</b><div class="note" style="margin-top:0">'+esc(x.date)+' 發出　'+(x.ack?'✅ 對方已在 '+mmdd(x.ack)+' 確認':'⏳ 還沒確認（已 '+S.days(x.ts)+' 天）')+'</div>'+(x.ack?'':'<button class="btn o" type="button" data-r="'+x.id+'" style="margin:.4rem 0 0">🔔 再提醒一次（產生提醒訊息）</button>')+'</div></div>'; }).join(""):'<div class="note">還沒有交出紀錄。</div>';
+    Array.prototype.forEach.call($("outList").querySelectorAll("button[data-r]"),function(b){ b.addEventListener("click",function(){ var it=S.load(S.OUT).filter(function(x){return x.id===b.getAttribute("data-r");})[0]; if(it) showMsg(msgFor(it,true)); }); });
+  }
+  renderIn(); renderOut();
+  window.addEventListener("focus",renderIn); setInterval(renderIn,4000);
+})();
+</script>
+<script src="org.js" defer></script>
+<script src="common.js" defer></script>
+</body></html>

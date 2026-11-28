@@ -390,6 +390,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       if(!confirm(msg)) return;
       if(sus.length && !confirm("再確認一次：這真的是一筆不同的入帳（入帳核對碼不同）嗎？")) return;
       nth=ms.recs.length+1; }
+    if(!DEMO && window.EBNSealH && EBNSealH.inPending() && !confirm("⚠️ 你有「印章交接」還沒完成接收。\n現在開的正式收據，印章可能還是舊的。\n\n建議先到「印章交接中心」完成接收。\n仍要現在開正式收據嗎？")) return;
     var miss=SEALS.filter(function(s){return !getSeal(s[0]);}).map(function(s){return s[1];});
     if(!DEMO && miss.length && !confirm("還沒上傳："+miss.join("、")+"。\n沒蓋章的收據不完整，確定要先產生嗎？")) return;
     if(!(await ensureNo())) return;
@@ -679,6 +680,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var ps=parseBatch();
     if(ps.errs.length){ $("bStat").style.cssText="background:#FDECEA;color:#C0392B"; $("bStat").innerHTML="⚠️ 名單有問題，請修正後再按：<br>"+ps.errs.map(esc).join("<br>"); return; }
     if(!ps.rows.length){ alert("請先填入至少一位會員（姓名）。"); return; }
+    if(!DEMO && window.EBNSealH && EBNSealH.inPending() && !confirm("⚠️ 你有「印章交接」還沒完成接收。\n現在開的正式收據，印章可能還是舊的。\n\n建議先到「印章交接中心」完成接收。\n仍要現在開正式收據嗎？")) return;
     var miss=SEALS.filter(function(s){return !getSeal(s[0]);}).map(function(s){return s[1];});
     if(!DEMO && miss.length && !confirm("還沒上傳："+miss.join("、")+"。\n沒蓋章的收據不完整，確定要批次產生嗎？")) return;
     var seen={}, dupIn=[], seenRef={}, dupRef=[];
@@ -784,6 +786,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" async></script>
+<script src="sealh.js" defer></script>
 <script src="org.js" defer></script>
 <script src="common.js" defer></script>
 </body></html>
