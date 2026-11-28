@@ -357,7 +357,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     $("sealExp").addEventListener("click",function(){
       var data={v:1,seals:{},scale:{}}; SEALS.forEach(function(s){ var v=getSeal(s[0]); if(v){ data.seals[s[0]]=v; data.scale[s[0]]=sealScale(s[0]); } });
       if(!Object.keys(data.seals).length){ alert("還沒有任何印章可以匯出，請先上傳。"); return; }
-      var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})); a.download="工會印章檔_請勿公開.json"; document.body.appendChild(a); a.click(); a.remove(); });
+      var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})); a.download="印章檔_"+SEALS.filter(function(s){return data.seals[s[0]];}).map(function(s){return s[1];}).join("＋")+"_請勿公開.json"; document.body.appendChild(a); a.click(); a.remove(); });
     $("sealImp").addEventListener("change",function(){ var f=this.files&&this.files[0]; if(!f) return; var r=new FileReader();
       r.onload=function(){ try{ var d=JSON.parse(r.result), n=0; if(d&&d.seals){ SEALS.forEach(function(s){ if(d.seals[s[0]]){ localStorage.setItem(SKEY+s[0],d.seals[s[0]]); if(d.scale&&d.scale[s[0]]) localStorage.setItem(ZKEY+s[0],d.scale[s[0]]); n++; } }); } alert(n?("已匯入 "+n+" 個印章。"):"這個檔案裡沒有印章資料。"); renderSeals(); }catch(e){ alert("檔案讀取失敗，請確認是匯出的印章檔。"); } };
       r.readAsText(f); });
