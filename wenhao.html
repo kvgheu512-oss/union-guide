@@ -93,7 +93,7 @@
     <input id="subject" type="text" placeholder="例：函報成立大會選舉結果">
     <button class="btn" id="issue" type="button">📌 取號發文（流水號 +1 並留底）</button>
     <div class="toast" id="toast"></div>
-    <div class="hint">籌備期與成立後的文號<b>分開編</b>（避免混在一起）；兩個序列的字別、年、流水號都在 <a class="lnk" href="org.html">基本資料中心</a> 設定。</div>
+    <div class="hint" id="seriesHint" data-orig="">籌備期與成立後的文號<b>分開編</b>（避免混在一起）；兩個序列的字別、年、流水號都在 <a class="lnk" href="org.html">基本資料中心</a> 設定。</div>
   </div>
 
   <div class="card">
@@ -165,6 +165,10 @@
     // 籌備期序列、公文字別全部發錯（這是先前 wenhao 測試一直失敗的真正原因）。
     var userTouchedSeries=false;
     function applyDefaultSeries(){
+      var off=(EBNOrg.publicData().phase)==="official";   // 成立後：籌備期序列不再顯示（資料仍保留）
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="series"][value="prep"]'),function(el){ var lb=el.closest("label"); if(lb) lb.style.display=off?"none":""; });
+      var sh=document.getElementById("seriesHint"); if(sh&&!sh.getAttribute("data-orig")) sh.setAttribute("data-orig",sh.innerHTML); if(sh) sh.innerHTML=off?'文號的字別、年、流水號在 <a class="lnk" href="org.html">基本資料中心</a> 設定。':sh.getAttribute("data-orig");
+      if(off){ var pr=document.querySelector('input[name="series"][value="prep"]'); if(pr&&pr.checked){ var mn=document.querySelector('input[name="series"][value="main"]'); if(mn) mn.checked=true; } }
       if(userTouchedSeries) return;   // 使用者自己選過，不要蓋掉他的選擇
       var phase=(EBNOrg.publicData().phase)||"prep";
       var defSeries=phase==="prep"?"prep":"main";

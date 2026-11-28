@@ -387,6 +387,7 @@ $('no-auto').addEventListener('click',()=>{
 document.addEventListener('ebnorg:public',function(){
   try{
     const ph=EBNOrg.publicData().phase||'prep'; $('no-series').value=ph==='prep'?'prep':'main';
+    const opP=$('no-series').querySelector('option[value="prep"]'); if(opP){ opP.hidden=(ph==='official'); opP.disabled=(ph==='official'); }   // 成立後不再提供籌備期文號
     if(EBNOrg.quhao && EBNOrg.quhao.enabled()){
       const w=$('collideWarn');
       if(w) w.innerHTML='☁️ <b>雲端共用取號已啟用</b>：流水號由全會共用的雲端計數器統一發放，多人同時取號也<b>不會撞號</b>；完整發文簿在雲端試算表隨時可查。';
