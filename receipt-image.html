@@ -542,7 +542,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   function toBlob(cv){ return new Promise(function(res){ cv.toBlob(function(b){ res(b); },"image/png"); }); }
   function renderBatch(){
     $("bOut").innerHTML=BATCH.map(function(r,i){
-      var st=r.sent==="ok"?'<span style="color:#0F5C36">✅ 已寄出</span>':r.sent==="fail"?'<span style="color:#C0392B">❌ 寄失敗：'+esc(r.err||"")+'</span>':r.sent==="unk"?'<span style="color:#C0392B">⚠️ 無法確認結果：'+esc(r.err||"")+'</span>':(r.mail?'<span style="color:#777">待寄</span>':'<span style="color:#C0392B">沒有 Email（只能下載／LINE 傳）</span>');
+      var st=r.sent==="pending"?'<span style="color:#B7860B">⏳ 寄送中…</span>':r.sent==="ok"?'<span style="color:#0F5C36">✅ 已寄出</span>':r.sent==="fail"?'<span style="color:#C0392B">❌ 寄失敗：'+esc(r.err||"")+'</span>':r.sent==="unk"?'<span style="color:#C0392B">⚠️ 無法確認結果：'+esc(r.err||"")+'</span>':(r.mail?'<span style="color:#777">待寄</span>':'<span style="color:#C0392B">沒有 Email（只能下載／LINE 傳）</span>');
       return '<div style="display:flex;gap:10px;align-items:center;border-bottom:1px solid #EEF1F4;padding:.45rem 0"><img src="'+r.url+'" style="width:56px;height:auto;border:1px solid #D8E0EC;border-radius:6px"><div style="flex:1;min-width:0;font-size:13.5px;line-height:1.6"><b>'+esc(r.no)+'</b>　'+esc(r.name)+'　NT$ '+r.amt.toLocaleString("en-US")+'<br><span style="font-size:12.5px;color:#666">'+esc(r.mail||"")+'</span><br>'+st+'</div><button type="button" class="btn o" data-i="'+i+'" style="width:auto;margin:0;padding:.35rem .6rem;font-size:12.5px">⬇</button></div>'; }).join("");
     $("bBtns").style.display=BATCH.length?"flex":"none";
     Array.prototype.forEach.call($("bOut").querySelectorAll("button[data-i]"),function(b){ b.addEventListener("click",function(){ var r=BATCH[+b.getAttribute("data-i")]; var a=document.createElement("a"); a.href=r.url; a.download="收據_"+r.no+"_"+r.name+".png"; document.body.appendChild(a); a.click(); a.remove(); }); });
@@ -588,6 +588,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       var payload={token:tok,to:r.mail,subject:"【"+orgName()+"】電子收據 "+r.no,
         body:"您好：\n\n感謝您加入"+orgName()+"。附上您的電子收據（收據編號 "+r.no+"，金額 NT$ "+r.amt.toLocaleString("en-US")+"），請見附件圖片。\n如有任何疑問，歡迎直接回覆這封信。\n\n"+orgName(),
         filename:"收據_"+r.no+"_"+r.name+".png",png:r.b64,no:r.no,name:r.name};
+      r.sent="pending"; renderBatch();
       var resp=null, txt="", t0=Date.now(), ac=new AbortController(), base="寄信中… "+(i+1)+" / "+todo.length+"（"+r.name+"）";
       var tick=setInterval(function(){ $("bStat").textContent=base+" 已等 "+Math.round((Date.now()-t0)/1000)+" 秒（通常 5～20 秒，超過 45 秒會自動放棄這封）"; },1000);
       var to=setTimeout(function(){ ac.abort(); },45000);
@@ -601,6 +602,8 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     }
     $("bSend").disabled=false; var okN=BATCH.filter(function(x){return x.sent==="ok";}).length, failN=BATCH.filter(function(x){return x.sent==="fail";}).length;
     $("bStat").style.cssText="background:#EAF6EE;color:#0F5C36"; $("bStat").textContent="寄信完成：成功 "+okN+" 封"+(failN?"，失敗 "+failN+" 封（請看每列原因）":"")+"。標「已送出請求」的請到工會 Gmail 寄件匣確認。";
+    var unkN=BATCH.filter(function(x){return x.sent==="unk";}).length;
+    alert("寄信結果：\n✅ 成功 "+okN+" 封\n❌ 失敗 "+failN+" 封\n⚠️ 無法確認 "+unkN+" 封"+(failN+unkN?"\n\n請看每位會員下方的紅字原因。無法確認的，請先查工會 Gmail 寄件匣，不要重複寄。":""));
   });
 
   function boot(){ if(boot.done) return; boot.done=true; var pre=applyPrefill(); if(pre && /[?&]auto=1/.test(location.search)) setTimeout(function(){ $("gen").click(); },300); }
