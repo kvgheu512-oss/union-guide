@@ -97,11 +97,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-28
 
 最近 commits：
+  bca8ca2 收款匯入：新增郵局入帳明細對照（帳號對照表、實收對應收、找不到入帳預設不匯入） 版本 2026112828
+  3829759 自動更新 CLAUDE.md 最近進度（Stop hook）
   f293f33 自動更新 CLAUDE.md 最近進度（Stop hook）
   0ad13f0 自動更新 CLAUDE.md 最近進度（Stop hook）
   38402cc 自動更新 CLAUDE.md 最近進度（Stop hook）
-  8939c06 自動更新 CLAUDE.md 最近進度（Stop hook）
-  e87f567 收款匯入：支援年度繳費表（●入會費／★經常性會費），自動算月數與含明年，已開過預設不匯入；測試防誤崩 版本 2026112827
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
