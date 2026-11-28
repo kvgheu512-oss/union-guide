@@ -88,6 +88,9 @@
   <div class="card step" id="bankCard" style="display:none">
     <h2>③-b 對照郵局入帳明細（選用，建議做）</h2>
     <div class="note" style="margin-top:0">把<b>郵局 App 的入帳明細</b>貼進來，系統會依「<b>帳號</b>」認出是誰匯的，並拿<b>實收金額</b>對<b>應收金額</b>。找不到入帳的人，預設不匯入。<br>貼法：截圖 → 照片裡長按文字拷貝（即時文字）→ 貼到下面。格式不用整理。</div>
+    <label style="margin-top:.6rem">📷 或：直接上傳郵局入帳截圖（在這支手機上辨識，不會上傳）</label>
+    <input type="file" id="bankImg" accept="image/*" multiple>
+    <div id="ocrMsg" class="note"></div>
     <textarea id="bankRaw" rows="6" placeholder="貼上郵局入帳明細文字（例：115/11/01 跨行轉入 000002353… +3,000）"></textarea>
     <button class="btn o" id="bankRead" type="button">讀取入帳明細</button>
     <div id="bankMsg" class="note"></div>
@@ -292,6 +295,16 @@
     Array.prototype.forEach.call($("bankTbl").querySelectorAll("input[data-am]"),function(c){ c.addEventListener("change",function(){ var d=DEPS[+c.getAttribute("data-am")]; var v=parseInt(c.value,10); if(!isNaN(v)&&v>0){ d.amt=v; d.amb=false; } if(!d.locked&&d.from==="amt"){ d.pick=""; d.from=""; } renderBank(); }); });
     Array.prototype.forEach.call($("bankTbl").querySelectorAll("input[data-rm]"),function(c){ c.addEventListener("change",function(){ DEPS[+c.getAttribute("data-rm")].remember=c.checked; }); });
     $("bankApply").style.display="block"; }
+  var OCR_URL="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+  function loadOCR(){ return new Promise(function(res,rej){ if(window.Tesseract){ res(); return; } var s=document.createElement("script"); s.src=OCR_URL; s.onload=function(){ res(); }; s.onerror=function(){ rej(new Error("辨識工具載入失敗（可能沒有網路）")); }; document.head.appendChild(s); }); }
+  $("bankImg").addEventListener("change",async function(){
+    var fs=Array.prototype.slice.call(this.files||[]); if(!fs.length) return; var m=$("ocrMsg"); m.style.color="#555";
+    try{ m.textContent="載入辨識工具…（第一次要下載，約數秒到十幾秒）"; await loadOCR(); var all=[];
+      for(var i=0;i<fs.length;i++){ m.textContent="辨識第 "+(i+1)+" / "+fs.length+" 張…"; var r=await Tesseract.recognize(fs[i],"eng",{logger:function(x){ if(x&&x.status==="recognizing text") m.textContent="辨識第 "+(i+1)+" / "+fs.length+" 張… "+Math.round((x.progress||0)*100)+"%"; }}); all.push(String(r&&r.data&&r.data.text||"")); }
+      var cur=$("bankRaw").value; $("bankRaw").value=(cur?cur+"\n":"")+all.join("\n");
+      m.style.color="#0F5C36"; m.textContent="✅ 辨識完成，已把文字放進下面的框。請先看一下數字有沒有認錯（日期、帳號、金額），再按「讀取入帳明細」；表格裡的金額也可以直接修改。"; this.value="";
+    }catch(e){ m.style.color="#C0392B"; m.textContent="❌ "+(e&&e.message||e)+"。改用：照片裡長按文字拷貝（iPhone 即時文字）後貼到下面。"; }
+  });
   $("bankRead").addEventListener("click",function(){
     if(!ROWS.length){ $("bankMsg").style.color="#C0392B"; $("bankMsg").textContent="請先完成上面的「判讀」。"; return; }
     DEPS=parseBank($("bankRaw").value);
