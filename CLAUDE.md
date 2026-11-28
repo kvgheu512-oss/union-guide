@@ -78,11 +78,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-28
 
 最近 commits：
+  712a6d3 收據批次表格：Email 欄加常用信箱後綴快選鍵 版本 2026112802
+  e28fa25 自動更新 CLAUDE.md 最近進度（Stop hook）
   54d1361 收據批次輸入改版：整份名單一鍵貼上＋逐列表格、草稿自動保留、錯誤列標紅 版本 2026112801
   56a52ad 自動更新 CLAUDE.md 最近進度（Stop hook）
   fcaa655 自動更新 CLAUDE.md 最近進度（Stop hook）
-  5ec1527 自動更新 CLAUDE.md 最近進度（Stop hook）
-  06be688 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
