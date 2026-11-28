@@ -80,6 +80,12 @@
 - **第二層（部分）**：只做「幹部端離線查驗」（audit-monthly 第 5 步，比對匯入的對帳表）。**沒有**做公開查驗頁／驗證碼／QR，那需要把收據編號日期金額寫到後端（取號 Apps Script 要再部署）——使用者尚未要求。
 - 對帳表 CSV 欄位順序是 audit-monthly 解析的依據：收據編號、日期、繳款人、金額、繳費方式、開立時間、補寄次數、入帳核對碼、同年度第幾筆、狀態、作廢原因。改欄位名要同步改 audit-monthly.html。
 
+## 收款匯入（11/28）
+- `pay-import.html`：貼上試算表／CSV 的收款明細 → 欄位自動對應 → 依**金額＋備註＋名冊**判讀（入會費1,250＋每月250；新會員月數＝13−入會月、含明年＋12；既有會員補足當年或整年）→ 綠／黃／紅信心燈，紅的要人工確認才能匯入 → 一鍵 `sessionStorage ebn_rcpt_batch_prefill` 送到收據頁批次表格。
+- 名冊來源：同一瀏覽器的 `localStorage roster_members_v1`（總務手機沒有名冊時只靠金額與備註判讀）。**這是規則式判讀、不是 AI**，網站沒有後端也不會把個資送給任何服務。
+- 批次表格新增每列「收據備註」欄（寫進收據備註，例：含116年度會費12個月）。
+- 尚未做：匯入後自動更新名冊「會費已繳至」。
+
 ## 測試（沙箱）
 CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http.server`＋Playwright：chrome=`/opt/pw-browsers/chromium-1194/chrome-linux/chrome`，playwright-core=`/opt/node22/lib/node_modules/playwright/node_modules/playwright-core`。
 **自動化測試：`bash tests/run.sh`**（自動開伺服器→跑端對端→收尾；全過 exit 0、有錯 exit 1）。改完程式想確認沒弄壞別頁就重跑它；新增測試在 `tests/e2e.cjs` 照 `await T(...)` 格式加。⚠️ 別用 `pkill`（會殺掉自己的 shell→exit 144）；要換埠用 `PORT=8170 bash tests/run.sh`。

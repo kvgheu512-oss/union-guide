@@ -520,6 +520,17 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     const n = await p.locator('a[href="audit-monthly.html"]').count(); const todo = await p.locator('#todo input').count();
     (n >= 1 && todo === 4) ? ok('有對帳檢查入口與 4 項每月待辦') : bad('sup-desk', 'links=' + n + ' todo=' + todo); });
 
+  await T('收款匯入：判讀入會費／月數／含明年，並一鍵送到批次收據', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.removeItem('ebn_rcpt_batch_draft_v2'); } catch (e) {} });
+    p.on('dialog', d => { try { d.accept(); } catch (e) {} });
+    await p.goto(BASE + 'pay-import.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(500);
+    await p.fill('#raw', '姓名\t金額\t日期\t備註\t後5碼\n新人乙\t4750\t2026-11-06\t入會\t22222\n陳大文\t1500\t2026-11-07\t\t44444');
+    await p.click('#read'); await p.fill('#roc', '115'); await p.click('#go'); await p.waitForTimeout(300);
+    const r = await p.$$eval('#tbl tr:not(:first-child)', trs => trs.map(tr => [tr.querySelector('select[data-f]').value, tr.querySelector('input[data-m]').value, tr.className, tr.querySelector('input[data-n]').value]));
+    const blocked = await p.locator('#send').isDisabled(); await p.check('input[data-ok]'); await p.click('#send'); await p.waitForTimeout(1500);
+    const b = await p.$$eval('#bRows .brow', rs => rs.map(x => x.querySelector('.n').value + '|' + x.querySelector('.f').value + '|' + x.querySelector('.o').value + '|' + x.querySelector('.rf').value));
+    (r[0][0] === '1' && r[0][1] === '14' && r[0][2] === 'hi' && r[0][3].includes('116') && r[1][2] === 'lo' && blocked && b.length === 2 && b[0] === '新人乙|1|14|1106-22222')
+      ? ok('入會費＋14個月含116年；模糊的標紅需確認；匯入後批次表格有 2 列') : bad('pay-import', JSON.stringify([r, blocked, b])); });
+
   console.log('\n================= 總結 =================');
   console.log('PASS: ' + pass + '   FAIL: ' + fail);
   if (fails.length) { console.log('--- 失敗項目 ---'); fails.forEach(f => console.log(' • ' + f)); }

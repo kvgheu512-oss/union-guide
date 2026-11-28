@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<script src="cadre-gate.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1A3A6B">
+<title>收款匯入（試算表一鍵判讀）｜高榮企業工會</title>
+<style>
+  :root{--navy:#1A3A6B;--navy-deep:#122A4F;--ink:#1A1A1A;--soft:#666;--bg:#F4F6FA;--card:#fff;--line:#D8E0EC;--green:#1A7A4A;--red:#C0392B;--gold:#FEF9E7;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.8;-webkit-text-size-adjust:100%}
+  .header{background:linear-gradient(160deg,#1A3A6B,#122A4F);color:#fff;padding:1.6rem 1.2rem 1.3rem;text-align:center}
+  .header h1{font-size:20px}.header p{font-size:13px;opacity:.92;margin-top:4px}
+  main{max-width:640px;margin:0 auto;padding:1rem 1rem 4rem}
+  .back{display:inline-block;margin:.8rem 0 0;font-size:14px;color:var(--navy);text-decoration:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.1rem;margin-bottom:1rem;border-top:4px solid var(--navy)}
+  .card h2{font-size:17px;color:var(--navy-deep);margin-bottom:.5rem}
+  .big{font-size:17px}
+  .note{font-size:13.5px;color:var(--soft);line-height:1.75;margin-top:.4rem}
+  .warn{background:#FDECEA;border:1px solid #F3C9C4;color:#7B1818;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .tip{background:var(--gold);border:1px solid #EAD67A;color:#5C4000;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:.6rem 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .dot{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#fff;margin-top:2px}
+  .ok{background:var(--green)}.no{background:var(--red)}.mid{background:#B7860B}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;background:var(--navy);color:#fff;border:0;border-radius:12px;padding:.85rem;font-weight:700;font-size:16px;cursor:pointer;margin-top:.7rem}
+  .btn.g{background:var(--green)}.btn.o{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+  .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:8px;flex:0 0 auto}
+  .step h2{display:flex;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin:.5rem 0}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#EAF0FA}
+  input[type=number],select{width:100%;padding:.6rem .7rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;background:#fff}
+  label{display:block;font-weight:700;font-size:14px;margin:.5rem 0 .2rem;color:var(--navy-deep)}
+  .res{background:#EAF6EE;border:1.5px solid #7FBF97;border-radius:12px;padding:.75rem .9rem;margin-top:.6rem;font-size:16px}
+  details{margin:.4rem 0} summary{cursor:pointer;font-weight:700;padding:.3rem 0}
+  .todo label{display:flex;gap:8px;font-weight:400;font-size:15px;margin:.3rem 0;color:var(--ink)}
+  .todo input{width:20px;height:20px;margin-top:4px}
+  .tbl{width:100%;border-collapse:collapse;font-size:13px;margin:.4rem 0}
+  .tbl th,.tbl td{border:1px solid var(--line);padding:4px 5px;text-align:left;vertical-align:middle}
+  .tbl th{background:#EAF0FA;white-space:nowrap}
+  .tbl input[type=text],.tbl input[type=number],.tbl select{width:100%;min-width:4.5em;padding:.3rem .35rem;font-size:13.5px;border:1px solid var(--line);border-radius:7px;background:#fff}
+  .hi{background:#EAF6EE}.mid{background:#FFF6DD}.lo{background:#FDECEA}
+  .badge{display:inline-block;font-size:11.5px;padding:1px 6px;border-radius:9px;color:#fff}
+  .b-hi{background:#1A7A4A}.b-mid{background:#B7860B}.b-lo{background:#C0392B}
+  textarea{width:100%;font-size:14px;padding:.6rem;border:1.5px solid var(--line);border-radius:10px}
+  .scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="header"><h1>📥 收款匯入</h1><p>貼上收款明細，自動判讀「誰、繳了什麼」，一鍵送到批次收據</p></div>
+<main>
+  <a class="back" href="fin-desk.html">‹ 回總務工作台</a>
+
+  <div class="card" style="margin-top:.8rem">
+    <h2>這頁能幫你做什麼</h2>
+    <div class="big" style="font-size:16px">把<b>收款明細</b>（Excel／Google 試算表複製貼上，或 CSV 檔）丟進來，系統會依<b>金額、備註、名冊</b>判斷每個人繳了：<b>入會費</b>？<b>常年會費幾個月</b>？<b>有沒有含明年（116 年）會費</b>？判斷好後，按一個鈕送到「批次開立收據」。</div>
+    <div class="warn">⚠️ <b>這是「幫你猜」，不是「幫你決定」。</b>金額有時有兩種可能（例如 1,500 可能是 6 個月，也可能是入會費＋1 個月）。系統會標<b>綠（很有把握）／黃（請看一下）／紅（一定要你確認）</b>。紅的沒確認，不能匯入。<br>所有資料<b>只在這支手機處理，不上傳</b>。</div>
+  </div>
+
+  <div class="card step">
+    <h2><span class="num">1</span>貼上收款明細</h2>
+    <div class="note" style="margin-top:0">在試算表<b>選取整張表（含標題列）→ 複製</b>，貼到下面。或選 CSV 檔。至少要有「姓名」和「金額」兩欄。</div>
+    <textarea id="raw" rows="6" placeholder="貼在這裡（含標題列更好，例：姓名　金額　日期　備註）"></textarea>
+    <input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/plain" style="margin-top:6px">
+    <button class="btn g" id="read" type="button">讀取</button>
+    <div id="readMsg" class="note"></div>
+  </div>
+
+  <div class="card step" id="mapCard" style="display:none">
+    <h2><span class="num">2</span>確認欄位對應</h2>
+    <div class="note" style="margin-top:0">系統猜了每一欄是什麼，不對的請改。<b>姓名、金額</b>必選。</div>
+    <div id="mapBox"></div>
+    <label>今年是民國幾年？（用來判斷「含明年會費」）</label>
+    <input type="number" id="roc" inputmode="numeric" style="width:100%;padding:.55rem .65rem;font-size:15px;border:1.5px solid var(--line);border-radius:10px">
+    <button class="btn" id="go" type="button">開始判讀</button>
+  </div>
+
+  <div class="card step" id="resCard" style="display:none">
+    <h2><span class="num">3</span>判讀結果（請檢查）</h2>
+    <div id="sum"></div>
+    <div class="scroll"><div id="tbl"></div></div>
+    <div class="tip"><b>入帳核對碼</b>必填：郵局/銀行填「匯款日期＋帳號後 5 碼」，現金填「日期＋收據簿單號」。這頁若有「日期」「後5碼」欄會自動組好，沒有的請自己補。</div>
+  </div>
+
+  <div class="card step" id="sendCard" style="display:none">
+    <h2><span class="num">4</span>一鍵送到批次收據</h2>
+    <div id="sendMsg" class="note" style="margin-top:0"></div>
+    <button class="btn g" id="send" type="button">✅ 匯入到「批次開立收據」</button>
+  </div>
+</main>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  var FEE=1250, MON=250, TABLE=[], HEAD=[], MAP={}, ROWS=[], ROSTER=null;
+  function nameKey(s){ return String(s||"").replace(/\s+/g,""); }
+  function loadRoster(){ try{ var a=JSON.parse(localStorage.getItem("roster_members_v1")||"null"); ROSTER=Array.isArray(a)?a:null; }catch(e){ ROSTER=null; } }
+  function emailOf(m){ if(!m) return ""; if(m.email!=null&&m.email!=="") return m.email; return (m.contact&&String(m.contact).indexOf("@")>=0)?m.contact:""; }
+  function parse(text){
+    text=String(text||"").replace(/^\uFEFF/,""); var delim=text.indexOf("\t")>=0?"\t":",", rows=[], row=[], cur="", q=false;
+    for(var i=0;i<text.length;i++){ var c=text[i];
+      if(q){ if(c==='"'){ if(text[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=c; }
+      else if(c==='"') q=true; else if(c===delim){ row.push(cur); cur=""; }
+      else if(c==="\n"||c==="\r"){ if(c==="\r"&&text[i+1]==="\n") i++; row.push(cur); cur=""; if(row.some(function(x){return x.trim()!=="";})) rows.push(row); row=[]; }
+      else cur+=c; }
+    if(cur!==""||row.length){ row.push(cur); if(row.some(function(x){return x.trim()!=="";})) rows.push(row); } return rows; }
+  var SYN={name:/姓名|匯款人|繳款人|戶名|會員|名字|name/i,amt:/金額|存入|入帳|匯入|貸方|繳費|amount/i,date:/日期|匯款日|入帳日|交易日|date/i,method:/方式|類別|管道/i,ref:/後5碼|後五碼|帳號後|核對碼|序號|交易序號|流水/i,note:/備註|摘要|說明|身分|身份|memo/i,mail:/email|e-mail|信箱|電子郵件/i};
+  var LABEL={name:"姓名",amt:"金額",date:"日期",method:"繳費方式",ref:"後5碼／核對碼",note:"備註／身分",mail:"Email"};
+  function guess(head){ var m={}; Object.keys(SYN).forEach(function(k){ for(var i=0;i<head.length;i++){ if(SYN[k].test(head[i])&&!Object.keys(m).some(function(x){return m[x]===i;})){ m[k]=i; break; } } }); return m; }
+  function readText(txt){
+    var rs=parse(txt); if(rs.length<2){ $("readMsg").style.color="#C0392B"; $("readMsg").textContent="至少要有 2 行（標題列＋1 筆資料）。"; return; }
+    var first=rs[0], hasHead=Object.keys(SYN).some(function(k){ return first.some(function(c){ return SYN[k].test(c); }); });
+    HEAD=hasHead?first.map(function(x){return x.trim();}):first.map(function(_,i){ return "第"+(i+1)+"欄"; }); TABLE=hasHead?rs.slice(1):rs; MAP=guess(HEAD);
+    $("readMsg").style.color="#0F5C36"; $("readMsg").textContent="✅ 讀到 "+TABLE.length+" 筆資料、"+HEAD.length+" 欄。";
+    renderMap(); $("mapCard").style.display="block"; $("resCard").style.display="none"; $("sendCard").style.display="none"; }
+  function renderMap(){
+    $("mapBox").innerHTML=Object.keys(LABEL).map(function(k){
+      var opts='<option value="">（沒有這欄）</option>'+HEAD.map(function(h,i){ return '<option value="'+i+'"'+(MAP[k]===i?" selected":"")+'>'+esc(h)+(TABLE[0]?"　例："+esc(String(TABLE[0][i]||"").slice(0,14)):"")+'</option>'; }).join("");
+      return '<label>'+LABEL[k]+((k==="name"||k==="amt")?" *":"")+'</label><select data-k="'+k+'" style="width:100%;padding:.5rem;font-size:14.5px;border:1.5px solid var(--line);border-radius:10px">'+opts+'</select>'; }).join("");
+  }
+  $("read").addEventListener("click",function(){ readText($("raw").value); });
+  $("file").addEventListener("change",function(){ var f=this.files&&this.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ $("raw").value=String(r.result); readText(String(r.result)); }; r.readAsText(f,"utf-8"); });
+  var d0=new Date(); $("roc").value=d0.getFullYear()-1911;
+  function num(s){ var v=parseInt(String(s||"").replace(/[^\d-]/g,""),10); return isNaN(v)?null:v; }
+  function monthOf(s){ var m=/(\d{4})[\/\-.年](\d{1,2})/.exec(s||""); if(m) return {y:+m[1],m:+m[2]}; m=/(\d{2,3})[\/\-.年](\d{1,2})/.exec(s||""); if(m&&+m[1]<200) return {y:+m[1]+1911,m:+m[2]}; return null; }
+  function matchMember(name){ if(!ROSTER) return {st:"noroster"}; var k=nameKey(name), hits=ROSTER.filter(function(m){ return nameKey(m.name)===k; }); if(!hits.length) return {st:"none"}; if(hits.length>1) return {st:"multi",m:hits[0]}; return {st:"one",m:hits[0]}; }
+  function infer(r){
+    var A=r.amt, note=r.note||"", yr=+$("roc").value||0, dm=monthOf(r.date), mm=dm?dm.m:(d0.getMonth()+1), cy=dm?dm.y:d0.getFullYear();
+    var hint=/入會|新會員|新進|申請/.test(note), res={fee:false,months:0,conf:"lo",why:"",note:""}, m=r.mem&&r.mem.m;
+    function kOf(fee){ var x=A-(fee?FEE:0); if(x<0||x%MON) return null; var k=x/MON; return (k>=0&&k<=24)?k:null; }
+    var kF=kOf(true), kN=kOf(false), isNew=hint||(m&&!m.feeTo&&m.status!=="active"), isOld=!hint&&m&&(m.feeTo||m.status==="active");
+    var remainNew=13-mm, remainOld=0;
+    if(isOld&&m.feeTo){ var f=monthOf(m.feeTo); if(f) remainOld=Math.max(0,(cy-f.y)*12+(12-f.m)); }
+    function goodNew(k,remain){ return k===remain||k===remain+12; }
+    function goodOld(k,remain){ return k===12||k===24||k===remain||k===remain+12; }
+    if(isNew){ if(kF==null){ res.why="標示/名冊是新會員，但金額 "+A+" 不是『入會費1,250＋250的倍數』"; }
+      else { res.fee=true; res.months=kF; res.conf=goodNew(kF,remainNew)?"hi":"mid"; res.why="新會員：入會費1,250＋"+kF+" 個月"+(goodNew(kF,remainNew)?"（符合入會月份規則）":"（月數不符常見規則，請看一下）"); res.remain=remainNew; } }
+    else if(isOld){ if(kN==null||kN<1){ res.why="名冊有此人，但金額 "+A+" 不是250的倍數（1～24個月）"; }
+      else { res.fee=false; res.months=kN; res.conf=goodOld(kN,remainOld)?"hi":"mid"; res.why="既有會員：常年會費 "+kN+" 個月"+(goodOld(kN,remainOld)?"（符合補足當年／整年規則）":"（月數不符常見規則，請看一下）"); res.remain=remainOld; } }
+    else {
+      var okF=(kF!=null&&kF>=1&&kF<=24), okN=(kN!=null&&kN>=1&&kN<=24);
+      if(okF&&okN){ var gF=goodNew(kF,remainNew), gN=goodOld(kN,remainNew);
+        if(gF&&!gN){ res.fee=true; res.months=kF; res.conf="mid"; res.why="名冊找不到此人；金額較像『入會費＋"+kF+"個月』（"+kN+"個月較不尋常）"; res.remain=remainNew; }
+        else if(gN&&!gF){ res.fee=false; res.months=kN; res.conf="mid"; res.why="名冊找不到此人；金額較像『常年會費 "+kN+" 個月』"; res.remain=remainNew; }
+        else { res.fee=false; res.months=kN; res.conf="lo"; res.why="兩種都可能：常年會費 "+kN+" 個月，或入會費＋"+kF+" 個月。請確認"; res.remain=remainNew; } }
+      else if(okF){ res.fee=true; res.months=kF; res.conf="mid"; res.why="名冊找不到此人；只有『入會費＋"+kF+"個月』算得通"; res.remain=remainNew; }
+      else if(okN){ res.fee=false; res.months=kN; res.conf="mid"; res.why="名冊找不到此人；只有『常年會費 "+kN+" 個月』算得通"; res.remain=remainNew; }
+      else { res.why="金額 "+A+" 算不出入會費／會費組合，請手動輸入"; } }
+    if(!isNew&&!isOld&&!res.fee) res.remain=null;   // 名冊沒有這個人又不含入會費：不知道他已繳到哪，不亂標『含明年』
+    if(res.remain!=null&&res.months>res.remain){ var nx=res.months-Math.max(0,res.remain); res.note="含"+(yr+1)+"年度會費"+nx+"個月"; res.why+="；超出今年的 "+nx+" 個月算"+(yr+1)+"年度"; }
+    return res; }
+  $("go").addEventListener("click",function(){
+    loadRoster(); var cols={}; Array.prototype.forEach.call($("mapBox").querySelectorAll("select"),function(s){ cols[s.getAttribute("data-k")]=s.value===""?null:+s.value; });
+    if(cols.name==null||cols.amt==null){ alert("請選「姓名」和「金額」是哪一欄。"); return; }
+    ROWS=TABLE.map(function(r,i){ var g=function(k){ return cols[k]==null?"":String(r[cols[k]]||"").trim(); };
+      var name=g("name"), amt=num(g("amt")); if(!name||amt==null||amt<=0) return null;
+      var mem=matchMember(name), o={i:i,name:name,amt:amt,date:g("date"),note:g("note"),ref:g("ref"),mail:g("mail"),method:g("method"),mem:mem};
+      var inf=infer(o); o.fee=inf.fee; o.months=inf.months; o.conf=inf.conf; o.why=inf.why; o.rnote=inf.note; if(!o.mail&&mem.m) o.mail=emailOf(mem.m);
+      if(/現金/.test(o.method)) o.method="現金"; else if(/存款|臨櫃/.test(o.method)) o.method="無摺存款"; else o.method="郵局轉帳";
+      var dm=monthOf(o.date); if(o.ref&&dm&&!/^\d{4}-/.test(o.ref)) o.ref=("0"+dm.m).slice(-2)+(function(){ var dd=/(\d{1,2})\s*(?:日)?$/.exec(o.date.replace(/\s+$/,"")); return dd?("0"+dd[1]).slice(-2):""; })()+"-"+o.ref;
+      o.ok=(o.conf!=="lo"); o.skip=false; return o; }).filter(Boolean);
+    if(!ROWS.length){ alert("沒有讀到有效的資料列（需要姓名與金額）。"); return; }
+    $("resCard").style.display="block"; $("sendCard").style.display="block"; render(); $("resCard").scrollIntoView({behavior:"smooth"}); });
+  function amtCalc(o){ return (o.fee?FEE:0)+o.months*MON; }
+  function render(){
+    var n={hi:0,mid:0,lo:0}; ROWS.forEach(function(o){ n[o.conf]++; });
+    var roster=ROSTER?"（已讀到這支手機上的名冊 "+ROSTER.length+" 人）":"（這支手機沒有名冊資料，只用金額與備註判讀）";
+    $("sum").innerHTML='<div class="note" style="margin-top:0">共 '+ROWS.length+' 筆。🟢 很有把握 '+n.hi+'　🟡 請看一下 '+n.mid+'　🔴 一定要確認 '+n.lo+'　'+roster+'</div>';
+    $("tbl").innerHTML='<table class="tbl"><tr><th>匯入</th><th>姓名</th><th>金額</th><th>入會費</th><th>會費月數</th><th>方式</th><th>入帳核對碼</th><th>備註</th><th>判讀</th></tr>'+ROWS.map(function(o,i){
+      var diff=amtCalc(o)!==o.amt;
+      return '<tr class="'+o.conf+'"><td><input type="checkbox" data-a="'+i+'" '+(o.skip?"":"checked")+' style="width:22px;height:22px"></td><td>'+esc(o.name)+'<br><span class="badge '+(o.mem.st==="one"?"b-hi":o.mem.st==="noroster"?"b-mid":"b-lo")+'">'+(o.mem.st==="one"?"名冊有":o.mem.st==="multi"?"名冊同名":o.mem.st==="noroster"?"無名冊":"名冊沒有")+'</span></td><td style="text-align:right">'+o.amt.toLocaleString("en-US")+(diff?'<br><span style="color:#C0392B;font-size:11.5px">拆出 '+amtCalc(o).toLocaleString("en-US")+'</span>':'')+'</td><td><select data-f="'+i+'"><option value="1"'+(o.fee?" selected":"")+'>含</option><option value="0"'+(o.fee?"":" selected")+'>不含</option></select></td><td><input type="number" min="0" max="36" data-m="'+i+'" value="'+o.months+'"></td><td><select data-d="'+i+'">'+["郵局轉帳","無摺存款","現金"].map(function(x){return '<option'+(o.method===x?" selected":"")+'>'+x+'</option>';}).join("")+'</select></td><td><input type="text" data-r="'+i+'" value="'+esc(o.ref)+'" placeholder="必填"></td><td><input type="text" data-n="'+i+'" value="'+esc(o.rnote)+'"></td><td style="min-width:11em"><span class="badge b-'+o.conf+'">'+({hi:"有把握",mid:"請看",lo:"要確認"})[o.conf]+'</span> '+esc(o.why)+(o.conf==="lo"&&!o.ok?'<br><label style="font-weight:400"><input type="checkbox" data-ok="'+i+'" style="width:auto"> 我已確認</label>':'')+'</td></tr>'; }).join("")+'</table>';
+    Array.prototype.forEach.call($("tbl").querySelectorAll("[data-a]"),function(c){ c.addEventListener("change",function(){ ROWS[+c.getAttribute("data-a")].skip=!c.checked; check(); }); });
+    Array.prototype.forEach.call($("tbl").querySelectorAll("[data-f]"),function(c){ c.addEventListener("change",function(){ var o=ROWS[+c.getAttribute("data-f")]; o.fee=c.value==="1"; o.conf=(o.conf==="lo"?"lo":o.conf); render(); }); });
+    Array.prototype.forEach.call($("tbl").querySelectorAll("[data-m]"),function(c){ c.addEventListener("change",function(){ var o=ROWS[+c.getAttribute("data-m")]; o.months=Math.max(0,parseInt(c.value,10)||0); render(); }); });
+    Array.prototype.forEach.call($("tbl").querySelectorAll("[data-d]"),function(c){ c.addEventListener("change",function(){ ROWS[+c.getAttribute("data-d")].method=c.value; }); });
+    Array.prototype.forEach.call($("tbl").querySelectorAll("[data-r]"),function(c){ c.addEventListener("input",function(){ ROWS[+c.getAttribute("data-r")].ref=c.value.trim(); check(); }); });
+    Array.prototype.forEach.call($("tbl").querySelectorAll("[data-n]"),function(c){ c.addEventListener("input",function(){ ROWS[+c.getAttribute("data-n")].rnote=c.value.trim(); }); });
+    Array.prototype.forEach.call($("tbl").querySelectorAll("[data-ok]"),function(c){ c.addEventListener("change",function(){ ROWS[+c.getAttribute("data-ok")].ok=c.checked; check(); }); });
+    check(); }
+  function check(){
+    var on=ROWS.filter(function(o){return !o.skip;}), bad=[];
+    on.forEach(function(o){ if(o.conf==="lo"&&!o.ok) bad.push(o.name+"：要先確認"); if(amtCalc(o)!==o.amt) bad.push(o.name+"：拆出的金額（"+amtCalc(o).toLocaleString("en-US")+"）≠ 實收（"+o.amt.toLocaleString("en-US")+"）"); if(o.fee===false&&o.months===0) bad.push(o.name+"：沒有任何收費項目"); });
+    var noref=on.filter(function(o){return !o.ref;}).length;
+    $("send").disabled=!!bad.length||!on.length; $("send").style.opacity=$("send").disabled?".45":"1";
+    $("sendMsg").innerHTML=(on.length?'要匯入 <b>'+on.length+'</b> 位。':'沒有勾選任何一筆。')+(bad.length?'<br><span style="color:#C0392B">⚠️ 還不能匯入：<br>'+bad.slice(0,6).map(esc).join("<br>")+(bad.length>6?"<br>…共 "+bad.length+" 項":"")+'</span>':'')+(noref&&!bad.length?'<br><span style="color:#B7860B">ℹ️ 有 '+noref+' 筆「入帳核對碼」還空白，匯入後要在批次收據頁補齊才能產生收據。</span>':''); }
+  $("send").addEventListener("click",function(){
+    var on=ROWS.filter(function(o){return !o.skip;}), out=on.map(function(o){ return {name:o.name,mail:o.mail||"",fee:o.fee,mo:o.months,method:o.method,ref:o.ref||"",note:o.rnote||""}; });
+    try{ sessionStorage.setItem("ebn_rcpt_batch_prefill",JSON.stringify(out)); }catch(e){ alert("這支手機不讓暫存資料，無法匯入。"); return; }
+    location.href="receipt-image.html#batchCard"; });
+})();
+</script>
+<script src="sealh.js" defer></script>
+<script src="org.js" defer></script>
+<script src="common.js" defer></script>
+</body></html>
