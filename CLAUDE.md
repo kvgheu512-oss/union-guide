@@ -97,11 +97,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-28
 
 最近 commits：
+  e029a5f 依審查回報修正：連點重複送出、補寄汙染日期、補繳第二張卡住、全形核對碼、XSS、CSV公式注入、郵局明細金額與帳號判讀、未指定無法取消等；測試 93 項 版本 2026112829
+  072c21d 自動更新 CLAUDE.md 最近進度（Stop hook）
   5579043 自動更新 CLAUDE.md 最近進度（Stop hook）
   293ab1e 自動更新 CLAUDE.md 最近進度（Stop hook）
   bca8ca2 收款匯入：新增郵局入帳明細對照（帳號對照表、實收對應收、找不到入帳預設不匯入） 版本 2026112828
-  3829759 自動更新 CLAUDE.md 最近進度（Stop hook）
-  f293f33 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
