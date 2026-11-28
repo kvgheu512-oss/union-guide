@@ -304,6 +304,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       ctx.textAlign="center"; ctx.font="400 26px "+SANS; ctx.fillStyle="#555"; ctx.fillText(s[1].replace("章",""),bx+w/2,baseY+42);
       cx0+=w+GAP; });
     y=baseY+84+34;
+    ctx.textAlign="center"; ctx.font="400 25px "+KAI; ctx.fillStyle="#7A3B00"; ctx.fillText("※ 本收據一經寄發，如有遺失，恕不補發，請妥善保存。",W/2,y+18);
     // 浮水印：只放盾牌（不放文字，避免雜亂），畫在內容「後面」，位置在核章區的空白處
     var FH0=y+140;
     ctx.save(); ctx.globalCompositeOperation="destination-over";
@@ -360,11 +361,11 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   $("gen").addEventListener("click",async function(){
     var nm=$("name").value.trim();
     if(!nm){ alert("請先填繳款人姓名"); $("name").focus(); return; }
-    var mem=findMember(nm,$("mail").value);
+    var mem=findMember(nm,$("mail").value,rcYear());
     if(mem){
       if(mem.exact||askSame(nm,mem.rec)){
         if(!mem.rec.f){ alert("「"+nm+"」已開過收據 "+mem.rec.no+"，但那筆是舊紀錄、沒存完整內容，無法補寄，也不能開新號。請洽負責幹部。"); return; }
-        if(confirm("「"+nm+"」已經開過收據 "+mem.rec.no+"。\n\n同一位會員只能有一個編號，不能再開新的。\n要改成「補寄」原收據嗎？\n（圖上會加註『補寄』字樣，編號與金額照原收據）")) await singleResend(mem.rec);
+        if(confirm("「"+nm+"」已經開過收據 "+mem.rec.no+"。\n\n同一位會員同一年度只能有一個編號，不能再開新的。\n要改成「補寄」原收據嗎？\n（圖上會加註『補寄』字樣，編號與金額照原收據）")) await singleResend(mem.rec);
         return; } }
     var miss=SEALS.filter(function(s){return !getSeal(s[0]);}).map(function(s){return s[1];});
     if(miss.length && !confirm("還沒上傳："+miss.join("、")+"。\n沒蓋章的收據不完整，確定要先產生嗎？")) return;
@@ -420,9 +421,11 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   function nameKey(s){ return String(s||"").replace(/\s+/g,""); }
   function firstRecs(){ return getLog().filter(function(r){ return !r.resend; }); }
   function noUsed(no){ return firstRecs().some(function(r){ return r.no===no; }); }
-  function findMember(name,mail){
-    var nk=nameKey(name), mk=String(mail||"").trim().toLowerCase();
-    var hits=firstRecs().filter(function(r){ return nameKey(r.name)===nk; });
+  function recYear(r){ var m=/^(\d+)-/.exec(r.no||""); if(m) return +m[1]; m=/^(\d{4})-/.exec(r.date||""); return m?(+m[1]-1911):0; }
+  function rcYear(){ var m=/^(\d{4})-/.exec($("date").value||""); return m?(+m[1]-1911):(new Date().getFullYear()-1911); }
+  function findMember(name,mail,year){
+    var nk=nameKey(name), mk=String(mail||"").trim().toLowerCase(), yr=year||rcYear();
+    var hits=firstRecs().filter(function(r){ return nameKey(r.name)===nk && recYear(r)===yr; });
     if(!hits.length) return null;
     var ex=hits.filter(function(r){ return String(r.mail||"").trim().toLowerCase()===mk; });
     return ex.length?{rec:ex[0],exact:true}:{rec:hits[0],exact:false};
@@ -474,10 +477,10 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var all=getLog(), firsts=all.filter(function(r){return !r.resend;}), res=all.filter(function(r){return r.resend;});
     var rows=firsts.filter(rqMatch), reCnt={}; res.forEach(function(r){ reCnt[r.no]=(reCnt[r.no]||0)+1; });
     var tot=0, bm={}; rows.forEach(function(r){ tot+=+r.amt||0; bm[r.method]=(bm[r.method]||0)+(+r.amt||0); });
-    var cn={}, byName={}; firsts.forEach(function(r){ cn[r.no]=(cn[r.no]||0)+1; var k=nameKey(r.name); (byName[k]=byName[k]||{})[r.no]=r.name; });
+    var cn={}, byName={}; firsts.forEach(function(r){ cn[r.no]=(cn[r.no]||0)+1; var k=nameKey(r.name)+"@"+recYear(r); (byName[k]=byName[k]||{})[r.no]=r.name; });
     var d1=Object.keys(cn).filter(function(k){return cn[k]>1;}), d2=Object.keys(byName).filter(function(k){return Object.keys(byName[k]).length>1;});
     var aud=(!d1.length&&!d2.length)?'<div style="padding:.55rem .7rem;background:#EAF6EE;color:#0F5C36;border-radius:10px">✅ 稽核：沒有重複編號，沒有同一人多個編號（共 '+firsts.length+' 張，補寄 '+res.length+' 次）。</div>'
-      :'<div style="padding:.55rem .7rem;background:#FDECEA;color:#C0392B;border-radius:10px">⚠️ 稽核發現問題，請立刻通知負責幹部，先不要再開收據：'+(d1.length?'<br>・重複編號：'+d1.map(esc).join("、"):'')+(d2.length?'<br>・同一人多個編號（可能是同名不同人，請人工確認）：'+d2.map(function(k){ return esc(Object.keys(byName[k]).map(function(n){return byName[k][n]+" "+n;}).join(" / ")); }).join("；"):'')+'</div>';
+      :'<div style="padding:.55rem .7rem;background:#FDECEA;color:#C0392B;border-radius:10px">⚠️ 稽核發現問題，請立刻通知負責幹部，先不要再開收據：'+(d1.length?'<br>・重複編號：'+d1.map(esc).join("、"):'')+(d2.length?'<br>・同一人同一年度多個編號（可能是同名不同人，請人工確認）：'+d2.map(function(k){ return esc(Object.keys(byName[k]).map(function(n){return byName[k][n]+" "+n;}).join(" / ")); }).join("；"):'')+'</div>';
     $("rqAud").innerHTML=aud;
     $("rqSum").innerHTML='<b>查到 '+rows.length+' 張，合計 NT$ '+tot.toLocaleString("en-US")+'</b>'+Object.keys(bm).map(function(m){ return '<br><span style="color:#555">'+esc(m)+'：NT$ '+bm[m].toLocaleString("en-US")+'</span>'; }).join("");
     $("rqList").innerHTML=rows.slice(0,200).map(function(r){ return '<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #EEF1F4;padding:.2rem 0"><span>'+esc(r.no)+'　'+esc(r.name)+(reCnt[r.no]?' <span style="color:#B7860B">🔁補寄'+reCnt[r.no]+'次</span>':'')+'</span><span style="white-space:nowrap">NT$ '+Number(r.amt).toLocaleString("en-US")+'　'+esc(r.method||"")+'　<span style="color:#888">'+esc(r.date||"")+'</span></span></div>'; }).join("")+(rows.length>200?'<div class="note">只顯示前 200 筆，完整請匯出。</div>':""); }
@@ -501,7 +504,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     return true;
   }
   function mailBody(){ var amt=+$("amt").value||0;
-    return "您好：\n\n感謝您加入"+orgName()+"。附上您的電子收據（收據編號 "+$("no").value.trim()+"，金額 NT$ "+amt.toLocaleString("en-US")+"），請見附件圖片。\n如有任何疑問，歡迎直接回覆這封信。\n\n"+orgName(); }
+    return "您好：\n\n感謝您加入"+orgName()+"。附上您的電子收據（收據編號 "+$("no").value.trim()+"，金額 NT$ "+amt.toLocaleString("en-US")+"），請見附件圖片。\n※ 本收據一經寄發，如有遺失，恕不補發，請妥善保存。\n如有任何疑問，歡迎直接回覆這封信。\n\n"+orgName(); }
   $("mailbtn").addEventListener("click",function(){
     if(!lastCanvas) return; var to=$("mail").value.trim();
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)){ alert("請先在上面填會員的 Email（格式要正確）。"); $("mail").focus(); return; }
@@ -647,7 +650,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     ps.rows.forEach(function(x){ var k=nameKey(x.name)+"|"+String(x.mail||"").toLowerCase(); if(seen[k]) dupIn.push(x.name); seen[k]=1; });
     if(dupIn.length){ $("bStat").style.cssText="background:#FDECEA;color:#C0392B"; $("bStat").textContent="⚠️ 名單裡同一個人出現不只一次："+dupIn.join("、")+"。同一位會員只能有一張收據，請刪掉重複的列再按。"; return; }
     var nNew=0, nRe=0, noSnap=[];
-    for(var q=0;q<ps.rows.length;q++){ var rr=ps.rows[q], mem=findMember(rr.name,rr.mail); rr.resend=null;
+    for(var q=0;q<ps.rows.length;q++){ var rr=ps.rows[q], mem=findMember(rr.name,rr.mail,rcYear()); rr.resend=null;
       if(mem && (mem.exact||askSame(rr.name,mem.rec))) rr.resend=mem.rec;
       if(rr.resend){ if(!rr.resend.f) noSnap.push(rr.name+"（"+rr.resend.no+"）"); nRe++; } else nNew++; }
     if(noSnap.length){ $("bStat").style.cssText="background:#FDECEA;color:#C0392B"; $("bStat").textContent="⚠️ 這幾位已開過收據，但那是舊紀錄、沒存完整內容，無法補寄，也不能開新號："+noSnap.join("、")+"。請先從名單移除，並洽負責幹部。"; return; }
@@ -689,7 +692,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     for(var i=0;i<todo.length;i++){
       var r=todo[i]; $("bStat").style.cssText=""; $("bStat").textContent="寄信中… "+(i+1)+" / "+todo.length+"（"+r.name+"）";
       var payload={token:tok,to:r.mail,subject:"【"+orgName()+"】電子收據 "+r.no+(r.resend?"（補寄）":""),
-        body:"您好：\n\n感謝您加入"+orgName()+"。附上您的電子收據（收據編號 "+r.no+"，金額 NT$ "+r.amt.toLocaleString("en-US")+"），請見附件圖片。\n如有任何疑問，歡迎直接回覆這封信。\n\n"+orgName(),
+        body:"您好：\n\n感謝您加入"+orgName()+"。附上您的電子收據（收據編號 "+r.no+"，金額 NT$ "+r.amt.toLocaleString("en-US")+"），請見附件圖片。\n※ 本收據一經寄發，如有遺失，恕不補發，請妥善保存。\n如有任何疑問，歡迎直接回覆這封信。\n\n"+orgName(),
         filename:"收據_"+r.no+"_"+r.name+".png",png:r.b64,no:r.no,name:r.name};
       r.t0=hms(); r.t1=""; r.sent="pending"; renderBatch();
       var resp=null, txt="", t0=Date.now(), ac=new AbortController(), base="寄信中… "+(i+1)+" / "+todo.length+"（"+r.name+"）";
