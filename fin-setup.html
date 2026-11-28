@@ -57,6 +57,27 @@
     <div class="note">畫面上是 ✗ 的，照下面對應的步驟做。做完回到這頁，會自動變成 ✓。</div>
   </div>
 
+  <div class="card" style="border-top-color:#B7860B">
+    <h2>📦 懶人包（總務：貼上交接碼，一次設定好）</h2>
+    <div class="big">負責幹部會用 LINE 傳給你一段很長的「<b>交接碼</b>」（開頭是 <code>EBN1.</code>）。<br>① 整段複製　② 貼到下面的框　③ 按「匯入」。<br>這樣<b>步驟 2、步驟 3 就一次完成</b>，不用再自己貼網址和密碼。</div>
+    <textarea id="impBox" rows="4" placeholder="把交接碼貼在這裡" style="width:100%;font-size:14px;padding:.6rem;border:1.5px solid var(--line);border-radius:10px;margin-top:.5rem"></textarea>
+    <button class="btn g" id="impGo" type="button">📥 匯入交接碼</button>
+    <div id="impMsg" class="note"></div>
+    <div class="warn">⚠️ 交接碼是機密：只能自己用，<b>不要轉貼、不要截圖</b>。</div>
+  </div>
+
+  <div class="card" style="border-top-color:#B7860B">
+    <h2>📤 負責幹部：產生「懶人包」訊息</h2>
+    <details><summary>點開（只有負責幹部需要）</summary>
+    <div class="note" style="font-size:14.5px;color:var(--ink)">在<b>已經設定好取號網址與寄信設定</b>的那支手機上按下面的鈕，會自動產生一則可以直接傳給總務的 LINE 訊息（內含交接碼）。</div>
+    <button class="btn" id="genPack" type="button">產生交接訊息</button>
+    <textarea id="packBox" rows="12" style="width:100%;font-size:14px;padding:.6rem;border:1.5px solid var(--line);border-radius:10px;margin-top:.5rem;display:none"></textarea>
+    <button class="btn o" id="copyPack" type="button" style="display:none">📋 複製整段訊息</button>
+    <div id="packMsg" class="note"></div>
+    <div class="note">⚠️ 另外要<b>分開私訊</b>給總務的有兩樣：① 幹部通行碼　② 印章檔（在收據頁「② 印章」按「📤 匯出印章檔」）。</div>
+    </details>
+  </div>
+
   <div class="card">
     <h2>📥 開始前：向負責幹部要這 4 樣東西（LINE 私訊）</h2>
     <div class="note" style="font-size:15px;color:var(--ink)">
@@ -136,6 +157,38 @@
     h+=item(mailOk?"ok":"no","步驟 3：寄信設定",mailOk?"已設定。":"還沒設定。做上面的步驟 3。");
     $("checks").innerHTML=h;
   }
+
+  var MURL="ebn_rcpt_mail_url", MTOK="ebn_rcpt_mail_tok";
+  function enc(o){ var s=JSON.stringify(o); return "EBN1."+btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+  function dec(c){ c=String(c||"").replace(/\s+/g,""); var i=c.indexOf("EBN1."); if(i<0) throw new Error("看不到「EBN1.」開頭，請確認有整段複製"); c=c.slice(i+5); var b=c.replace(/-/g,"+").replace(/_/g,"/"); while(b.length%4) b+="="; return JSON.parse(decodeURIComponent(escape(atob(b)))); }
+  $("impGo").addEventListener("click",function(){
+    var m=$("impMsg");
+    try{
+      var o=dec($("impBox").value), n=0, bad=[];
+      if(o.q){ if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec\?key=.+/.test(o.q)) bad.push("取號網址格式不對"); }
+      if(o.mu){ if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(o.mu)) bad.push("寄信網址格式不對"); }
+      if(bad.length) throw new Error(bad.join("、"));
+      if(!o.q && !o.mu) throw new Error("交接碼裡沒有任何設定");
+      if(o.q){ if(!window.EBNOrg){ throw new Error("頁面還在載入，請 3 秒後再按一次"); } var cur=EBNOrg.get(); cur.rcptQuhaoUrl=o.q; EBNOrg.set(cur); n++; }
+      if(o.mu&&o.mt){ localStorage.setItem(MURL,o.mu); localStorage.setItem(MTOK,o.mt); n++; }
+      m.style.color="#0F5C36"; m.textContent="✅ 匯入成功（"+n+" 項設定）。上面的自動檢查應該會變成 ✓。"; $("impBox").value=""; checks();
+    }catch(e){ m.style.color="#C0392B"; m.textContent="❌ 匯入失敗："+(e&&e.message||e)+"。請向負責幹部重新要一次交接碼。"; }
+  });
+  $("genPack").addEventListener("click",function(){
+    var m=$("packMsg"), q="", mu="", mt="";
+    try{ q=(EBNOrg.get().rcptQuhaoUrl||"").trim(); mu=localStorage.getItem(MURL)||""; mt=localStorage.getItem(MTOK)||""; }catch(e){}
+    var miss=[]; if(!q) miss.push("收據取號網址（org.html 欄位）"); if(!mu||!mt) miss.push("寄信網址與寄信密碼（收據頁「寄信設定」）");
+    if(miss.length){ m.style.color="#C0392B"; m.textContent="這支手機還缺："+miss.join("、")+"。請先在這支手機設定好再產生。"; return; }
+    var code=enc({v:1,q:q,mu:mu,mt:mt});
+    var msg="【工會總務交接】\n您好，請照下面做，約 5 分鐘：\n\n1）打開（要輸入幹部通行碼，我另外私訊給你）：\nhttps://kvgheu512-oss.github.io/union-guide/fin-setup.html\n\n2）在「📦 懶人包」的框裡，貼上下面整段交接碼，按「匯入交接碼」。\n\n3）另外我會傳一個印章檔給你，照頁面「步驟 1」匯入。\n\n4）做完後，按頁面的「進入示範模式」練習一遍，再開正式收據。\n\n⚠️ 交接碼是機密，不要轉貼、不要截圖。\n\n交接碼：\n"+code;
+    $("packBox").value=msg; $("packBox").style.display="block"; $("copyPack").style.display="block"; m.style.color="#0F5C36"; m.textContent="已產生。按「複製整段訊息」，貼到 LINE 私訊給總務。";
+  });
+  $("copyPack").addEventListener("click",function(){
+    var b=$("packBox"); b.select(); b.setSelectionRange(0,999999);
+    var done=function(){ $("packMsg").style.color="#0F5C36"; $("packMsg").textContent="✅ 已複製，去 LINE 貼上傳給總務。"; };
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(b.value).then(done,function(){ try{ document.execCommand("copy"); done(); }catch(e){ $("packMsg").textContent="請手動長按選取複製。"; } }); }
+    else { try{ document.execCommand("copy"); done(); }catch(e){ $("packMsg").textContent="請手動長按選取複製。"; } } });
+
   checks(); document.addEventListener("ebnorg:public",checks); window.addEventListener("focus",checks); setTimeout(checks,800);
 })();
 </script>
