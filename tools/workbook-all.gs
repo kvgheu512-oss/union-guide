@@ -33,20 +33,21 @@ function 建立收費管理表() {
 
   // ───── 繳費明細（一個項目一列）─────
   var D = S["繳費明細"];
-  head(D, ["入帳核對碼", "繳費日期", "員編", "姓名", "單位", "項目", "年度", "月數", "應收金額", "繳費方式", "收據編號", "狀態", "備註", "繳費月份", "員編檢查"], [130, 95, 90, 90, 110, 90, 70, 60, 90, 90, 100, 90, 160, 85, 120]);
+  head(D, ["入帳核對碼", "繳費日期", "員編", "姓名", "單位", "項目", "年度", "月數", "應收金額", "繳費方式", "收據編號", "狀態", "備註", "繳費月份", "員編檢查", "收款年度"], [130, 95, 90, 90, 110, 90, 70, 60, 90, 90, 100, 90, 160, 85, 120, 80]);
   D.getRange("B2:B2000").setNumberFormat("yyyy-mm-dd"); D.getRange("C:C").setNumberFormat("@"); D.getRange("A:A").setNumberFormat("@");
   dd(D, "F2:F2000", ["入會費", "常年會費"]); dd(D, "J2:J2000", ["郵局轉帳", "無摺存款", "現金"]); dd(D, "L2:L2000", ["待核對", "已入帳", "已開收據", "作廢", "待退費", "已退費"]);
   D.getRange("G2:G2000").setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(2020, 2100).setAllowInvalid(false).build());
   D.getRange("H2:H2000").setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(1, 24).setAllowInvalid(true).build());
   D.getRange("N2").setFormula('=ARRAYFORMULA(IF(B2:B="","",TEXT(B2:B,"yyyy-mm")))');
+  D.getRange("P2").setFormula('=ARRAYFORMULA(IF(B2:B="","",YEAR(B2:B)))');
   D.getRange("O2").setFormula('=ARRAYFORMULA(IF(C2:C="","",IF(COUNTIF(\'會員主檔\'!A:A,C2:C)=0,"⚠ 員編不在主檔","")))');
   D.getRange("A2:M4").setValues([
     ["20261105-12345", "2026-11-05", "範例001", "王小明", "洗腎室", "入會費", 2026, "", 1250, "郵局轉帳", "", "待核對", "範例，可刪"],
     ["20261105-12345", "2026-11-05", "範例001", "王小明", "洗腎室", "常年會費", 2026, 2, 500, "郵局轉帳", "", "待核對", "範例，可刪"],
     ["20261105-12345", "2026-11-05", "範例001", "王小明", "洗腎室", "常年會費", 2027, 12, 3000, "郵局轉帳", "", "待核對", "範例，可刪"]]);
-  D.getRange(1, 1, 2000, 15).createFilter();
+  D.getRange(1, 1, 2000, 16).createFilter();
   var rules = [
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$L2="作廢"').setBackground("#E6E6E6").setFontColor("#888888").setRanges([D.getRange("A2:O2000")]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$L2="作廢"').setBackground("#E6E6E6").setFontColor("#888888").setRanges([D.getRange("A2:P2000")]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$L2="待核對"').setBackground("#FFF6DD").setRanges([D.getRange("L2:L2000")]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$L2="已開收據"').setBackground("#EAF6EE").setRanges([D.getRange("L2:L2000")]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$O2<>""').setBackground("#FDECEA").setRanges([D.getRange("C2:C2000"), D.getRange("O2:O2000")]).build()
@@ -93,11 +94,14 @@ function 建立收費管理表() {
   var T = S["統計"];
   T.setColumnWidth(1, 120);
   T.getRange("A1").setValue("📊 年度 × 項目　應收金額").setFontWeight("bold");
-  T.getRange("A2").setFormula("=IFERROR(QUERY('繳費明細'!A:N,\"select G, sum(I) where G is not null and L<>'作廢' group by G pivot F\",1),\"（還沒有資料）\")");
+  T.getRange("A2").setFormula("=IFERROR(QUERY('繳費明細'!A:P,\"select G, sum(I) where G is not null and L<>'作廢' group by G pivot F\",1),\"（還沒有資料）\")");
   T.getRange("A9").setValue("📊 單位 × 年度　應收金額").setFontWeight("bold");
-  T.getRange("A10").setFormula("=IFERROR(QUERY('繳費明細'!A:N,\"select E, sum(I) where E<>'' and L<>'作廢' group by E pivot G\",1),\"（還沒有資料）\")");
+  T.getRange("A10").setFormula("=IFERROR(QUERY('繳費明細'!A:P,\"select E, sum(I) where E<>'' and L<>'作廢' group by E pivot G\",1),\"（還沒有資料）\")");
   T.getRange("A30").setValue("📊 每月　應收金額").setFontWeight("bold");
-  T.getRange("A31").setFormula("=IFERROR(QUERY('繳費明細'!A:N,\"select N, sum(I) where N<>'' and L<>'作廢' group by N order by N\",1),\"（還沒有資料）\")");
+  T.getRange("A31").setFormula("=IFERROR(QUERY('繳費明細'!A:P,\"select N, sum(I) where N<>'' and L<>'作廢' group by N order by N\",1),\"（還沒有資料）\")");
+  T.getRange("G1").setValue("📊 收款年度 × 項目　應收金額（以繳費日期的年度算，會計年度用這個）").setFontWeight("bold");
+  T.getRange("G2").setFormula("=IFERROR(QUERY('繳費明細'!A:P,\"select P, sum(I) where P is not null and L<>'作廢' group by P pivot F\",1),\"（還沒有資料）\")");
+  T.getRange("A1").setValue("📊 所屬年度 × 項目　應收金額（年度＝這筆費用屬於哪一年，例如 2026 年收的 2027 年會費算 2027）").setFontWeight("bold");
   T.getRange("E1").setValue("想要更進階的樞紐分析：選「繳費明細」整張表 → 插入 → 樞紐分析表。").setFontColor("#666666");
 
   // ───── 使用說明 ─────
@@ -106,6 +110,8 @@ function 建立收費管理表() {
   var lines = [
     "🧾 工會收費管理表（說明）",
     "",
+    "◆ 年度怎麼看：繳費明細有兩個年度——「年度」＝這筆費用屬於哪一年（例如 2026 年收的 2027 年會費，年度是 2027）；「收款年度」＝實際收到錢是哪一年（會計年度用這個，曆年制）。統計分頁兩種都有。",
+    "◆ 建議一個會計年度（曆年 1/1~12/31）一份檔案；年底決算後把該年度檔案另存封存，新年度另開新檔，年初結存與預收會費填在新檔「設定」。",
     "◆ 這份表的設計：一個繳費項目一列（入會費一列、2026 年會費一列、2027 年會費一列），方便樞紐分析、也方便程式對帳。",
     "",
     "【怎麼用】",
@@ -165,6 +171,8 @@ function 建立查帳模組() {
     ["日常開支單筆得以現金支付上限（元）", 10000, "準則第 19 條：每筆 1 萬元以下得由零用金現金支付"],
     ["事業費＋辦公費占總支出下限", 0.4, "準則第 21 條：不得少於總支出 40%"]]);
   G.getRange("B5").setNumberFormat("0%");
+  G.getRange("A6:C6").setValues([["會計年度（西元，曆年制）", new Date().getFullYear(), "準則第 3 條：會計年度採曆年制（1/1~12/31）。日記簿日期不在這一年會被標示。"]]);
+  G.getRange("A11:C11").setValues([["上年度預收會費轉入本年度收入（元）", 0, "上年度已收、屬於本年度的會費（上年度檔案「預收下年度會費」那個數字），年初結轉填入；會計月報會算進本年度會費收入"]]);
   G.getRange("A7:C10").setValues([["【權限分工】填入後執行「套用權限」", "", ""], ["總務 Email（可編輯日記簿、繳費明細等）", "", "經手錢與帳的人"], ["監事 Email（只可編輯「監事查帳」）", "", "稽核的人，不經手錢（制衡）"], ["理事長 Email（只讀）", "", "不改帳"]]);
   G.getRange("A7").setFontWeight("bold");
 
@@ -191,7 +199,7 @@ function 建立查帳模組() {
   J.getRange("O2:Q5000").insertCheckboxes();
   J.getRange("F2").setFormula('=ARRAYFORMULA(IF(E2:E="","",IFERROR(VLOOKUP(E2:E,\'科目表\'!B:C,2,FALSE),"⚠ 科目不在科目表")))');
   J.getRange("T2").setFormula('=ARRAYFORMULA(IF(A2:A="","",TEXT(A2:A,"yyyy-mm")))');
-  J.getRange("U2").setFormula('=ARRAYFORMULA(IF(A2:A="","",TRIM(IF(E2:E="","缺科目；","")&IF((H2:H>0)*(K2:K=""),"缺憑證（第10條）；","")&IF((G2:G>0)*(K2:K=""),"缺收據（第20條）；","")&IF((H2:H>\'設定\'!$B$4)*((I2:I="現金")+(I2:I="零用金")>0),"現金單筆超過上限（第19條）；","")&IF((H2:H>0)*(I2:I="銀行存款")*(((O2:O<>TRUE)+(P2:P<>TRUE))>0),"提款缺共同蓋章（第20條）；",""))))');
+  J.getRange("U2").setFormula('=ARRAYFORMULA(IF(A2:A="","",TRIM(IF(E2:E="","缺科目；","")&IF((H2:H>0)*(K2:K=""),"缺憑證（第10條）；","")&IF((G2:G>0)*(K2:K=""),"缺收據（第20條）；","")&IF(YEAR(A2:A)<>\'設定\'!$B$6,"日期不在本會計年度；","")&IF((H2:H>\'設定\'!$B$4)*((I2:I="現金")+(I2:I="零用金")>0),"現金單筆超過上限（第19條）；","")&IF((H2:H>0)*(I2:I="銀行存款")*(((O2:O<>TRUE)+(P2:P<>TRUE))>0),"提款缺共同蓋章（第20條）；",""))))');
   J.getRange("A2:S3").setValues([
     ["2026-11-05", "收入傳票", "收-001", "範例：入會費與會費收入（收據 115-001）", "會費收入", "", 4250, "", "銀行存款", "收據簿", "115-001", "", "範例", "", false, false, false, "否", "範例，可刪"],
     ["2026-11-10", "支出傳票", "支-001", "範例：辦公用品", "辦公費", "", "", 800, "零用金", "發票契約定貨單", "AB12345678", "", "範例", "", false, false, false, "否", "範例，可刪"]]);
@@ -215,7 +223,7 @@ function 建立查帳模組() {
   // 收入科目：收入金額−支出金額（沖銷更正）；支出科目另算
   R.getRange("A5").setValue("【收入類】").setFontWeight("bold");
   var FEE_M = "+IFERROR(SUMPRODUCT((('繳費明細'!$L$2:$L$5000=\"已入帳\")+('繳費明細'!$L$2:$L$5000=\"已開收據\"))*('繳費明細'!$N$2:$N$5000=$B$2)*('繳費明細'!$I$2:$I$5000)),0)";
-  var FEE_Y = "+IFERROR(SUMPRODUCT((('繳費明細'!$L$2:$L$5000=\"已入帳\")+('繳費明細'!$L$2:$L$5000=\"已開收據\"))*('繳費明細'!$N$2:$N$5000<=$B$2)*(LEFT('繳費明細'!$N$2:$N$5000,4)=LEFT($B$2,4))*('繳費明細'!$I$2:$I$5000)),0)";
+  var FEE_Y = "+'設定'!$B$11+IFERROR(SUMPRODUCT((('繳費明細'!$L$2:$L$5000=\"已入帳\")+('繳費明細'!$L$2:$L$5000=\"已開收據\"))*('繳費明細'!$N$2:$N$5000<=$B$2)*(LEFT('繳費明細'!$N$2:$N$5000,4)=LEFT($B$2,4))*('繳費明細'!$I$2:$I$5000)),0)";
   inc.forEach(function (n, k) { var r = 6 + k; R.getRange(r, 1).setValue(n);
     R.getRange(r, 2).setFormula("=SUMPRODUCT(('收支日記簿'!$E$2:$E$5000=$A" + r + ")*('收支日記簿'!$T$2:$T$5000=$B$2)*('收支日記簿'!$G$2:$G$5000))" + (n === "會費收入" ? FEE_M : ""));
     R.getRange(r, 3).setFormula("=SUMPRODUCT(('收支日記簿'!$E$2:$E$5000=$A" + r + ")*('收支日記簿'!$T$2:$T$5000<=$B$2)*(LEFT('收支日記簿'!$T$2:$T$5000,4)=LEFT($B$2,4))*('收支日記簿'!$G$2:$G$5000))" + (n === "會費收入" ? FEE_Y : "")); });
@@ -309,6 +317,7 @@ function 建立查帳模組() {
     "【保存年限（準則第 27 條）】會計簿籍與會計報告自決算程序終了日起至少 10 年；各種憑證至少 5 年。受政府補助者依政府規定。",
     "",
     "【會費怎麼記】會費收入由「繳費明細」自動帶入會計月報與季公開揭示（狀態為「已入帳」「已開收據」且非作廢），日記簿不要再手記會費，避免重複。其他收入與所有支出都記在日記簿。",
+    "【一年一份檔案】曆年制：2026 年的帳放「2026 收費管理表」，決算後另存封存；2027 年另開新檔，把上年度「預收下年度會費」填進新檔「設定」第 11 列，年初結存填第 2 列。",
     "【預收會費】2026 年收到的 2027 年會費，依權責發生制（準則第 4 條）年終應列「預收會費」，不算 2026 收入；會計月報第 38 列會自動算出這個金額。",
     "【收據的法律地位】準則第 20 條要求收入有「正式收據存根或可資證明書表憑證」。電子收據圖是否等同「收據簿」存根，請向勞工局或會計師確認一次，並把確認結果存檔。",
     "【月結備份】執行「安裝月結備份」後，每月 1 日自動把整份表複製一份存到雲端硬碟「工會帳務備份」資料夾（證明當時的帳是這樣，也防誤刪）。",
