@@ -139,9 +139,9 @@
       else if(c==="\n"||c==="\r"){ if(c==="\r"&&text[i+1]==="\n") i++; row.push(cur); cur=""; if(row.some(function(x){return x.trim()!=="";})) rows.push(row); row=[]; }
       else cur+=c; }
     if(cur!==""||row.length){ row.push(cur); if(row.some(function(x){return x.trim()!=="";})) rows.push(row); } return rows; }
-  var SYN={name:/姓名|匯款人|繳款人|戶名|會員|名字|name/i,amt:/金額|存入|入帳|匯入|貸方|繳費|amount/i,date:/日期|匯款日|入帳日|交易日|date/i,method:/方式|類別|管道/i,ref:/後5碼|後五碼|帳號後|核對碼|序號|交易序號|流水/i,note:/備註|摘要|說明|身分|身份|memo/i,mail:/email|e-mail|信箱|電子郵件/i,emp:/員工編號|員編|工號/,dept:/單位|部門|科別/};
+  var SYN={name:/姓名|匯款人|繳款人|戶名|會員|名字|name/i,amt:/金額|存入|入帳|匯入|貸方|繳費|amount/i,date:/日期|匯款日|入帳日|交易日|date/i,method:/方式|類別|管道/i,ref:/後5碼|後五碼|帳號後|核對碼|序號|交易序號|流水/i,note:/備註|摘要|說明|身分|身份|memo/i,mail:/email|e-mail|信箱|電子郵件/i,emp:/員工編號|員編|工號/,dept:/單位|部門|科別/,act:/實收金額|實收/,rno:/收據編號|收據號/};
   var LABEL={name:"姓名",amt:"金額",date:"日期",method:"繳費方式",ref:"後5碼／核對碼",note:"備註／身分",mail:"Email"};
-  function guess(head){ var m={}; ["name","emp","date","method","ref","mail","note","amt"].forEach(function(k){ for(var i=0;i<head.length;i++){ if(SYN[k].test(head[i])&&!Object.keys(m).some(function(x){return m[x]===i;})){ m[k]=i; break; } } }); return m; }
+  function guess(head){ var m={}; ["name","emp","date","method","ref","mail","note","act","rno","amt"].forEach(function(k){ for(var i=0;i<head.length;i++){ if(SYN[k].test(head[i])&&!Object.keys(m).some(function(x){return m[x]===i;})){ m[k]=i; break; } } }); return m; }
   function readText(txt){
     var rs=parse(txt); if(rs.length<2){ $("readMsg").style.color="#C0392B"; $("readMsg").textContent="至少要有 2 行（標題列＋1 筆資料）。"; return; }
     var first=rs[0], hasHead=Object.keys(SYN).some(function(k){ return first.some(function(c){ return SYN[k].test(c); }); });
@@ -163,6 +163,8 @@
       '<label>姓名欄 *</label><select data-mx="name" style="width:100%;padding:.5rem;font-size:14.5px;border:1.5px solid var(--line);border-radius:10px">'+opts(MAP.name)+'</select>'+
       '<label>員工編號欄（選填，用來區分同名）</label><select data-mx="emp" style="width:100%;padding:.5rem;font-size:14.5px;border:1.5px solid var(--line);border-radius:10px">'+opts(MAP.emp)+'</select>'+
       '<label>單位欄（選填，同名時用來區分）</label><select data-mx="dept" style="width:100%;padding:.5rem;font-size:14.5px;border:1.5px solid var(--line);border-radius:10px">'+opts(MAP.dept)+'</select>'+
+      '<label>實收金額欄（選填：你們收到的實際總額，系統會拿來跟算出的應收核對）</label><select data-mx="act" style="width:100%;padding:.5rem;font-size:14.5px;border:1.5px solid var(--line);border-radius:10px">'+opts(MAP.act)+'</select>'+
+      '<label>收據編號欄（選填：這欄已有編號的人，視為開過、預設不匯入）</label><select data-mx="rno" style="width:100%;padding:.5rem;font-size:14.5px;border:1.5px solid var(--line);border-radius:10px">'+opts(MAP.rno)+'</select>'+
       '<label>Email 欄（選填；沒有會從名冊找）</label><select data-mx="mail" style="width:100%;padding:.5rem;font-size:14.5px;border:1.5px solid var(--line);border-radius:10px">'+opts(MAP.mail)+'</select>'+
       '<label>要處理哪些年度欄</label>'+YC.map(function(y){ return '<label style="font-weight:400"><input type="checkbox" data-yc="'+y.i+'" checked style="width:20px;height:20px"> '+esc(HEAD[y.i])+'（民國 '+(y.w-1911)+' 年）</label>'; }).join("")+
       '<label>表上「入會費」的符號</label><input type="text" id="symFee" value="●" style="width:100%;padding:.5rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px">'+
@@ -212,7 +214,7 @@
   function logRecs(){ try{ return (JSON.parse(localStorage.getItem("ebn_rcpt_log_v1")||"[]")||[]).filter(function(r){ return !r.resend&&!r.void; }); }catch(e){ return []; } }
   function buildMx(){
     var sel=function(k){ var s=$("mapBox").querySelector('select[data-mx="'+k+'"]'); return s&&s.value!==""?+s.value:null; };
-    var nameC=sel("name"), empC=sel("emp"), mailC=sel("mail"), deptC=sel("dept"); if(nameC==null){ alert("請選「姓名欄」。"); return; }
+    var nameC=sel("name"), empC=sel("emp"), mailC=sel("mail"), deptC=sel("dept"), actC=sel("act"), rnoC=sel("rno"); if(nameC==null){ alert("請選「姓名欄」。"); return; }
     var ycs=YC.filter(function(y){ var c=$("mapBox").querySelector('input[data-yc="'+y.i+'"]'); return c&&c.checked; }).sort(function(a,b){return a.w-b.w;});
     if(!ycs.length){ alert("至少要勾一個年度欄。"); return; }
     var sf=$("symFee").value.trim(), sd=$("symDues").value.trim(), defJ=+$("defJoin").value, useEmp=$("empRef").checked, cyW=(+$("roc").value||0)+1911, yr=+$("roc").value||0, recs=logRecs();
@@ -238,6 +240,8 @@
       o.amt=(o.fee?FEE:0)+o.months*MON; o.ok=(o.conf!=="lo"); o.skip=false;
       var dup=recs.filter(function(x){ return nameKey(x.name)===nameKey(name)&&/^(\d+)-/.exec(x.no||"")&&+/^(\d+)-/.exec(x.no)[1]===yr; })[0];
       if(dup){ o.skip=true; o.conf="mid"; o.why+="　⚠ 今年已開過收據 "+dup.no+"，預設不匯入"; }
+      if(actC!=null){ var av=num(r[actC]); if(av!=null&&av>0){ o.actual=av; if(av===o.amt){ o.why+="　✅ 表上實收 "+av.toLocaleString("en-US")+" 與應收相符"; } else { o.conf="lo"; o.ok=false; o.why+="　⚠ 表上實收 "+av.toLocaleString("en-US")+"，應收 "+o.amt.toLocaleString("en-US")+" 不符"; } } }
+      var rv=(rnoC!=null?String(r[rnoC]||"").trim():""); if(rv){ o.skip=true; o.why+="　⚠ 表上已有收據編號 "+rv+"，預設不匯入"; }
       ROWS.push(o); });
     DROPPED=TABLE.length-ROWS.length;
     if(!ROWS.length){ alert("沒有讀到任何有符號的列。請確認符號設定（入會費、經常性會費的符號）。"); return; }
