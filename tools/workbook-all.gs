@@ -577,11 +577,12 @@ function 小幫手_催繳文字() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
+var 程式版本_ = "2026112917";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
   var ui = SpreadsheetApp.getUi();
-  ui.createMenu("🧾 工會小幫手")
+  ui.createMenu("🧾 工會小幫手 v" + 程式版本_)
     .addItem("📖 開啟小幫手（一步一步教你）", "開啟小幫手")
     .addSeparator()
     .addItem("🆕 啟用欠繳催繳／退會結算", "啟用進階功能")
@@ -709,7 +710,7 @@ function 小幫手HTML_() {
   .res div{padding:4px 6px;margin:3px 0;border-radius:6px;font-size:13px}.ok{background:#EAF6EE}.bad{background:#FDECEA}
   .kw{background:#eef;padding:0 4px;border-radius:4px;font-weight:700}
   </style></head><body>
-  <h1>🧾 工會小幫手</h1>
+  <h1>🧾 工會小幫手 <span style="font-size:12px;color:#888;font-weight:400">版本 ${程式版本_}</span></h1>
   <div class="now" id="now">載入中…</div>
   <div id="stat"></div>
   <div id="cards"></div>
