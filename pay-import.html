@@ -125,6 +125,8 @@
     <div id="memMsg" class="note"></div>
     <button class="btn o" id="copyBank" type="button">📋 複製成「銀行入帳」（貼到 A2）</button>
     <div id="bankOutMsg" class="note"></div>
+    <button class="btn o" id="copyJournal" type="button">📋 複製成「收支日記簿」草稿（支出＋非會費收入）</button>
+    <div id="jrnMsg" class="note">郵局明細裡的<b>支出</b>，以及<b>沒對到會員的入帳</b>（如利息、捐贈），先轉成日記簿草稿，只剩「會計科目」「憑證」要自己補。</div>
     <textarea id="txtOut" rows="5" readonly style="display:none;margin-top:6px"></textarea>
     <div id="copyMsg" class="note"></div>
     <div class="warn">⚠️ 名單含會員姓名與 Email，<b>只能私訊給總務本人</b>，不要貼群組。</div>
@@ -296,7 +298,7 @@
     $("sendMsg").innerHTML=(on.length?'要匯入 <b>'+on.length+'</b> 位。':'沒有勾選任何一筆。')+(bad.length?'<br><span style="color:#C0392B">⚠️ 還不能匯入：<br>'+bad.slice(0,6).map(esc).join("<br>")+(bad.length>6?"<br>…共 "+bad.length+" 項":"")+'</span>':'')+(noref&&!bad.length?'<br><span style="color:#B7860B">ℹ️ 有 '+noref+' 筆「入帳核對碼」還空白，匯入後要在批次收據頁補齊才能產生收據。</span>':''); }
 
   // ───────── 郵局入帳明細對照 ─────────
-  var DEPS=[], AKEY="ebn_acctmap_v1";
+  var DEPS=[], OUTS=[], AKEY="ebn_acctmap_v1";
   function h53(s){ var h1=0xdeadbeef,h2=0x41c6ce57; for(var i=0,ch;i<s.length;i++){ ch=s.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677);} h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909); return (4294967296*(2097151&h2)+(h1>>>0)).toString(36); }
   function amap(){ try{ return JSON.parse(localStorage.getItem(AKEY)||"{}")||{}; }catch(e){ return {}; } }
   function saveMap(m){ try{ localStorage.setItem(AKEY,JSON.stringify(m)); }catch(e){} }
@@ -316,7 +318,7 @@
       var plus=toks.filter(function(x){return x.sign==="+";}), tk=plus.length?plus[0]:(toks.length?toks[toks.length-1]:null), amb=!plus.length&&toks.length>1; if(!tk) return;
       var memo=rest.replace(/[+\-－＋]?\s*\d[\d,\.]*/g," ").replace(/\s+/g," ").trim();
       var out_=(tk.sign==="-"||(tk.sign!=="+"&&/支出|提款|轉出|扣款|手續費/.test(memo)));
-      if(out_) return;
+      if(out_){ var iso0=(s.y+1911)+"-"+("0"+s.mo).slice(-2)+"-"+("0"+s.d).slice(-2); OUTS.push({iso:iso0,memo:memo,amt:tk.v}); return; }
       var isoS=(s.y+1911)+"-"+("0"+s.mo).slice(-2)+"-"+("0"+s.d).slice(-2); out.push({date:s.raw,iso:isoS,ymd:isoS.replace(/-/g,""),mmdd:("0"+s.mo).slice(-2)+("0"+s.d).slice(-2),memo:memo,acct:acct,l5:acct?acct.slice(-5):"",amt:tk.v,amb:amb||(acct.length>16),pick:"",remember:true});
     });
     return out; }
@@ -342,7 +344,8 @@
     if(hi<0) return null; var out=[];
     rs.slice(hi+1).forEach(function(r){
       var dt=normDate(r[c.d]); if(!dt) return; var amt=null;
-      if(c.in>=0){ amt=num(r[c.in]); } else { var raw=String(r[c.amt]||""); if(/^\s*-/.test(raw)) return; amt=num(raw); if(c.out>=0&&num(r[c.out])>0) return; }
+      var isoC=dt.y+"-"+("0"+dt.mo).slice(-2)+"-"+("0"+dt.d).slice(-2), memoC=c.memo>=0?String(r[c.memo]||"").trim():"";
+      if(c.in>=0){ amt=num(r[c.in]); if((!amt||amt<=0)&&c.out>=0){ var ov=num(r[c.out]); if(ov>0) OUTS.push({iso:isoC,memo:memoC,amt:ov}); } } else { var raw=String(r[c.amt]||""); if(/^\s*-/.test(raw)){ var nv=num(raw); if(nv) OUTS.push({iso:isoC,memo:memoC,amt:Math.abs(nv)}); return; } amt=num(raw); if(c.out>=0&&num(r[c.out])>0){ OUTS.push({iso:isoC,memo:memoC,amt:num(r[c.out])}); return; } }
       if(!amt||amt<=0) return;
       var memo=c.memo>=0?String(r[c.memo]||"").trim():"", at=c.acct>=0?String(r[c.acct]||""):"", acct="", runs=at.match(/\d[\d\s\-]{5,}\d/g)||[];
       runs.forEach(function(x){ var d=x.replace(/[\s\-]/g,""); if(d.length>=6&&d.length>acct.length) acct=d; });
@@ -353,7 +356,7 @@
     var inp=this, f=inp.files&&inp.files[0]; if(!f) return; var m=$("csvMsg");
     if(!ROWS.length){ m.style.color="#C0392B"; m.textContent="請先完成上面的「判讀」，再匯入明細檔。"; inp.value=""; return; }
     var r=new FileReader(); r.onload=function(){
-      try{ var text=decodeBuf(r.result), deps=parseBankCsv(text);
+      try{ OUTS=[]; var text=decodeBuf(r.result), deps=parseBankCsv(text);
         if(deps&&deps.length){ DEPS=deps; m.style.color="#0F5C36"; m.textContent="✅ CSV 讀到 "+deps.length+" 筆入帳，共 NT$ "+deps.reduce(function(a,d){return a+d.amt;},0).toLocaleString("en-US")+"。"; $("bankMsg").textContent=""; renderBank(); }
         else { $("bankRaw").value=text; $("bankRead").click(); m.style.color="#B7860B"; m.textContent="看不出標準欄位，改用文字解析（請檢查表格）。"; }
       }catch(e){ m.style.color="#C0392B"; m.textContent="❌ 讀檔失敗："+(e&&e.message||e); }
@@ -373,7 +376,7 @@
   });
   $("bankRead").addEventListener("click",function(){
     if(!ROWS.length){ $("bankMsg").style.color="#C0392B"; $("bankMsg").textContent="請先完成上面的「判讀」。"; return; }
-    DEPS=parseBank($("bankRaw").value);
+    OUTS=[]; DEPS=parseBank($("bankRaw").value);
     if(!DEPS.length){ $("bankMsg").style.color="#C0392B"; $("bankMsg").textContent="沒有讀到入帳資料。需要每筆有「日期（如 115/11/01）」和「金額」。支出會自動略過。"; $("bankTbl").innerHTML=""; $("bankApply").style.display="none"; return; }
     $("bankMsg").style.color="#0F5C36"; $("bankMsg").textContent="✅ 讀到 "+DEPS.length+" 筆入帳，共 NT$ "+DEPS.reduce(function(a,d){return a+d.amt;},0).toLocaleString("en-US")+"。請檢查每一筆「是誰匯的」（綠＝帳號已記住，黃＝依金額猜的，紅＝要你選）。"; renderBank(); });
   $("bankApply").addEventListener("click",function(){
@@ -402,6 +405,14 @@
     var seen={}, lines=[]; on.forEach(function(o){ var k=(o.emp||"")+"|"+o.name; if(seen[k]) return; seen[k]=1; var mm=o.mem&&o.mem.m||null, st=mm?(mm.status==="active"?"在會":(mm.status==="applicant"?"申請中":(mm.status==="suspended"?"停權":(mm.status==="left"?"出會":"在會")))):(o.fee?"申請中":"在會");
       lines.push([o.emp||"",o.name,o.dept||(mm&&mm.dept)||"",o.title||(mm&&mm.title)||"",o.mail||"",(mm&&mm.join)||"",st,(mm&&(mm.noOld||[]).join("、"))||"",(mm&&mm.payCode)||""].join("\t")); });
     putClip(lines.join("\n"),m,"✅ 已複製 "+lines.length+" 位（員編、姓名、單位、職稱、Email、入會日期、狀態、舊員編、繳費代碼）。到試算表「會員主檔」分頁：先刪掉「範例」兩列，再點 A2 貼上（不要貼到 J 欄的重名提示）。"); });
+  $("copyJournal").addEventListener("click",function(){
+    var m=$("jrnMsg"); m.style.color="#C0392B"; var lines=[];
+    function row(iso,kind,memo,inc,exp,subject){ return [iso,kind,"",memo||"",subject||"","",inc||"",exp||"","銀行存款",kind==="收入傳票"?"存提款憑據":"","","","","","FALSE","FALSE","FALSE","否","由郵局明細產生，請補科目與憑證"].join("\t"); }
+    OUTS.forEach(function(o){ lines.push(row(o.iso,"支出傳票",o.memo,"",o.amt,"")); });
+    DEPS.forEach(function(d){ if(!d.pick) lines.push(row(d.iso,"收入傳票",d.memo,d.amt,"",/利息|孳息/.test(d.memo||"")?"孳息收入":"")); });
+    if(!lines.length){ m.textContent="沒有可轉的列：要先讀入郵局明細（③-b）；若所有入帳都已對到會員、也沒有支出，就不用轉。"; return; }
+    putClip(lines.join("\n"),m,"✅ 已複製 "+lines.length+" 筆草稿。到試算表「收支日記簿」分頁，先刪掉「範例」兩列，點 A2 貼上，再補「會計科目」「憑證類別／編號」就完成。");
+  });
   $("copyBank").addEventListener("click",function(){
     var m=$("bankOutMsg"); m.style.color="#C0392B"; if(!DEPS.length){ m.textContent="還沒有讀入郵局入帳明細（上面第 ③-b 步）。"; return; }
     var lines=DEPS.map(function(d){ return [d.date,d.amt,d.l5||"",d.memo||""].join("\t"); });

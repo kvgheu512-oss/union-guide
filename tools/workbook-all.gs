@@ -224,7 +224,7 @@ function 建立查帳模組() {
 
   // ───── 收支日記簿 ─────
   var J = S["收支日記簿"];
-  head(J, ["日期", "傳票種類", "傳票號", "摘要", "會計科目", "大類", "收入金額", "支出金額", "收付方式", "原始憑證類別", "憑證編號", "憑證附件連結", "經手人", "審核人", "理事長蓋章", "會計出納蓋章", "秘書長蓋章", "政府補助", "備註", "月份", "法遵檢核"], [95, 90, 80, 200, 110, 80, 95, 95, 90, 130, 110, 160, 80, 80, 80, 90, 80, 70, 140, 80, 260]);
+  head(J, ["日期", "傳票種類", "傳票號", "摘要", "會計科目", "大類（可空白）", "收入金額", "支出金額", "收付方式", "原始憑證類別", "憑證編號", "憑證附件連結", "經手人", "審核人", "理事長蓋章", "會計出納蓋章", "秘書長蓋章", "政府補助", "備註", "月份", "法遵檢核"], [95, 90, 80, 200, 110, 80, 95, 95, 90, 130, 110, 160, 80, 80, 80, 90, 80, 70, 140, 80, 260]);
   J.getRange("A2:A5000").setNumberFormat("yyyy-mm-dd"); J.getRange("G2:H5000").setNumberFormat("#,##0");
   dd(J, "B2:B5000", ["收入傳票", "支出傳票", "轉帳傳票"]);
   J.getRange("E2:E5000").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(K.getRange("B2:B60"), true).setAllowInvalid(false).build());
@@ -233,7 +233,6 @@ function 建立查帳模組() {
   dd(J, "R2:R5000", ["是", "否"]);
   J.getRange("G2:H5000").setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText("請輸入數字（元，不要加文字）").build());
   J.getRange("O2:Q5000").insertCheckboxes();
-  J.getRange("F2").setFormula('=ARRAYFORMULA(IF(E2:E="","",IFERROR(VLOOKUP(E2:E,\'科目表\'!B:C,2,FALSE),"⚠ 科目不在科目表")))');
   J.getRange("T2").setFormula('=ARRAYFORMULA(IF(A2:A="","",TEXT(A2:A,"yyyy-mm")))');
   J.getRange("U2").setFormula('=ARRAYFORMULA(IF(A2:A="","",TRIM(IF(E2:E="","缺科目；","")&IF((H2:H>0)*(K2:K=""),"缺憑證（第10條）；","")&IF((G2:G>0)*(K2:K=""),"缺收據（第20條）；","")&IF(YEAR(A2:A)<>\'設定\'!$B$6,"日期不在本會計年度；","")&IF((H2:H>\'設定\'!$B$4)*((I2:I="現金")+(I2:I="零用金")>0),"現金單筆超過上限（第19條）；","")&IF((H2:H>0)*(I2:I="銀行存款")*(((O2:O<>TRUE)+(P2:P<>TRUE))>0),"提款缺共同蓋章（第20條）；",""))))');
   J.getRange("A2:S3").setValues([
@@ -242,8 +241,8 @@ function 建立查帳模組() {
   J.getRange("O2:Q3").insertCheckboxes();
   J.getRange(1, 1, 5000, 21).createFilter();
   J.setConditionalFormatRules([
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LEN($U2)>0').setBackground("#FDECEA").setRanges([J.getRange("U2:U5000")]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LEFT($F2,1)="⚠"').setBackground("#FDECEA").setRanges([J.getRange("F2:F5000")]).build()]);
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LEN($U2)>0').setBackground("#FDECEA").setRanges([J.getRange("U2:U5000")]).build()
+  ]);
 
   // ───── 會計月報 ─────
   var R = S["會計月報"];
