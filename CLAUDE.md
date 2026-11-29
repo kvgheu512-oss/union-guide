@@ -105,11 +105,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-29
 
 最近 commits：
+  b598c2c 小幫手步驟精簡：每頁只留幾個短步驟 版本 2026112913
+  f2ff96a 自動更新 CLAUDE.md 最近進度（Stop hook）
   acd7605 自動更新 CLAUDE.md 最近進度（Stop hook）
   f9aca42 自動更新 CLAUDE.md 最近進度（Stop hook）
   b4dc532 試算表加入「工會小幫手」側邊視窗（逐步教學、清範例、白話檢查）；說明文字改為小白版 版本 2026112912
-  b715e30 自動更新 CLAUDE.md 最近進度（Stop hook）
-  8da0983 收款匯入：郵局支出與非會費入帳可一鍵轉成收支日記簿草稿；日記簿大類欄改為可空白 版本 2026112911
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
