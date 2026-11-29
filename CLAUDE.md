@@ -105,11 +105,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-29
 
 最近 commits：
+  899512c 自動更新 CLAUDE.md 最近進度（Stop hook）
   b598c2c 小幫手步驟精簡：每頁只留幾個短步驟 版本 2026112913
   f2ff96a 自動更新 CLAUDE.md 最近進度（Stop hook）
   acd7605 自動更新 CLAUDE.md 最近進度（Stop hook）
   f9aca42 自動更新 CLAUDE.md 最近進度（Stop hook）
-  b4dc532 試算表加入「工會小幫手」側邊視窗（逐步教學、清範例、白話檢查）；說明文字改為小白版 版本 2026112912
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
