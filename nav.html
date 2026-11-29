@@ -411,7 +411,7 @@ function renderTodo(c){
       var td=tr.querySelectorAll('td');
       if(td.length<7) return null;
       var idx=parseInt(td[1].textContent.trim(),10);
-      return { idx:idx, item:td[2].textContent.trim(), cat:td[3].textContent.trim(), period:td[4].textContent.trim(), owner:td[5].textContent.trim(), href:tr.getAttribute('data-href')||'' };
+      return { idx:idx, item:td[2].textContent.trim(), cat:td[3].textContent.trim(), period:td[4].textContent.trim(), owner:td[5].textContent.trim(), href:tr.getAttribute('data-href')||'', sheet:tr.getAttribute('data-sheet')||'' };
     }).filter(Boolean);
     if(rows.length && !parsed.length){ box.innerHTML='<div class="todo-box"><div class="tt">📋 我的待辦（年度工作計畫）</div><div class="todo-empty">⚠️ 讀不到最新的工作計畫表（可能是快取問題），重新整理這頁看看。</div></div>'; return; }
     var mine=parsed.filter(function(r){ return c.nick.indexOf(r.owner)>=0 && !done[r.idx-1]; });
@@ -452,15 +452,30 @@ function renderTodoList(mine){
   box.innerHTML='<div class="todo-box"><div class="tt">📋 我的待辦（年度工作計畫，共 '+mine.length+' 項）</div>'
     +mine.map(function(m){
       var body = m.href ? '<a href="'+m.href+'" style="color:var(--ink);text-decoration:none;flex:1">'+m.item+' <span style="color:var(--navy)">→</span></a>' : '<span style="flex:1">'+m.item+'</span>';
+      if(m.sheet){ body = body.replace(/<\/(a|span)>$/, '</$1>') + '<a href="#" class="todo-sheet" data-tab="'+m.sheet+'" style="flex-shrink:0;font-size:12px;background:#EAF6EE;color:#1A7A4A;border-radius:10px;padding:2px 8px;text-decoration:none;font-weight:700">📊 開表格</a>'; }
       return '<div class="todo-item"><input type="checkbox" class="todo-chk" data-idx="'+m.idx+'" data-label="'+m.item.replace(/"/g,'&quot;')+'" style="width:18px;height:18px;flex-shrink:0;cursor:pointer"><span class="tc">'+m.cat+'</span><span class="tp">'+m.period+'</span>'+body+'</div>';
     }).join('')
     +'<div style="font-size:11px;color:var(--ink-soft);margin-top:.5rem">點項目名稱可直接前往對應工具；打勾＝標記完成，勾錯了 8 秒內可按下方「復原」（跟 <a href="workplan.html" style="color:var(--navy)">workplan.html</a> 共用同一份紀錄）。</div>'
     +'</div>';
+  box.querySelectorAll('.todo-sheet').forEach(function(a){
+    a.addEventListener('click', function(ev){ ev.preventDefault(); openSheetTab(a.dataset.tab); });
+  });
   box.querySelectorAll('.todo-chk').forEach(function(cb){
     cb.addEventListener('change', function(){ if(cb.checked) todoToggleDone(parseInt(cb.dataset.idx,10), cb.dataset.label); });
   });
 }
 
+/* 📊 收費管理表（Google 試算表）網址只存在這台裝置的 localStorage，不放進網站原始碼（含會員資料，不公開）。 */
+function openSheetTab(tab){
+  var u=''; try{ u=localStorage.getItem('ebn_sheet_url')||''; }catch(e){}
+  if(!u){
+    u=(prompt('第一次使用：請貼上「工會收費管理表」的網址（只存在這支手機／電腦，不會上傳）：','')||'').trim();
+    if(!/^https:\/\/docs\.google\.com\/spreadsheets\//.test(u)){ if(u) alert('這看起來不是 Google 試算表網址，請從試算表網址列複製。'); return; }
+    try{ localStorage.setItem('ebn_sheet_url',u); }catch(e){}
+  }
+  alert('即將開啟收費管理表。\n請點最下面的分頁：「'+tab+'」');
+  window.open(u,'_blank');
+}
 function goBack(to){
   if(to === 's-who'){
     try{ localStorage.removeItem(NAV_KEY); }catch(e){}
