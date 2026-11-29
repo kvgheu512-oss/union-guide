@@ -416,7 +416,8 @@ function 套用權限() {
 function 月結備份() {
   var ss = SpreadsheetApp.getActive(), it = DriveApp.getFoldersByName("工會帳務備份"), folder = it.hasNext() ? it.next() : DriveApp.createFolder("工會帳務備份");
   var name = ss.getName() + "_備份_" + Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd");
-  DriveApp.getFileById(ss.getId()).makeCopy(name, folder);
+  var cp = DriveApp.getFileById(ss.getId()).makeCopy(name, folder);
+  try { var G = ss.getSheetByName("設定"), chair = G ? String(G.getRange("B10").getValue()).trim() : ""; if (chair) cp.addViewer(chair); } catch (e) {}  // 備份副本也讓理事長可讀，避免只存在一個人的雲端
 }
 function 安裝月結備份() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "月結備份") ScriptApp.deleteTrigger(t); });
@@ -434,6 +435,143 @@ function 確認重建B_(names) {
   return ui.alert("⚠️ 偵測到「" + names.join("、") + "」裡可能已有真實資料（約 " + n + " 筆）。\n重建會把這些分頁清空重來！\n\n確定要重建嗎？（建議先到「檔案 → 建立副本」備份）", ui.ButtonSet.YES_NO) === ui.Button.YES;
 }
 
+/* ═══════════ 以下是進階功能（欠繳、退會、總額對帳） ═══════════ */
+
+/* 高榮企業工會 · 進階功能：①欠繳催繳 ②退會結算 ③每月總額對帳（存摺最後防線） ④備份狀態
+   不會動到你已經貼好的資料：只「新增」分頁與欄位。可重複執行。 */
+
+var 費_網站_ = "https://kvgheu512-oss.github.io/union-guide/pay.html";
+
+/* 啟用（會員主檔加「退會日期」欄、建立「欠繳催繳」「退會結算」分頁、對帳檢查加「每月總額對帳」） */
+function 建立進階功能_() {
+  var ss = SpreadsheetApp.getActive();
+  var M = ss.getSheetByName("會員主檔"), C = ss.getSheetByName("對帳檢查");
+  if (!M) throw new Error("找不到「會員主檔」分頁，請先建立收費管理表");
+  // ── 會員主檔：L 欄「退會日期」
+  if (String(M.getRange("L1").getValue()) !== "退會日期") {
+    M.getRange("L1").setValue("退會日期").setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF").setHorizontalAlignment("center");
+    M.setColumnWidth(12, 100);
+  }
+  M.getRange("L2:L2000").setNumberFormat("yyyy-mm-dd");
+
+  // ── 欠繳計算（隱藏的計算頁，一人一列，對應會員主檔同一列）
+  var K = ss.getSheetByName("欠繳計算"); if (K) ss.deleteSheet(K);
+  var P = ss.getSheetByName("欠繳催繳"); if (P) ss.deleteSheet(P);
+  var Q = ss.getSheetByName("退會結算"); if (Q) ss.deleteSheet(Q);
+  P = ss.insertSheet("欠繳催繳"); Q = ss.insertSheet("退會結算"); K = ss.insertSheet("欠繳計算");
+
+  // 欠繳催繳：參數
+  P.getRange("A1").setValue("📮 欠繳催繳名單（自動計算，不用輸入）").setFontSize(15).setFontWeight("bold");
+  P.getRange("A2").setValue("算到哪個月（可改，例 2026-12）");
+  P.getRange("B2").setNumberFormat("@").setValue(Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM")).setBackground("#FFF6DD").setFontWeight("bold");
+  P.getRange("A3").setValue("每月會費（元）"); P.getRange("B3").setValue(250).setBackground("#FFF6DD");
+  P.getRange("A4").setValue("說明：只列「在會」且（本年度會費繳得比應繳少，或入會費沒收到）的人。繳過的月數、入會費都是從「繳費明細」自動算。催繳訊息請用「私訊」，不要貼群組（含個人資料）。").setFontColor("#666666").setWrap(true);
+  P.getRange("A6:G6").setValues([["員編", "姓名", "單位", "欠繳月數", "欠繳金額", "入會費", "催繳訊息（複製這格，私訊給對方）"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  [90, 90, 110, 80, 90, 80, 520].forEach(function (w, i) { P.setColumnWidth(i + 1, w); });
+  P.getRange("A2:A3").setFontWeight("bold"); P.setColumnWidth(1, 220);
+  P.setFrozenRows(6);
+
+  // 欠繳計算：公式（第 2~501 列，對應會員主檔第 2~501 列）
+  var hdr = ["員編", "姓名", "單位", "狀態", "應繳月數", "已繳月數", "欠繳月數", "欠繳金額", "入會費已繳(1/0)", "催繳訊息", "退會日期", "多繳月數", "多繳金額"];
+  K.getRange(1, 1, 1, hdr.length).setValues([hdr]).setFontWeight("bold");
+  var Y = "VALUE(LEFT('欠繳催繳'!$B$2,4))", MO = "VALUE(RIGHT('欠繳催繳'!$B$2,2))", FEE = "'欠繳催繳'!$B$3";
+  var f = {
+    A: "=IF('會員主檔'!A2=\"\",\"\",'會員主檔'!A2)",
+    B: "=IF(A2=\"\",\"\",'會員主檔'!B2)",
+    C: "=IF(A2=\"\",\"\",'會員主檔'!C2)",
+    D: "=IF(A2=\"\",\"\",'會員主檔'!G2)",
+    E: "=IF(A2=\"\",\"\",LET(y," + Y + ",m," + MO + ",j,'會員主檔'!F2,l,'會員主檔'!L2,s,IF(j=\"\",1,IF(YEAR(j)<y,1,IF(YEAR(j)>y,13,MONTH(j)))),e,IF(l=\"\",m,IF(YEAR(l)<y,0,IF(YEAR(l)>y,m,MIN(m,MONTH(l))))),MAX(0,e-s+1)))",
+    F: "=IF(A2=\"\",\"\",SUMIFS('繳費明細'!$H$2:$H$2000,'繳費明細'!$C$2:$C$2000,A2,'繳費明細'!$F$2:$F$2000,\"常年會費\",'繳費明細'!$G$2:$G$2000," + Y + ",'繳費明細'!$L$2:$L$2000,\"<>作廢\",'繳費明細'!$L$2:$L$2000,\"<>已退費\")+IF('會員主檔'!H2=\"\",0,SUMIFS('繳費明細'!$H$2:$H$2000,'繳費明細'!$C$2:$C$2000,'會員主檔'!H2,'繳費明細'!$F$2:$F$2000,\"常年會費\",'繳費明細'!$G$2:$G$2000," + Y + ",'繳費明細'!$L$2:$L$2000,\"<>作廢\",'繳費明細'!$L$2:$L$2000,\"<>已退費\")))",
+    G: "=IF(A2=\"\",\"\",E2-F2)",
+    H: "=IF(A2=\"\",\"\",IF(G2>0,G2*" + FEE + ",0))",
+    I: "=IF(A2=\"\",\"\",IF(COUNTIFS('繳費明細'!$C$2:$C$2000,A2,'繳費明細'!$F$2:$F$2000,\"入會費\",'繳費明細'!$L$2:$L$2000,\"<>作廢\")>0,1,0))",
+    J: "=IF(A2=\"\",\"\",IF(AND(D2=\"在會\",OR(G2>0,I2=0)),B2&\"您好，我是高榮企業工會總務。\"&IF(G2>0,\"依紀錄，您 \"&" + Y + "&\" 年會費到 \"&" + MO + "&\" 月，尚欠 \"&G2&\" 個月（\"&TEXT(H2,\"#,##0\")&\" 元）。\",\"\")&IF(I2=0,\"入會費 1,250 元尚未收到。\",\"\")&\"若已經繳款，請回覆匯款帳號後五碼，我們幫您核對；繳費方式：" + 費_網站_ + "。謝謝！\",\"\"))",
+    K: "=IF(A2=\"\",\"\",IF('會員主檔'!L2=\"\",\"\",'會員主檔'!L2))",
+    L: "=IF(A2=\"\",\"\",IF(D2=\"出會\",MAX(0,F2-E2),0))",
+    M: "=IF(A2=\"\",\"\",L2*" + FEE + ")"
+  };
+  Object.keys(f).forEach(function (c) { K.getRange(c + "2").setFormula(f[c]); });
+  K.getRange("A2:M2").copyTo(K.getRange("A3:M501"));
+  K.getRange("K2:K501").setNumberFormat("yyyy-mm-dd");
+
+  // 欠繳催繳：自動列出名單
+  P.getRange("A7").setFormula("=IFERROR(QUERY('欠繳計算'!A2:J501,\"select A,B,C,G,H,I,J where D='在會' and (G>0 or I=0) order by G desc\",0),\"🎉 目前沒有人欠繳\")");
+  P.getRange("F7:F500").setNumberFormat("0").setHorizontalAlignment("center");
+  P.getRange("E7:E500").setNumberFormat("#,##0");
+  P.getRange("G7:G500").setWrap(true);
+  P.getRange("F6").setNote("1＝入會費已繳　0＝入會費沒收到");
+
+  // 退會結算
+  Q.getRange("A1").setValue("🚪 退會結算（自動計算）").setFontSize(15).setFontWeight("bold");
+  Q.getRange("A2").setValue("做法：到「會員主檔」把狀態改成「出會」，「退會日期」會自動填今天（可改）。這頁就會列出他繳了幾個月、該繳幾個月、可能多繳幾個月。").setFontColor("#666666").setWrap(true);
+  Q.getRange("A3").setValue("⚠ 是否退費、退多少，依《章程》與《會員入退會辦法》，由理事會決定；這裡只幫你算「多繳了幾個月」。退費後，把「繳費明細」該筆的狀態改成「已退費」。").setFontColor("#B7860B").setWrap(true);
+  Q.getRange("A5:H5").setValues([["員編", "姓名", "單位", "退會日期", "已繳月數", "應繳月數（算到退會當月）", "多繳月數", "多繳金額（元）"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  [90, 90, 110, 100, 90, 160, 90, 110].forEach(function (w, i) { Q.setColumnWidth(i + 1, w); });
+  Q.setFrozenRows(5);
+  Q.getRange("A6").setFormula("=IFERROR(QUERY('欠繳計算'!A2:M501,\"select A,B,C,K,F,E,L,M where D='出會' order by K desc\",0),\"目前沒有已退會的人\")");
+  Q.getRange("D6:D500").setNumberFormat("yyyy-mm-dd");
+  Q.getRange("H6:H500").setNumberFormat("#,##0");
+  Q.setConditionalFormatRules([SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied("=AND($A6<>\"\",$G6>0)").setBackground("#FFF6DD").setRanges([Q.getRange("A6:H500")]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied("=AND($A6<>\"\",$D6=\"\")").setBackground("#FDECEA").setRanges([Q.getRange("A6:H500")]).build()]);
+
+  // 欠繳計算：隱藏，排到最後
+  K.setTabColor("#999999"); K.hideSheet();
+
+  // ── 對帳檢查：每月總額對帳（存摺最後防線）
+  if (C) {
+    C.getRange("A10:C10").setValues([["【每月總額對帳】", "數字", "怎麼看"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+    C.getRange("A11").setValue("月份（可改，例 2026-11）");
+    C.getRange("B11").setNumberFormat("@").setValue(Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM")).setBackground("#FFF6DD").setFontWeight("bold");
+    C.getRange("A12").setValue("本月郵局入帳合計（銀行入帳分頁）");
+    C.getRange("B12").setFormula("=SUMIFS('銀行入帳'!B2:B2000,'銀行入帳'!E2:E2000,SUBSTITUTE(B11,\"-\",\"\")&\"*\")");
+    C.getRange("A13").setValue("本月繳費明細（非現金）應收合計");
+    C.getRange("B13").setFormula("=SUMPRODUCT(('繳費明細'!N2:N2000=B11)*('繳費明細'!J2:J2000<>\"現金\")*('繳費明細'!L2:L2000<>\"作廢\")*('繳費明細'!I2:I2000))");
+    C.getRange("A14").setValue("差額（入帳 − 應收）").setFontWeight("bold");
+    C.getRange("B14").setFormula("=B12-B13");
+    C.getRange("A15").setValue("本月現金收入（要存進郵局或登記零用金）");
+    C.getRange("B15").setFormula("=SUMPRODUCT(('繳費明細'!N2:N2000=B11)*('繳費明細'!J2:J2000=\"現金\")*('繳費明細'!L2:L2000<>\"作廢\")*('繳費明細'!I2:I2000))");
+    C.getRange("C12:C15").setValues([["郵局實際進來的錢（以匯入的入帳明細為準）"], ["登記要收的錢（不含現金）"], ["不是 0：可能漏匯入、漏登，或少收／多收。到「銀行入帳」看 ❌ ⚠ 的那幾筆"], ["現金不會出現在郵局入帳；請確認已存入，或記進收支日記簿"]]);
+    C.getRange("B12:B15").setNumberFormat("#,##0").setHorizontalAlignment("center").setFontWeight("bold");
+    C.setConditionalFormatRules(C.getConditionalFormatRules().concat([
+      SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied("=$B$14<>0").setBackground("#FDECEA").setRanges([C.getRange("B14")]).build(),
+      SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied("=$B$14=0").setBackground("#EAF6EE").setRanges([C.getRange("B14")]).build()]));
+    C.getRange("C11").setValue("提醒：入帳月份看的是「入帳核對碼」前 6 碼（入帳日期）；繳費月份看的是「繳費日期」。跨月繳款可能對不上，下個月就會補平。").setFontColor("#666666");
+  }
+  return "ok";
+}
+function 啟用進階功能() {
+  var ui = SpreadsheetApp.getUi();
+  if (ui.alert("要啟用「欠繳催繳／退會結算／每月總額對帳」嗎？\n只會新增分頁與一個欄位，不會動你已貼的資料。", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  建立進階功能_(); ui.alert("✅ 已啟用。請看「欠繳催繳」「退會結算」分頁，以及「對帳檢查」下方的「每月總額對帳」。");
+}
+
+/* 狀態改成「出會」時，自動填入退會日期（今天），不用再手打 */
+function onEdit(e) {
+  try {
+    var r = e.range, sh = r.getSheet();
+    if (sh.getName() !== "會員主檔" || r.getColumn() !== 7 || r.getRow() < 2) return;
+    if (String(r.getValue()) === "出會" && String(sh.getRange(r.getRow(), 12).getValue()) === "") sh.getRange(r.getRow(), 12).setValue(new Date());
+  } catch (err) {}
+}
+
+/* 小幫手用：備份與新功能狀態、一鍵安裝 */
+function 小幫手_狀態() {
+  var ss = SpreadsheetApp.getActive(), tr = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
+  return { backup: tr.indexOf("月結備份") >= 0, log: tr.indexOf("logEdit") >= 0, extras: !!ss.getSheetByName("欠繳催繳") };
+}
+function 小幫手_裝備份() {
+  var tr = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
+  if (tr.indexOf("月結備份") < 0) ScriptApp.newTrigger("月結備份").timeBased().onMonthDay(1).atHour(3).create();
+  if (tr.indexOf("logEdit") < 0) ScriptApp.newTrigger("logEdit").forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
+  月結備份(); return "ok";
+}
+function 小幫手_啟用進階() { return 建立進階功能_(); }
+function 小幫手_催繳文字() {
+  var K = SpreadsheetApp.getActive().getSheetByName("欠繳計算"); if (!K) return "";
+  var v = K.getRange(2, 10, 500, 1).getValues().map(function (r) { return String(r[0]); }).filter(function (x) { return x; });
+  return v.join("\n\n──────\n\n");
+}
+
 /* ═══════════ 以下是小幫手側邊視窗 ═══════════ */
 
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
@@ -446,6 +584,7 @@ function onOpen() {
   ui.createMenu("🧾 工會小幫手")
     .addItem("📖 開啟小幫手（一步一步教你）", "開啟小幫手")
     .addSeparator()
+    .addItem("🆕 啟用欠繳催繳／退會結算", "啟用進階功能")
     .addItem("🧹 清掉範例資料", "清除範例資料")
     .addItem("🔍 檢查目前這一頁", "檢查目前分頁")
     .addSeparator()
@@ -572,6 +711,7 @@ function 小幫手HTML_() {
   </style></head><body>
   <h1>🧾 工會小幫手</h1>
   <div class="now" id="now">載入中…</div>
+  <div id="stat"></div>
   <div id="cards"></div>
   <div class="res" id="res"></div>
   <script>
@@ -580,7 +720,7 @@ function 小幫手HTML_() {
    {id:"首次",sheet:"使用說明",title:"👋 第一次用（先看這個）",goto:["使用說明","A1"],body:
     '<p><b>重點：郵局的檔案，不會直接貼進這張表。</b></p><div class="tip" style="font-size:14px"><b>中間要經過「網站」轉換：</b><br>① 郵局檔案／明細<br>　↓ 丟進<b>網站</b>「收款匯入」<br>② 網站自動判讀、整理<br>　↓ 按網站的<b>「複製」按鈕</b><br>③ 貼進<b>這張表</b></div><p>所以貼進表格的，是<b>網站幫你整理好的內容</b>，不是郵局原始檔。</p><p>核對碼、金額、年度，網站都會自動算好，你不用打。</p><p>只會用到 3 個動作：<b>複製、貼上、按按鈕</b>。<br>做錯了？按 <b>Ctrl+Z</b> 退回。</p><p>順序：<b>①會員 → ②繳費 → ③銀行 → ④支出</b></p><p>🟡黃＝待處理　🔴紅＝有問題　🟢綠＝正常</p>'},
    {id:"會員",sheet:"會員主檔",title:"① 會員名單",goto:["會員主檔","A2"],web:[["① 開網站「會員名冊」",SITE+"roster.html"]],body:
-    '<ol><li>按下面橘色按鈕開網站</li><li>網站按「<b>複製成收費管理表（會員主檔）</b>」</li><li>回這裡按「<b>清掉範例資料</b>」</li><li>按「<b>帶我去</b>」</li><li>按 <b>Ctrl+V</b> 貼上（手機：長按→貼上）</li><li>按「<b>檢查這一頁</b>」</li></ol>'},
+    '<ol><li>按下面橘色按鈕開網站</li><li>網站按「<b>複製成收費管理表（會員主檔）</b>」</li><li>回這裡按「<b>清掉範例資料</b>」</li><li>按「<b>帶我去</b>」</li><li>按 <b>Ctrl+V</b> 貼上（手機：長按→貼上）</li><li>按「<b>檢查這一頁</b>」</li></ol><div class="tip">有人退會？狀態改成「<b>出會</b>」就好，其他自動處理。</div>'},
    {id:"繳費",sheet:"繳費明細",title:"② 繳費紀錄（含開收據）",goto:["繳費明細","A1"],web:[["① 開網站「收款匯入」",SITE+"pay-import.html"]],body:
     '<div class="tip">貼進表格的是<b>網站複製出來的</b>，不是郵局原始檔。<br><b>收據請在網站開，不是在這張表開。</b></div><ol><li>按橘色按鈕開網站</li><li>把繳費表貼進網站，按「<b>讀取</b>」再「<b>開始判讀</b>」</li><li>（要開收據）按「<b>送到收據頁</b>」，在收據頁批次開立</li><li>開完回「收款匯入」頁，按「<b>複製成標準長表</b>」</li><li>回這裡按「<b>清掉範例資料</b>」</li><li>按「<b>帶我去</b>」，再 <b>Ctrl+V</b> 貼上</li><li>看「收據編號」欄有沒有填；沒有的話，用收據頁「複製姓名→收據編號」補</li><li>按「<b>檢查這一頁</b>」</li></ol><div class="tip">一個人會變好幾列，正常。</div>'},
    {id:"銀行",sheet:"銀行入帳",title:"③ 郵局入帳",goto:["銀行入帳","A2"],web:[["① 開網站「收款匯入」",SITE+"pay-import.html"]],body:
@@ -588,14 +728,18 @@ function 小幫手HTML_() {
    {id:"日記",sheet:"收支日記簿",title:"④ 支出與其他收入",goto:["收支日記簿","A2"],web:[["① 開網站「收款匯入」",SITE+"pay-import.html"]],body:
     '<ol><li>按橘色按鈕開網站</li><li>郵局明細讀好後，按「<b>複製成收支日記簿草稿</b>」</li><li>回這裡按「<b>清掉範例資料</b>」</li><li>按「<b>帶我去</b>」</li><li>按 <b>Ctrl+V</b> 貼上</li><li>每列只補兩樣：<b>會計科目</b>（點格子選）、<b>憑證</b></li></ol><div class="tip">不知道選哪個科目，先空著，問理事長。</div>'},
    {id:"對帳",sheet:"對帳檢查",title:"⑤ 對帳檢查",goto:["對帳檢查","A1"],body:
-    '<p>不用輸入，只要看。</p><p><b>數字都是 0</b> ＝ 沒問題 🟢<br>不是 0 ＝ 看右邊「怎麼處理」</p>'},
+    '<p>不用輸入，只要看。</p><p><b>數字都是 0</b> ＝ 沒問題 🟢<br>不是 0 ＝ 看右邊「怎麼處理」</p><p><b>每月底再看一次下面「每月總額對帳」：</b><br>郵局入帳合計 和 應收合計，<b>差額要是 0</b>。不是 0 就是有漏。</p>'},
    {id:"統計",sheet:"統計",title:"⑥ 統計",goto:["統計","A1"],body:'<p>不用輸入，只要看。這頁只算<b>會費</b>，不是全部收支。</p>'},
    {id:"月報",sheet:"會計月報",title:"⑦ 會計月報（每月一次）",goto:["會計月報","B2"],body:
     '<ol><li>黃色格子填月份，例：<b>2026-11</b></li><li>看收入、支出</li><li>填「存摺餘額＋現金」實際金額</li><li>「差異」不是 0 → 要查原因</li><li>印出來簽名</li></ol>'},
    {id:"查帳",sheet:"監事查帳",title:"⑧ 監事查帳",goto:["監事查帳","A1"],body:
     '<ol><li>看「自動檢查結果」</li><li>每項選：正常／待改善／異常</li><li>填日期與簽名</li></ol>'},
    {id:"年底",sheet:"設定",title:"⑨ 每月與年底",goto:["設定","A1"],body:
-    '<p><b>每月：</b>做①～④ → 看⑤ → 做⑦月報</p><p><b>年底：</b>檔案→建立副本，存起來保存 10 年</p>'},
+    '<p><b>每月：</b>做①～④ → 看⑤ → 看⑩催繳 → 做⑦月報</p><p><b>年底：</b>檔案→建立副本，存起來保存 10 年</p>'},
+   {id:"欠繳",sheet:"欠繳催繳",title:"⑩ 催繳（全自動）",goto:["欠繳催繳","A6"],body:
+    '<p>名單<b>自動產生</b>，不用輸入。</p><ol><li>「算到哪個月」黃色格，通常不用改</li><li>看名單：誰欠幾個月、入會費有沒有收</li><li>按下面「<b>取得催繳訊息</b>」，複製</li><li>用 LINE <b>私訊</b>給對方</li></ol><div class="tip">⚠ 不要貼群組，有個人資料。<br>對方說已繳？到「銀行入帳」查有沒有那筆。</div>'},
+   {id:"退會",sheet:"退會結算",title:"⑪ 退會（全自動）",goto:["退會結算","A5"],body:
+    '<ol><li>到「<b>會員主檔</b>」，找到那個人</li><li>「狀態」改成<b>出會</b></li><li>「退會日期」會<b>自動填今天</b>（要改日期可以手改）</li><li>回這頁，看「<b>多繳月數</b>」</li></ol><div class="tip">要不要退費、退多少，依章程與入退會辦法，<b>由理事會決定</b>。退完，把「繳費明細」該筆狀態改成「已退費」。</div>'},
    {id:"問題",sheet:"",title:"❓ 卡住了",goto:null,body:
     '<p><b>貼錯地方？</b>按 Ctrl+Z</p><p><b>紅色？</b>按「檢查這一頁」，它會說明</p><p><b>按鈕沒反應？</b>第一次要按「允許」；不行就重新整理</p>'}
   ];
@@ -608,6 +752,7 @@ function 小幫手HTML_() {
     h+='<div class="card'+(isHl?' hl open':'')+'" id="c'+i+'"><h2 onclick="tg('+i+')">'+c.title+'</h2><div class="body">'+c.body;
     (c.web||[]).forEach(function(w){h+='<a class="btn web" href="'+w[1]+'">'+w[0]+'</a>';});
     if(c.goto){h+='<button class="go" onclick="go(\\''+c.goto[0]+'\\',\\''+c.goto[1]+'\\')">👉 帶我去這個分頁</button>';}
+    if(c.sheet==="欠繳催繳"){h+='<button class="web" style="background:#B7860B" onclick="msgs()">📋 取得催繳訊息</button>';}
     if(["會員主檔","繳費明細","收支日記簿"].indexOf(c.sheet)>=0){h+='<button class="clr" onclick="clr()">🧹 清掉範例資料</button>';}
     if(["會員主檔","繳費明細","銀行入帳","收支日記簿","對帳檢查"].indexOf(c.sheet)>=0){h+='<button class="chk" onclick="chk()">🔍 檢查這一頁</button>';}
     h+='</div></div>';
@@ -622,8 +767,19 @@ function 小幫手HTML_() {
   function upd(name){
    if(name!==cur){cur=name; var c=CARDS.filter(function(x){return x.sheet===name;})[0]; el("now").innerHTML="你現在在：<b>"+name+"</b>"+(c?"<br>👇 下面已經幫你展開這一頁要做的事":"<br>（這一頁沒有特別要做的，點下面任一標題看說明）"); render();}
   }
+  function stat(){google.script.run.withSuccessHandler(function(r){
+    var h="";
+    if(!r.extras){h+='<div class="card" style="border:2px solid #B7860B"><b>🆕 新功能還沒啟用</b><br>欠繳催繳、退會結算、每月總額對帳<button class="go" onclick="en()">一鍵啟用（約 10 秒）</button></div>';}
+    if(!r.backup||!r.log){h+='<div class="card" style="border:2px solid #C0392B"><b>⚠️ 自動備份／異動紀錄還沒裝</b><br>資料誤刪就找不回來。<button class="go" onclick="bk()">一鍵安裝（只做一次）</button></div>';}
+    el("stat").innerHTML=h;}).小幫手_狀態();}
+  function en(){el("stat").innerHTML="啟用中，請稍候…";google.script.run.withSuccessHandler(function(){alert("✅ 已啟用。看「欠繳催繳」「退會結算」分頁。");stat();}).withFailureHandler(function(e){alert("失敗："+e.message);stat();}).小幫手_啟用進階();}
+  function bk(){el("stat").innerHTML="安裝中，請稍候…";google.script.run.withSuccessHandler(function(){alert("✅ 已安裝。每月 1 日自動備份到雲端硬碟「工會帳務備份」，剛剛也先備份了一份。");stat();}).withFailureHandler(function(e){alert("失敗："+e.message);stat();}).小幫手_裝備份();}
+  function msgs(){google.script.run.withSuccessHandler(function(t){
+    if(!t){el("res").innerHTML="<div class='ok'>目前沒有需要催繳的人 🎉</div>";return;}
+    el("res").innerHTML='<h2 style="font-size:14px">📋 催繳訊息</h2><textarea id="mt" style="width:100%;height:220px">'+t.replace(/</g,"&lt;")+'</textarea><button class="go" onclick="cp()">複製全部</button><div class="tip">⚠ 用 LINE 私訊，每人貼自己那一則。</div>';el("res").scrollIntoView();}).小幫手_催繳文字();}
+  function cp(){var t=el("mt");t.select();try{document.execCommand("copy");alert("已複製");}catch(e){alert("請手動選取複製");}}
   function poll(){google.script.run.withSuccessHandler(upd).小幫手_目前分頁();}
-  poll(); setInterval(poll,2500);
+  stat(); poll(); setInterval(poll,2500);
   </script></body></html>`;
 }
 

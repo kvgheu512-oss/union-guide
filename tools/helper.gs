@@ -8,6 +8,7 @@ function onOpen() {
   ui.createMenu("🧾 工會小幫手")
     .addItem("📖 開啟小幫手（一步一步教你）", "開啟小幫手")
     .addSeparator()
+    .addItem("🆕 啟用欠繳催繳／退會結算", "啟用進階功能")
     .addItem("🧹 清掉範例資料", "清除範例資料")
     .addItem("🔍 檢查目前這一頁", "檢查目前分頁")
     .addSeparator()
@@ -134,6 +135,7 @@ function 小幫手HTML_() {
   </style></head><body>
   <h1>🧾 工會小幫手</h1>
   <div class="now" id="now">載入中…</div>
+  <div id="stat"></div>
   <div id="cards"></div>
   <div class="res" id="res"></div>
   <script>
@@ -142,7 +144,7 @@ function 小幫手HTML_() {
    {id:"首次",sheet:"使用說明",title:"👋 第一次用（先看這個）",goto:["使用說明","A1"],body:
     '<p><b>重點：郵局的檔案，不會直接貼進這張表。</b></p><div class="tip" style="font-size:14px"><b>中間要經過「網站」轉換：</b><br>① 郵局檔案／明細<br>　↓ 丟進<b>網站</b>「收款匯入」<br>② 網站自動判讀、整理<br>　↓ 按網站的<b>「複製」按鈕</b><br>③ 貼進<b>這張表</b></div><p>所以貼進表格的，是<b>網站幫你整理好的內容</b>，不是郵局原始檔。</p><p>核對碼、金額、年度，網站都會自動算好，你不用打。</p><p>只會用到 3 個動作：<b>複製、貼上、按按鈕</b>。<br>做錯了？按 <b>Ctrl+Z</b> 退回。</p><p>順序：<b>①會員 → ②繳費 → ③銀行 → ④支出</b></p><p>🟡黃＝待處理　🔴紅＝有問題　🟢綠＝正常</p>'},
    {id:"會員",sheet:"會員主檔",title:"① 會員名單",goto:["會員主檔","A2"],web:[["① 開網站「會員名冊」",SITE+"roster.html"]],body:
-    '<ol><li>按下面橘色按鈕開網站</li><li>網站按「<b>複製成收費管理表（會員主檔）</b>」</li><li>回這裡按「<b>清掉範例資料</b>」</li><li>按「<b>帶我去</b>」</li><li>按 <b>Ctrl+V</b> 貼上（手機：長按→貼上）</li><li>按「<b>檢查這一頁</b>」</li></ol>'},
+    '<ol><li>按下面橘色按鈕開網站</li><li>網站按「<b>複製成收費管理表（會員主檔）</b>」</li><li>回這裡按「<b>清掉範例資料</b>」</li><li>按「<b>帶我去</b>」</li><li>按 <b>Ctrl+V</b> 貼上（手機：長按→貼上）</li><li>按「<b>檢查這一頁</b>」</li></ol><div class="tip">有人退會？狀態改成「<b>出會</b>」就好，其他自動處理。</div>'},
    {id:"繳費",sheet:"繳費明細",title:"② 繳費紀錄（含開收據）",goto:["繳費明細","A1"],web:[["① 開網站「收款匯入」",SITE+"pay-import.html"]],body:
     '<div class="tip">貼進表格的是<b>網站複製出來的</b>，不是郵局原始檔。<br><b>收據請在網站開，不是在這張表開。</b></div><ol><li>按橘色按鈕開網站</li><li>把繳費表貼進網站，按「<b>讀取</b>」再「<b>開始判讀</b>」</li><li>（要開收據）按「<b>送到收據頁</b>」，在收據頁批次開立</li><li>開完回「收款匯入」頁，按「<b>複製成標準長表</b>」</li><li>回這裡按「<b>清掉範例資料</b>」</li><li>按「<b>帶我去</b>」，再 <b>Ctrl+V</b> 貼上</li><li>看「收據編號」欄有沒有填；沒有的話，用收據頁「複製姓名→收據編號」補</li><li>按「<b>檢查這一頁</b>」</li></ol><div class="tip">一個人會變好幾列，正常。</div>'},
    {id:"銀行",sheet:"銀行入帳",title:"③ 郵局入帳",goto:["銀行入帳","A2"],web:[["① 開網站「收款匯入」",SITE+"pay-import.html"]],body:
@@ -150,14 +152,18 @@ function 小幫手HTML_() {
    {id:"日記",sheet:"收支日記簿",title:"④ 支出與其他收入",goto:["收支日記簿","A2"],web:[["① 開網站「收款匯入」",SITE+"pay-import.html"]],body:
     '<ol><li>按橘色按鈕開網站</li><li>郵局明細讀好後，按「<b>複製成收支日記簿草稿</b>」</li><li>回這裡按「<b>清掉範例資料</b>」</li><li>按「<b>帶我去</b>」</li><li>按 <b>Ctrl+V</b> 貼上</li><li>每列只補兩樣：<b>會計科目</b>（點格子選）、<b>憑證</b></li></ol><div class="tip">不知道選哪個科目，先空著，問理事長。</div>'},
    {id:"對帳",sheet:"對帳檢查",title:"⑤ 對帳檢查",goto:["對帳檢查","A1"],body:
-    '<p>不用輸入，只要看。</p><p><b>數字都是 0</b> ＝ 沒問題 🟢<br>不是 0 ＝ 看右邊「怎麼處理」</p>'},
+    '<p>不用輸入，只要看。</p><p><b>數字都是 0</b> ＝ 沒問題 🟢<br>不是 0 ＝ 看右邊「怎麼處理」</p><p><b>每月底再看一次下面「每月總額對帳」：</b><br>郵局入帳合計 和 應收合計，<b>差額要是 0</b>。不是 0 就是有漏。</p>'},
    {id:"統計",sheet:"統計",title:"⑥ 統計",goto:["統計","A1"],body:'<p>不用輸入，只要看。這頁只算<b>會費</b>，不是全部收支。</p>'},
    {id:"月報",sheet:"會計月報",title:"⑦ 會計月報（每月一次）",goto:["會計月報","B2"],body:
     '<ol><li>黃色格子填月份，例：<b>2026-11</b></li><li>看收入、支出</li><li>填「存摺餘額＋現金」實際金額</li><li>「差異」不是 0 → 要查原因</li><li>印出來簽名</li></ol>'},
    {id:"查帳",sheet:"監事查帳",title:"⑧ 監事查帳",goto:["監事查帳","A1"],body:
     '<ol><li>看「自動檢查結果」</li><li>每項選：正常／待改善／異常</li><li>填日期與簽名</li></ol>'},
    {id:"年底",sheet:"設定",title:"⑨ 每月與年底",goto:["設定","A1"],body:
-    '<p><b>每月：</b>做①～④ → 看⑤ → 做⑦月報</p><p><b>年底：</b>檔案→建立副本，存起來保存 10 年</p>'},
+    '<p><b>每月：</b>做①～④ → 看⑤ → 看⑩催繳 → 做⑦月報</p><p><b>年底：</b>檔案→建立副本，存起來保存 10 年</p>'},
+   {id:"欠繳",sheet:"欠繳催繳",title:"⑩ 催繳（全自動）",goto:["欠繳催繳","A6"],body:
+    '<p>名單<b>自動產生</b>，不用輸入。</p><ol><li>「算到哪個月」黃色格，通常不用改</li><li>看名單：誰欠幾個月、入會費有沒有收</li><li>按下面「<b>取得催繳訊息</b>」，複製</li><li>用 LINE <b>私訊</b>給對方</li></ol><div class="tip">⚠ 不要貼群組，有個人資料。<br>對方說已繳？到「銀行入帳」查有沒有那筆。</div>'},
+   {id:"退會",sheet:"退會結算",title:"⑪ 退會（全自動）",goto:["退會結算","A5"],body:
+    '<ol><li>到「<b>會員主檔</b>」，找到那個人</li><li>「狀態」改成<b>出會</b></li><li>「退會日期」會<b>自動填今天</b>（要改日期可以手改）</li><li>回這頁，看「<b>多繳月數</b>」</li></ol><div class="tip">要不要退費、退多少，依章程與入退會辦法，<b>由理事會決定</b>。退完，把「繳費明細」該筆狀態改成「已退費」。</div>'},
    {id:"問題",sheet:"",title:"❓ 卡住了",goto:null,body:
     '<p><b>貼錯地方？</b>按 Ctrl+Z</p><p><b>紅色？</b>按「檢查這一頁」，它會說明</p><p><b>按鈕沒反應？</b>第一次要按「允許」；不行就重新整理</p>'}
   ];
@@ -170,6 +176,7 @@ function 小幫手HTML_() {
     h+='<div class="card'+(isHl?' hl open':'')+'" id="c'+i+'"><h2 onclick="tg('+i+')">'+c.title+'</h2><div class="body">'+c.body;
     (c.web||[]).forEach(function(w){h+='<a class="btn web" href="'+w[1]+'">'+w[0]+'</a>';});
     if(c.goto){h+='<button class="go" onclick="go(\\''+c.goto[0]+'\\',\\''+c.goto[1]+'\\')">👉 帶我去這個分頁</button>';}
+    if(c.sheet==="欠繳催繳"){h+='<button class="web" style="background:#B7860B" onclick="msgs()">📋 取得催繳訊息</button>';}
     if(["會員主檔","繳費明細","收支日記簿"].indexOf(c.sheet)>=0){h+='<button class="clr" onclick="clr()">🧹 清掉範例資料</button>';}
     if(["會員主檔","繳費明細","銀行入帳","收支日記簿","對帳檢查"].indexOf(c.sheet)>=0){h+='<button class="chk" onclick="chk()">🔍 檢查這一頁</button>';}
     h+='</div></div>';
@@ -184,7 +191,18 @@ function 小幫手HTML_() {
   function upd(name){
    if(name!==cur){cur=name; var c=CARDS.filter(function(x){return x.sheet===name;})[0]; el("now").innerHTML="你現在在：<b>"+name+"</b>"+(c?"<br>👇 下面已經幫你展開這一頁要做的事":"<br>（這一頁沒有特別要做的，點下面任一標題看說明）"); render();}
   }
+  function stat(){google.script.run.withSuccessHandler(function(r){
+    var h="";
+    if(!r.extras){h+='<div class="card" style="border:2px solid #B7860B"><b>🆕 新功能還沒啟用</b><br>欠繳催繳、退會結算、每月總額對帳<button class="go" onclick="en()">一鍵啟用（約 10 秒）</button></div>';}
+    if(!r.backup||!r.log){h+='<div class="card" style="border:2px solid #C0392B"><b>⚠️ 自動備份／異動紀錄還沒裝</b><br>資料誤刪就找不回來。<button class="go" onclick="bk()">一鍵安裝（只做一次）</button></div>';}
+    el("stat").innerHTML=h;}).小幫手_狀態();}
+  function en(){el("stat").innerHTML="啟用中，請稍候…";google.script.run.withSuccessHandler(function(){alert("✅ 已啟用。看「欠繳催繳」「退會結算」分頁。");stat();}).withFailureHandler(function(e){alert("失敗："+e.message);stat();}).小幫手_啟用進階();}
+  function bk(){el("stat").innerHTML="安裝中，請稍候…";google.script.run.withSuccessHandler(function(){alert("✅ 已安裝。每月 1 日自動備份到雲端硬碟「工會帳務備份」，剛剛也先備份了一份。");stat();}).withFailureHandler(function(e){alert("失敗："+e.message);stat();}).小幫手_裝備份();}
+  function msgs(){google.script.run.withSuccessHandler(function(t){
+    if(!t){el("res").innerHTML="<div class='ok'>目前沒有需要催繳的人 🎉</div>";return;}
+    el("res").innerHTML='<h2 style="font-size:14px">📋 催繳訊息</h2><textarea id="mt" style="width:100%;height:220px">'+t.replace(/</g,"&lt;")+'</textarea><button class="go" onclick="cp()">複製全部</button><div class="tip">⚠ 用 LINE 私訊，每人貼自己那一則。</div>';el("res").scrollIntoView();}).小幫手_催繳文字();}
+  function cp(){var t=el("mt");t.select();try{document.execCommand("copy");alert("已複製");}catch(e){alert("請手動選取複製");}}
   function poll(){google.script.run.withSuccessHandler(upd).小幫手_目前分頁();}
-  poll(); setInterval(poll,2500);
+  stat(); poll(); setInterval(poll,2500);
   </script></body></html>`;
 }

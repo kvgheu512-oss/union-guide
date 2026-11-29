@@ -231,7 +231,8 @@ function 套用權限() {
 function 月結備份() {
   var ss = SpreadsheetApp.getActive(), it = DriveApp.getFoldersByName("工會帳務備份"), folder = it.hasNext() ? it.next() : DriveApp.createFolder("工會帳務備份");
   var name = ss.getName() + "_備份_" + Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd");
-  DriveApp.getFileById(ss.getId()).makeCopy(name, folder);
+  var cp = DriveApp.getFileById(ss.getId()).makeCopy(name, folder);
+  try { var G = ss.getSheetByName("設定"), chair = G ? String(G.getRange("B10").getValue()).trim() : ""; if (chair) cp.addViewer(chair); } catch (e) {}  // 備份副本也讓理事長可讀，避免只存在一個人的雲端
 }
 function 安裝月結備份() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "月結備份") ScriptApp.deleteTrigger(t); });
