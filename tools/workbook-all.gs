@@ -91,18 +91,7 @@ function 建立收費管理表() {
     SpreadsheetApp.newConditionalFormatRule().whenNumberEqualTo(0).setBackground("#EAF6EE").setRanges([C.getRange("B2:B8")]).build()]);
 
   // ───── 統計（自動樞紐）─────
-  var T = S["統計"];
-  T.setColumnWidth(1, 120);
-  T.getRange("A1").setValue("📊 年度 × 項目　應收金額").setFontWeight("bold");
-  T.getRange("A2").setFormula("=IFERROR(QUERY('繳費明細'!A:P,\"select G, sum(I) where G is not null and L<>'作廢' group by G pivot F\",1),\"（還沒有資料）\")");
-  T.getRange("A9").setValue("📊 單位 × 年度　應收金額").setFontWeight("bold");
-  T.getRange("A10").setFormula("=IFERROR(QUERY('繳費明細'!A:P,\"select E, sum(I) where E<>'' and L<>'作廢' group by E pivot G\",1),\"（還沒有資料）\")");
-  T.getRange("A30").setValue("📊 每月　應收金額").setFontWeight("bold");
-  T.getRange("A31").setFormula("=IFERROR(QUERY('繳費明細'!A:P,\"select N, sum(I) where N<>'' and L<>'作廢' group by N order by N\",1),\"（還沒有資料）\")");
-  T.getRange("G1").setValue("📊 收款年度 × 項目　應收金額（以繳費日期的年度算，會計年度用這個）").setFontWeight("bold");
-  T.getRange("G2").setFormula("=IFERROR(QUERY('繳費明細'!A:P,\"select P, sum(I) where P is not null and L<>'作廢' group by P pivot F\",1),\"（還沒有資料）\")");
-  T.getRange("A1").setValue("📊 所屬年度 × 項目　應收金額（年度＝這筆費用屬於哪一年，例如 2026 年收的 2027 年會費算 2027）").setFontWeight("bold");
-  T.getRange("E1").setValue("想要更進階的樞紐分析：選「繳費明細」整張表 → 插入 → 樞紐分析表。").setFontColor("#666666");
+  統計排版_(S["統計"]);
 
   // ───── 使用說明 ─────
   var U = S["使用說明"];
@@ -142,6 +131,34 @@ function 確認重建A_(names) {
   if (n === 0) return true;
   var ui = SpreadsheetApp.getUi();
   return ui.alert("⚠️ 偵測到「" + names.join("、") + "」裡可能已有真實資料（約 " + n + " 筆）。\n重建會把這些分頁清空重來！\n\n確定要重建嗎？（建議先到「檔案 → 建立副本」備份）", ui.ButtonSet.YES_NO) === ui.Button.YES;
+}
+
+/* 統計分頁的版面（獨立成函式，方便只重做這一頁而不動其他資料） */
+function 統計排版_(T) {
+  T.clear(); T.setColumnWidth(1, 150); for (var c = 2; c <= 8; c++) T.setColumnWidth(c, 105);
+  T.getRange("A1").setValue("📊 統計（自動計算，請不要手動修改）").setFontSize(15).setFontWeight("bold");
+  T.getRange("A2").setValue("資料來源：「繳費明細」（不含作廢）。想要更細的分析：選「繳費明細」整張表 → 插入 → 樞紐分析表。").setFontColor("#666666");
+  function sec(row, title, note, formula) {
+    T.getRange(row, 1, 1, 6).setBackground("#EAF0FA");
+    T.getRange(row, 1).setValue(title).setFontWeight("bold");
+    if (note) T.getRange(row + 1, 1).setValue(note).setFontColor("#888888").setFontSize(9);
+    T.getRange(row + 2, 1).setFormula(formula);
+  }
+  var Q = function (sel) { return "=IFERROR(QUERY('繳費明細'!A:P,\"" + sel + "\",1),\"（還沒有資料）\")"; };
+  sec(4, "① 所屬年度 × 項目", "年度＝這筆費用屬於哪一年（2026 年收的 2027 年會費算 2027）", Q("select G, sum(I) where G is not null and L<>'作廢' group by G pivot F"));
+  sec(12, "② 收款年度 × 項目", "收款年度＝實際收到錢的年度，會計年度（曆年制）用這個", Q("select P, sum(I) where P is not null and L<>'作廢' group by P pivot F"));
+  sec(20, "③ 每月應收", "依繳費日期的月份", Q("select N, sum(I) where N<>'' and L<>'作廢' group by N order by N"));
+  sec(40, "④ 單位 × 所屬年度", "各單位的應收金額（單位多時會往下長）", Q("select E, sum(I) where E<>'' and L<>'作廢' group by E pivot G"));
+  T.getRange("B6:H80").setNumberFormat("#,##0");
+}
+
+/* 只重做「統計」分頁（不動其他分頁的資料）：版面亂了或想更新時執行這個。 */
+function 重建統計分頁() {
+  var ss = SpreadsheetApp.getActive(), old = ss.getSheetByName("統計"), idx = old ? old.getIndex() : ss.getNumSheets() + 1;
+  if (old) ss.deleteSheet(old);
+  var T = ss.insertSheet("統計", Math.max(0, idx - 1));
+  統計排版_(T);
+  SpreadsheetApp.getUi().alert("✅ 統計分頁已重建。");
 }
 
 /* ═══════════ 以下是查帳模組 ═══════════ */
