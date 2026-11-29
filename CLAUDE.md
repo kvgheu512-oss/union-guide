@@ -105,11 +105,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-29
 
 最近 commits：
+  cd5aa0b 自動更新 CLAUDE.md 最近進度（Stop hook）
   fa4ea6a 自動更新 CLAUDE.md 最近進度（Stop hook）
   30f795e 自動更新 CLAUDE.md 最近進度（Stop hook）
   08b88c0 試算表新增：欠繳催繳自動名單與訊息、退會結算、每月總額對帳、備份狀態一鍵安裝 版本 2026112916
   8bef220 自動更新 CLAUDE.md 最近進度（Stop hook）
-  5863b6f 小幫手繳費卡片加入「送到收據頁開收據→複製長表」流程 版本 2026112915
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
