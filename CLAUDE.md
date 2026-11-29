@@ -105,11 +105,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-29
 
 最近 commits：
+  5d63e46 新增收費管理表一鍵建立程式；公開查驗網址寫入 public.json 版本 2026112904
+  0451ce5 自動更新 CLAUDE.md 最近進度（Stop hook）
   947fda5 收款匯入：年度繳費表可一鍵轉成標準長表（一個項目一列，方便樞紐分析與對帳） 版本 2026112903
   9b822cf 自動更新 CLAUDE.md 最近進度（Stop hook）
   2d912ce 自動更新 CLAUDE.md 最近進度（Stop hook）
-  2c46187 收款匯入：年度繳費表可讀「實收金額」「收據編號」欄（對應收、已有編號預設不匯入） 版本 2026112902
-  a3aadfe 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
