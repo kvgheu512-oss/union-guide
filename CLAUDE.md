@@ -105,11 +105,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-29
 
 最近 commits：
+  f707ca7 自動更新 CLAUDE.md 最近進度（Stop hook）
   c32b283 小幫手首頁加「資料怎麼流動」說明，繳費與銀行卡片強調貼的是網站複製的內容 版本 2026112914
   858d82a 自動更新 CLAUDE.md 最近進度（Stop hook）
   ffd6cd1 自動更新 CLAUDE.md 最近進度（Stop hook）
   2145cc8 自動更新 CLAUDE.md 最近進度（Stop hook）
-  899512c 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
