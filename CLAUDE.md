@@ -105,11 +105,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-29
 
 最近 commits：
+  b1f0328 自動更新 CLAUDE.md 最近進度（Stop hook）
   ae9f5d9 查帳模組（日記簿、會計月報、季公開揭示、監事查帳、異動紀錄、權限、月結備份）與一鍵建立全部 版本 2026112906
   5e529f1 自動更新 CLAUDE.md 最近進度（Stop hook）
   14d9e4b 收費管理表建立程式：條件式格式不可跨分頁，改用輔助欄「員編檢查」 版本 2026112905
   aab78f8 自動更新 CLAUDE.md 最近進度（Stop hook）
-  5d63e46 新增收費管理表一鍵建立程式；公開查驗網址寫入 public.json 版本 2026112904
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
