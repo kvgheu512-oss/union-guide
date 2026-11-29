@@ -117,6 +117,9 @@
     <button class="btn g" id="send" type="button">✅ 匯入到「批次開立收據」</button>
     <div class="note" style="margin-top:.8rem"><b>如果開收據的人不是你（例如你整理名單、總務開收據）：</b>按下面的鈕，把名單複製成文字，<b>用 LINE 私訊傳給總務</b>。總務把它貼到批次收據頁最上面綠色框，按「① 轉成下方表格」就好。</div>
     <button class="btn o" id="copyTxt" type="button">📋 複製成「批次名單文字」（傳給總務）</button>
+    <div class="note" style="margin-top:.8rem"><b>想把年度繳費表改成「標準長表」（方便樞紐分析、日後對帳）：</b>按下面的鈕，會把每個人拆成「一個項目一列」（入會費、2026 年會費、2027 年會費各一列），貼到新試算表的「繳費明細」分頁。不用手打。</div>
+    <button class="btn o" id="copyLong" type="button">📋 複製成「標準長表」（貼到新試算表）</button>
+    <div id="longMsg" class="note"></div>
     <textarea id="txtOut" rows="5" readonly style="display:none;margin-top:6px"></textarea>
     <div id="copyMsg" class="note"></div>
     <div class="warn">⚠️ 名單含會員姓名與 Email，<b>只能私訊給總務本人</b>，不要貼群組。</div>
@@ -224,12 +227,13 @@
       if(!marks.some(function(m){return m.fee||m.dues;})) return;
       var feeFlag=marks.some(function(m){return m.fee;}), feeYear=(marks.filter(function(m){return m.fee;})[0]||{}).w, empV=(empC!=null?String(r[empC]||"").trim():""), deptV=(deptC!=null?String(r[deptC]||"").trim():""), mem=matchMember(name,empV,deptV), mj=mem.m&&mem.m.join?monthOf(mem.m.join):null, joinSrc="預設", jm=defJ;
       if(feeFlag){ if(mj&&mj.y===feeYear){ jm=mj.m; joinSrc="名冊"; } } 
-      var ftM=mem.m&&mem.m.feeTo?monthOf(mem.m.feeTo):null, months=0, parts=[], conf="hi", why=[];
+      var ftM=mem.m&&mem.m.feeTo?monthOf(mem.m.feeTo):null, months=0, parts=[], items=[], conf="hi", why=[];
+      if(feeFlag) items.push({item:"入會費",year:feeYear,months:"",amt:FEE});
       marks.forEach(function(m){ if(!m.dues) return; var k=12;
         if(feeFlag&&m.w===feeYear){ k=13-jm; parts.push(m.w+"年："+k+"個月（"+jm+"月入會）"); }
         else if(!feeFlag&&m.w===cyW&&ftM){ k=Math.max(0,(m.w-ftM.y)*12+(12-ftM.m)); parts.push(m.w+"年：補足至年底 "+k+"個月（名冊已繳至 "+ftM.y+"/"+ftM.m+"）"); if(k===0){ conf="mid"; why.push("名冊顯示 "+m.w+" 年已繳滿"); } }
         else { parts.push(m.w+"年：整年 12個月"); }
-        months+=k; });
+        months+=k; if(k>0) items.push({item:"常年會費",year:m.w,months:k,amt:k*MON}); });
       if(feeFlag&&joinSrc==="預設"){ conf="mid"; why.push("名冊沒有入會日期，暫用 "+defJ+" 月入會算月數"); }
       if(!feeFlag&&!ftM&&marks.some(function(m){return m.dues&&m.w===cyW;})){ conf="mid"; why.push("沒有入會費符號、名冊也沒有繳費紀錄，今年先算整年 12 個月"); }
       if(feeFlag&&!marks.some(function(m){return m.dues;})){ why.push("只有入會費，沒有經常性會費"); }
@@ -237,7 +241,7 @@
       var later=0; marks.forEach(function(m){ if(m.dues&&m.w>cyW) later+=(feeFlag&&m.w===feeYear)?(13-jm):((!feeFlag&&m.w===cyW&&ftM)?0:12); });
       var o={i:i,emp:empV,dept:deptV,name:name,date:"",ref:(useEmp&&empC!=null&&String(r[empC]||"").trim())?"EMP-"+String(r[empC]).trim()+"-"+yr:"",mail:(mailC!=null?String(r[mailC]||"").trim():"")||emailOf(mem.m),method:"郵局轉帳",mem:mem,fee:feeFlag,months:months,conf:conf,matrix:true,
         why:(feeFlag?"入會費＋":"")+parts.join("；")+(why.length?"　⚠ "+why.join("；"):""),rnote:later?"含"+(yr+1)+"年度會費"+later+"個月":""};
-      o.amt=(o.fee?FEE:0)+o.months*MON; o.ok=(o.conf!=="lo"); o.skip=false;
+      o.items=items; o.amt=(o.fee?FEE:0)+o.months*MON; o.ok=(o.conf!=="lo"); o.skip=false;
       var dup=recs.filter(function(x){ return nameKey(x.name)===nameKey(name)&&/^(\d+)-/.exec(x.no||"")&&+/^(\d+)-/.exec(x.no)[1]===yr; })[0];
       if(dup){ o.skip=true; o.conf="mid"; o.why+="　⚠ 今年已開過收據 "+dup.no+"，預設不匯入"; }
       if(actC!=null){ var av=num(r[actC]); if(av!=null&&av>0){ o.actual=av; if(av===o.amt){ o.why+="　✅ 表上實收 "+av.toLocaleString("en-US")+" 與應收相符"; } else { o.conf="lo"; o.ok=false; o.why+="　⚠ 表上實收 "+av.toLocaleString("en-US")+"，應收 "+o.amt.toLocaleString("en-US")+" 不符"; } } }
@@ -386,6 +390,15 @@
     for(var i=0;i<ROWS.length;i++){ var o=ROWS[i], r=await EBNHr.check(pass,o.emp||"",o.name,o.dept||(o.mem&&o.mem.m&&o.mem.m.dept)||"");
       o.hr=r.st; if(r.st==="ok"){ ok++; } else { bad++; o.conf="lo"; o.ok=false; if((o.why||"").indexOf("在職名單")<0) o.why=(o.why||"")+"　⚠ "+(r.st==="mismatch"?"員編在名單上但姓名對不上":"不在本月在職名單上（或密語／單位寫法不同）"); } }
     m.style.color=bad?"#B7860B":"#0F5C36"; m.textContent="核對完成：在名單 "+ok+" 人，"+(bad?"有問題 "+bad+" 人（已標紅，確認後才能匯入）。":"全部都在名單上。"); render(); });
+  $("copyLong").addEventListener("click",function(){
+    var on=ROWS.filter(function(o){return !o.skip;}), m=$("longMsg");
+    if(!on.length){ m.style.color="#C0392B"; m.textContent="沒有勾選任何一筆。"; return; }
+    if(!on.every(function(o){return o.items;})){ m.style.color="#C0392B"; m.textContent="只有「年度繳費表」模式能轉成長表（明細模式沒有年度資訊）。"; return; }
+    var head=["入帳核對碼","繳費日期","員工編號","姓名","單位","項目","年度","月數","應收金額","繳費方式","收據編號","狀態","備註"].join("\t"), today=new Date(), d=today.getFullYear()+"-"+("0"+(today.getMonth()+1)).slice(-2)+"-"+("0"+today.getDate()).slice(-2);
+    var lines=[head]; on.forEach(function(o){ o.items.forEach(function(it){ lines.push([o.ref||"",d,o.emp||"",o.name,o.dept||"",it.item,it.year,it.months,it.amt,o.method||"",o.rno||"","待核對",""].join("\t")); }); });
+    var txt=lines.join("\n");
+    function ok(){ m.style.color="#0F5C36"; m.textContent="✅ 已複製 "+(lines.length-1)+" 列（含標題列）。到新試算表「繳費明細」分頁的 A1 貼上。"; }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(ok,function(){ prompt("請手動複製：",txt); }); } else { prompt("請手動複製：",txt); } });
   $("copyTxt").addEventListener("click",function(){
     var on=ROWS.filter(function(o){return !o.skip;}); if(!on.length){ alert("沒有勾選任何一筆。"); return; }
     var bad=on.filter(function(o){ return (o.conf==="lo"&&!o.ok)||(!o.matrix&&amtCalc(o)!==o.amt); }); if(bad.length&&!confirm("還有 "+bad.length+" 筆沒確認或金額對不上，仍要複製嗎？")) return;
