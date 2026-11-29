@@ -4,6 +4,7 @@
    會建立 6 個分頁：使用說明、會員主檔、繳費明細、銀行入帳、對帳檢查、統計。 */
 
 function 建立收費管理表() {
+  if (!確認重建A_(["會員主檔", "繳費明細", "銀行入帳"])) return;
   var ss = SpreadsheetApp.getActive();
   ss.rename("工會收費管理表");
   var S = {};
@@ -126,4 +127,13 @@ function 建立收費管理表() {
 
   ss.setActiveSheet(S["使用說明"]);
   SpreadsheetApp.getUi().alert("✅ 建好了！請先看「使用說明」分頁。\n範例資料用之前請刪掉。");
+}
+
+/* 安全檢查：如果這些分頁裡已經有真實資料，重建會把它們清掉，所以先問一次。 */
+function 確認重建A_(names) {
+  var ss = SpreadsheetApp.getActive(), n = 0;
+  names.forEach(function (nm) { var s = ss.getSheetByName(nm); if (s && s.getLastRow() > 1) { var v = s.getRange(2, 1, Math.max(1, Math.min(s.getLastRow() - 1, 5000)), 1).getValues(); n += v.filter(function (r) { return String(r[0]).trim() !== "" && String(r[0]).indexOf("範例") < 0 && !/^(20261105|2026-11-05|2026-11-10)/.test(String(r[0])); }).length; } });
+  if (n === 0) return true;
+  var ui = SpreadsheetApp.getUi();
+  return ui.alert("⚠️ 偵測到「" + names.join("、") + "」裡可能已有真實資料（約 " + n + " 筆）。\n重建會把這些分頁清空重來！\n\n確定要重建嗎？（建議先到「檔案 → 建立副本」備份）", ui.ButtonSet.YES_NO) === ui.Button.YES;
 }
