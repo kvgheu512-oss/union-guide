@@ -120,6 +120,7 @@ function 建立收費管理表() {
   U.getRange(1, 1, lines.length, 1).setValues(lines.map(function (x) { return [x]; })).setWrap(true);
   U.getRange("A1").setFontSize(16).setFontWeight("bold");
 
+  加入簡易說明();
   ss.setActiveSheet(S["使用說明"]);
   SpreadsheetApp.getUi().alert("✅ 建好了！請先看「使用說明」分頁。\n範例資料用之前請刪掉。");
 }
@@ -159,6 +160,24 @@ function 重建統計分頁() {
   var T = ss.insertSheet("統計", Math.max(0, idx - 1));
   統計排版_(T);
   SpreadsheetApp.getUi().alert("✅ 統計分頁已重建。");
+}
+
+/* 在各分頁右側加一塊「簡易說明」（不影響資料；可單獨執行）。 */
+function 加入簡易說明() {
+  var ss = SpreadsheetApp.getActive();
+  function box(name, col, text, width) {
+    var sh = ss.getSheetByName(name); if (!sh) return;
+    sh.setColumnWidth(col, width || 380);
+    var r = sh.getRange(2, col, 14, 1); r.breakApart(); r.merge();
+    r.setValue(text).setWrap(true).setVerticalAlignment("top").setBackground("#FFFCF0").setFontColor("#5C4000").setFontSize(10);
+    sh.getRange(1, col).setValue("📌 簡易說明").setFontWeight("bold").setBackground("#FFF6DD");
+  }
+  box("會員主檔", 13, "【怎麼匯入】\n① 網站「會員名冊」頁按「📋 複製成收費管理表（會員主檔）」\n② 回這裡，先刪掉「範例」兩列，點 A2 貼上\n③ 狀態用下拉選單；員編改了，舊的記在「舊員編」\n\n沒有網站名冊？也可以在「收款匯入」頁貼年度表，按「複製成會員主檔」。\n\n注意：J 欄「重名提示」是公式，不要貼到那裡。");
+  box("繳費明細", 18, "【怎麼匯入】\n① 網站「收款匯入」頁貼上年度繳費表 → 判讀\n② 按「📋 複製成標準長表」\n③ 回這裡，先刪掉「範例」列，點 A1 貼上\n\n【手動新增】一個項目一列（入會費一列、每個年度的會費各一列）。同一次匯款的所有列，「入帳核對碼」要一樣。\n\n員編不在會員主檔會標紅；狀態用下拉選單。");
+  box("銀行入帳", 10, "【怎麼匯入】\n① 網站「收款匯入」頁，貼上郵局入帳明細（文字或 CSV 檔）\n② 按「📋 複製成銀行入帳」\n③ 回這裡，點 A2 貼上\n\n右邊「入帳核對碼、已對應應收、差額、對帳結果」會自動算出，不用手填。\n✅相符　⚠有差額　❌找不到對應明細");
+  box("對帳檢查", 5, "【這一頁不用輸入】\n全部自動計算。數字不是 0 就代表有異常，照右邊「怎麼處理」去查。\n\n建議每次匯入完資料就看一眼。", 360);
+  var names = { "會員主檔": "一人一列。員編、姓名、單位等。", "繳費明細": "一個項目一列。", "銀行入帳": "郵局入帳明細。" };
+  Object.keys(names).forEach(function (n) { var sh = ss.getSheetByName(n); if (sh) sh.getRange("A1").setNote(names[n] + " 右邊有簡易說明。"); });
 }
 
 /* ═══════════ 以下是查帳模組 ═══════════ */

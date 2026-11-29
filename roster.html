@@ -274,6 +274,7 @@
 
     <div class="btn-row" style="margin-top:1.2rem">
       <button class="btn ghost sm" id="csv-btn">⬇ 匯出 Excel(CSV)</button>
+      <button class="btn ghost sm" id="sheet-btn">📋 複製成收費管理表（會員主檔）</button>
       <button class="btn ghost sm" id="export-btn">⬇ 備份(JSON)</button>
       <button class="btn ghost sm" id="import-btn">⬆ 匯入</button>
       <button class="btn ghost sm" id="print-btn">🖨 列印</button>
@@ -706,6 +707,14 @@ $('csv-btn').addEventListener('click',()=>{
   const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'});
   const fnamePre=filter==='fee80'?'八折名單_':filter==='fee90'?'九折名單_':'會員名冊_';
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fnamePre+curMonth()+'.csv'; a.click(); toast('已匯出 CSV（'+src.length+' 筆，依目前篩選），可用 Excel 開');
+});
+/* 複製成「工會收費管理表」的『會員主檔』分頁格式（A~I 欄，貼到 A2）。含全部會員，不受目前篩選影響。 */
+$('sheet-btn').addEventListener('click',()=>{
+  const st={active:'在會',applicant:'申請中',suspended:'停權',left:'出會'};
+  const lines=members.map(m=>[m.no||'',m.name||'',m.dept||'',m.title||'',getEmail(m),m.join||'',st[m.status]||'在會',(m.noOld||[]).join('、'),m.payCode||''].map(v=>String(v).replace(/[\t\r\n]+/g,' ')).join('\t'));
+  const txt=lines.join('\n');
+  const done=()=>toast('已複製 '+lines.length+' 位。到試算表「會員主檔」分頁，先刪掉「範例」列，點 A2 貼上');
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done,()=>{ prompt('請手動複製：',txt); }); } else { prompt('請手動複製：',txt); }
 });
 function exportJSON(){
   const blob=new Blob([JSON.stringify(members,null,2)],{type:'application/json'});
