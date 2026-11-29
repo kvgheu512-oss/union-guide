@@ -1,0 +1,128 @@
+/* 高榮企業工會 · 收費管理表「一鍵建立」（Google Apps Script）
+   用法：sheets.new 開一份新試算表 →「擴充功能」→「Apps Script」→ 清空後貼上這支程式 →
+        上方函式選「建立收費管理表」→ 按「執行」→ 第一次要授權（進階 → 前往 → 允許）→ 回到試算表就建好了。
+   會建立 6 個分頁：使用說明、會員主檔、繳費明細、銀行入帳、對帳檢查、統計。 */
+
+function 建立收費管理表() {
+  var ss = SpreadsheetApp.getActive();
+  ss.rename("工會收費管理表");
+  var S = {};
+  ["使用說明", "會員主檔", "繳費明細", "銀行入帳", "對帳檢查", "統計"].forEach(function (n) {
+    var old = ss.getSheetByName(n); if (old) ss.deleteSheet(old);
+    S[n] = ss.insertSheet(n);
+  });
+  var first = ss.getSheetByName("工作表1"); if (first) ss.deleteSheet(first);
+
+  function head(sh, arr, widths) {
+    var r = sh.getRange(1, 1, 1, arr.length); r.setValues([arr]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF").setHorizontalAlignment("center");
+    sh.setFrozenRows(1);
+    (widths || []).forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  }
+  function dd(sh, a1, list) { sh.getRange(a1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(false).build()); }
+
+  // ───── 會員主檔 ─────
+  var M = S["會員主檔"];
+  head(M, ["員編", "姓名", "單位", "職稱", "Email", "入會日期", "狀態", "舊員編", "繳費代碼", "重名提示", "備註"], [90, 90, 120, 90, 190, 100, 80, 90, 80, 80, 160]);
+  M.getRange("A:A").setNumberFormat("@"); M.getRange("H:H").setNumberFormat("@"); M.getRange("F2:F2000").setNumberFormat("yyyy-mm-dd");
+  dd(M, "G2:G2000", ["在會", "申請中", "停權", "出會"]);
+  M.getRange("J2").setFormula('=ARRAYFORMULA(IF(B2:B="","",IF(COUNTIF(B2:B,B2:B)>1,"⚠ 同名","")))');
+  M.getRange("A2:K3").setValues([["範例001", "王小明", "洗腎室", "護理師", "", "2026-11-05", "在會", "", "0001", "", "範例，可刪"], ["範例002", "李小華", "內科", "護理師", "", "2026-11-06", "在會", "", "0002", "", "範例，可刪"]]);
+  M.getRange("J2").setFormula('=ARRAYFORMULA(IF(B2:B="","",IF(COUNTIF(B2:B,B2:B)>1,"⚠ 同名","")))');
+  M.getRange(1, 1, 2000, 11).createFilter();
+
+  // ───── 繳費明細（一個項目一列）─────
+  var D = S["繳費明細"];
+  head(D, ["入帳核對碼", "繳費日期", "員編", "姓名", "單位", "項目", "年度", "月數", "應收金額", "繳費方式", "收據編號", "狀態", "備註", "繳費月份"], [130, 95, 90, 90, 110, 90, 70, 60, 90, 90, 100, 90, 160, 85]);
+  D.getRange("B2:B2000").setNumberFormat("yyyy-mm-dd"); D.getRange("C:C").setNumberFormat("@"); D.getRange("A:A").setNumberFormat("@");
+  dd(D, "F2:F2000", ["入會費", "常年會費"]); dd(D, "J2:J2000", ["郵局轉帳", "無摺存款", "現金"]); dd(D, "L2:L2000", ["待核對", "已入帳", "已開收據", "作廢", "待退費", "已退費"]);
+  D.getRange("G2:G2000").setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(2020, 2100).setAllowInvalid(false).build());
+  D.getRange("H2:H2000").setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(1, 24).setAllowInvalid(true).build());
+  D.getRange("N2").setFormula('=ARRAYFORMULA(IF(B2:B="","",TEXT(B2:B,"yyyy-mm")))');
+  D.getRange("A2:M4").setValues([
+    ["20261105-12345", "2026-11-05", "範例001", "王小明", "洗腎室", "入會費", 2026, "", 1250, "郵局轉帳", "", "待核對", "範例，可刪"],
+    ["20261105-12345", "2026-11-05", "範例001", "王小明", "洗腎室", "常年會費", 2026, 2, 500, "郵局轉帳", "", "待核對", "範例，可刪"],
+    ["20261105-12345", "2026-11-05", "範例001", "王小明", "洗腎室", "常年會費", 2027, 12, 3000, "郵局轉帳", "", "待核對", "範例，可刪"]]);
+  D.getRange(1, 1, 2000, 14).createFilter();
+  var rules = [
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$L2="作廢"').setBackground("#E6E6E6").setFontColor("#888888").setRanges([D.getRange("A2:N2000")]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$L2="待核對"').setBackground("#FFF6DD").setRanges([D.getRange("L2:L2000")]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$L2="已開收據"').setBackground("#EAF6EE").setRanges([D.getRange("L2:L2000")]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND($C2<>"",COUNTIF(\'會員主檔\'!$A:$A,$C2)=0)').setBackground("#FDECEA").setRanges([D.getRange("C2:C2000")]).build()
+  ];
+  D.setConditionalFormatRules(rules);
+
+  // ───── 銀行入帳 ─────
+  var B = S["銀行入帳"];
+  head(B, ["入帳日期", "金額", "匯款帳號後5碼", "摘要", "入帳核對碼", "已對應應收", "差額", "對帳結果"], [110, 90, 120, 160, 140, 100, 80, 160]);
+  B.getRange("A:A").setNumberFormat("@"); B.getRange("C:C").setNumberFormat("@");
+  B.getRange("E2").setFormula('=ARRAYFORMULA(IF(A2:A="","",IF(ISNUMBER(A2:A),TEXT(A2:A,"yyyymmdd"),(VALUE(LEFT(A2:A,3))+1911)&SUBSTITUTE(MID(A2:A,5,5),"/",""))&"-"&RIGHT(C2:C,5)))');
+  B.getRange("F2").setFormula('=ARRAYFORMULA(IF(E2:E="","",SUMIF(\'繳費明細\'!A:A,E2:E,\'繳費明細\'!I:I)))');
+  B.getRange("G2").setFormula('=ARRAYFORMULA(IF(E2:E="","",B2:B-F2:F))');
+  B.getRange("H2").setFormula('=ARRAYFORMULA(IF(E2:E="","",IF(F2:F=0,"❌ 找不到對應明細",IF(G2:G=0,"✅ 相符","⚠ 差額 "&G2:G))))');
+  B.getRange(1, 1, 2000, 8).createFilter();
+  B.setConditionalFormatRules([
+    SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith("❌").setBackground("#FDECEA").setRanges([B.getRange("H2:H2000")]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith("⚠").setBackground("#FFF6DD").setRanges([B.getRange("H2:H2000")]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith("✅").setBackground("#EAF6EE").setRanges([B.getRange("H2:H2000")]).build()]);
+
+  // ───── 對帳檢查 ─────
+  var C = S["對帳檢查"];
+  head(C, ["檢查項目", "數量", "怎麼處理"], [330, 80, 420]);
+  C.getRange("A2:C8").setValues([
+    ["繳費明細的員編不在「會員主檔」", "", "到會員主檔補這個人，或檢查員編有沒有打錯（該格會標紅）"],
+    ["同一員編、同年度、同項目重複", "", "可能重複繳款或重複登錄，請查證"],
+    ["繳費明細「待核對」的筆數", "", "對完銀行入帳後，改成「已入帳」"],
+    ["非現金的明細，找不到對應銀行入帳", "", "還沒入帳？或核對碼打錯？"],
+    ["銀行入帳找不到對應明細", "", "可能漏登、或別人代匯，請查證"],
+    ["銀行入帳與應收金額有差額", "", "多繳或少繳，請處理（多繳→待退費）"],
+    ["已開收據但沒有收據編號", "", "請補上收據編號"]]);
+  C.getRange("B2").setFormula("=SUMPRODUCT(('繳費明細'!C2:C2000<>\"\")*(COUNTIF('會員主檔'!A2:A2000,'繳費明細'!C2:C2000)=0))");
+  C.getRange("B3").setFormula("=SUMPRODUCT(('繳費明細'!C2:C2000<>\"\")*(COUNTIFS('繳費明細'!C2:C2000,'繳費明細'!C2:C2000,'繳費明細'!G2:G2000,'繳費明細'!G2:G2000,'繳費明細'!F2:F2000,'繳費明細'!F2:F2000)>1))");
+  C.getRange("B4").setFormula("=COUNTIF('繳費明細'!L2:L2000,\"待核對\")");
+  C.getRange("B5").setFormula("=SUMPRODUCT(('繳費明細'!A2:A2000<>\"\")*('繳費明細'!J2:J2000<>\"現金\")*('繳費明細'!L2:L2000<>\"作廢\")*(COUNTIF('銀行入帳'!E2:E2000,'繳費明細'!A2:A2000)=0))");
+  C.getRange("B6").setFormula("=COUNTIF('銀行入帳'!H2:H2000,\"❌*\")");
+  C.getRange("B7").setFormula("=COUNTIF('銀行入帳'!H2:H2000,\"⚠*\")");
+  C.getRange("B8").setFormula("=COUNTIFS('繳費明細'!L2:L2000,\"已開收據\",'繳費明細'!K2:K2000,\"\")");
+  C.getRange("B2:B8").setHorizontalAlignment("center").setFontWeight("bold");
+  C.setConditionalFormatRules([SpreadsheetApp.newConditionalFormatRule().whenNumberGreaterThan(0).setBackground("#FDECEA").setRanges([C.getRange("B2:B8")]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenNumberEqualTo(0).setBackground("#EAF6EE").setRanges([C.getRange("B2:B8")]).build()]);
+
+  // ───── 統計（自動樞紐）─────
+  var T = S["統計"];
+  T.setColumnWidth(1, 120);
+  T.getRange("A1").setValue("📊 年度 × 項目　應收金額").setFontWeight("bold");
+  T.getRange("A2").setFormula("=IFERROR(QUERY('繳費明細'!A:N,\"select G, sum(I) where G is not null and L<>'作廢' group by G pivot F\",1),\"（還沒有資料）\")");
+  T.getRange("A9").setValue("📊 單位 × 年度　應收金額").setFontWeight("bold");
+  T.getRange("A10").setFormula("=IFERROR(QUERY('繳費明細'!A:N,\"select E, sum(I) where E<>'' and L<>'作廢' group by E pivot G\",1),\"（還沒有資料）\")");
+  T.getRange("A30").setValue("📊 每月　應收金額").setFontWeight("bold");
+  T.getRange("A31").setFormula("=IFERROR(QUERY('繳費明細'!A:N,\"select N, sum(I) where N<>'' and L<>'作廢' group by N order by N\",1),\"（還沒有資料）\")");
+  T.getRange("E1").setValue("想要更進階的樞紐分析：選「繳費明細」整張表 → 插入 → 樞紐分析表。").setFontColor("#666666");
+
+  // ───── 使用說明 ─────
+  var U = S["使用說明"];
+  U.setColumnWidth(1, 760);
+  var lines = [
+    "🧾 工會收費管理表（說明）",
+    "",
+    "◆ 這份表的設計：一個繳費項目一列（入會費一列、2026 年會費一列、2027 年會費一列），方便樞紐分析、也方便程式對帳。",
+    "",
+    "【怎麼用】",
+    "1. 會員主檔：一人一列。員編、姓名、單位、入會日期等。員編改了，舊的記在「舊員編」。",
+    "2. 繳費明細：每筆繳費拆成項目列。可以手打，也可以到網站「收款匯入」頁貼上現有年度表後按「複製成標準長表」，再貼到這裡的 A1。",
+    "   ‧ 同一次匯款的所有列，「入帳核對碼」要一樣（格式：年月日-帳號後5碼，例 20261105-12345）。",
+    "   ‧ 員編沒在會員主檔會標紅。「狀態」用下拉選單。",
+    "3. 銀行入帳：把郵局的入帳明細貼進來（入帳日期用 115/11/05 這種格式，金額、帳號後5碼）。「入帳核對碼」「對帳結果」會自動算出來：",
+    "   ✅相符　⚠有差額　❌找不到對應明細。",
+    "4. 對帳檢查：一眼看有幾件異常，數字不是 0 就要處理。",
+    "5. 統計：自動出年度、單位、月份的統計。更細的用「插入 → 樞紐分析表」。",
+    "",
+    "【注意】",
+    "‧ 帶「範例」的資料是示範，用之前請刪掉。",
+    "‧ 這份表含會員姓名、員編：只共用給需要的人（「共用」加帳號），不要開「知道連結的人都能看」。",
+    "‧ 灰色表頭欄位名稱請不要改，統計與對帳公式依賴它們。"];
+  U.getRange(1, 1, lines.length, 1).setValues(lines.map(function (x) { return [x]; })).setWrap(true);
+  U.getRange("A1").setFontSize(16).setFontWeight("bold");
+
+  ss.setActiveSheet(S["使用說明"]);
+  SpreadsheetApp.getUi().alert("✅ 建好了！請先看「使用說明」分頁。\n範例資料用之前請刪掉。");
+}

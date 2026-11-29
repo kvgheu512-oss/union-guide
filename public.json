@@ -18,7 +18,8 @@
     "docSeqPrep": "1",
     "bankHolder": "高雄榮民總醫院企業工會楊淯涵",
     "beikeUrl": "",
-    "joinSheetUrl": "https://script.google.com/macros/s/AKfycbzIrS10GVDrpX00Qlj2jhnJkGYqEC316s7g15RsSpVeZI99WOzNUjC385R79yeEV-1tig/exec"
+    "joinSheetUrl": "https://script.google.com/macros/s/AKfycbzIrS10GVDrpX00Qlj2jhnJkGYqEC316s7g15RsSpVeZI99WOzNUjC385R79yeEV-1tig/exec",
+    "rcptVerifyUrl": "https://script.google.com/macros/s/AKfycby5WFd3Q2Au5Xo3cBBQmoonpLyN-hOuv2bnJFZvBCP8tX3vVFzKGfG_tDUYDz8bf0-2/exec"
   },
   "meet": {
     "prep": {
