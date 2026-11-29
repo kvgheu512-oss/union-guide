@@ -100,14 +100,14 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 
 ## 📋 最近進度
 <!-- AUTO:START -->
-最後更新：2026-11-28
+最後更新：2026-11-29
 
 最近 commits：
+  a0df9fa CLAUDE.md：籌備會案由二、案由六於成立後視為結案（使用者 11/29 指示）
+  b650b54 自動更新 CLAUDE.md 最近進度（Stop hook）
   4b14e3e 自動更新 CLAUDE.md 最近進度（Stop hook）
   8cbb36b 員編會變（轉正職）：名冊保留舊員編、員編變更對照、雜湊清單支援舊員編、匯入時提示並一鍵記為同一人；測試 99 項 版本 2026112833
   a4d8aed 自動更新 CLAUDE.md 最近進度（Stop hook）
-  53c145c 郵局CSV匯入（含Big5）、同名用員編＋單位分辨、在職名單雜湊核對（保護隱私）；測試 97 項 版本 2026112832
-  a978252 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
