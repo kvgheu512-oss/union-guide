@@ -105,11 +105,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-29
 
 最近 commits：
+  701efb8 CLAUDE.md：聯合工會是否加入之後再討論（議題仍有效）
+  ff3ce31 雲端查驗：跨手機防同一筆入帳重複、驗證碼、公開真偽查驗頁；回填收據編號、溢繳待退費登記、補寄保留優惠名稱；測試 101 項 版本 2026112901
+  2b06686 自動更新 CLAUDE.md 最近進度（Stop hook）
   a0df9fa CLAUDE.md：籌備會案由二、案由六於成立後視為結案（使用者 11/29 指示）
   b650b54 自動更新 CLAUDE.md 最近進度（Stop hook）
-  4b14e3e 自動更新 CLAUDE.md 最近進度（Stop hook）
-  8cbb36b 員編會變（轉正職）：名冊保留舊員編、員編變更對照、雜湊清單支援舊員編、匯入時提示並一鍵記為同一人；測試 99 項 版本 2026112833
-  a4d8aed 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
