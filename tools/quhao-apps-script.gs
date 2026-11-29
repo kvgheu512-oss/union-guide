@@ -42,12 +42,15 @@ function handle(e) {
   var props = PropertiesService.getScriptProperties();
   var secret = props.getProperty("SECRET_KEY");
   if (!secret) return { ok: false, err: "尚未設定 SECRET_KEY（見檔案開頭部署步驟第3步）" };
-  if (p.key !== secret) return { ok: false, err: "key 錯誤" };
-
   var action = p.action || "";
+  if (action === "verify") return doVerify(props, p, secret);   // 公開查驗：不需要 key（但要對得上驗證碼）
+  if (p.key !== secret) return { ok: false, err: "key 錯誤" };
   if (action === "peek") return doPeek(props);
   if (action === "next") return doNext(props, p);
   if (action === "log") return doLog(p);
+  if (action === "rcheck") return doRCheck(p);
+  if (action === "rregister") return doRRegister(props, p, secret);
+  if (action === "rvoid") return doRVoid(p);
   return { ok: false, err: "未知的 action：" + action };
 }
 
@@ -109,4 +112,58 @@ function doLog(p) {
   var vals = sh.getRange(startRow, 1, n, 4).getValues();
   vals.reverse(); // 最新的排前面
   return { ok: true, rows: vals };
+}
+
+/* ───────── 電子收據：跨手機防重複＋公開查驗（11/28 新增）─────────
+   「收據查驗」工作表只存：收據編號、日期、金額、驗證碼、核對碼雜湊(rh)、會員雜湊(mk)、年度、是否作廢。
+   不存姓名、Email、銀行帳號。rh／mk 是網站在手機上用「取號網址裡的 key」算出的 HMAC 雜湊，這支程式也看不到原文。
+   用途：①不同手機開收據時，仍然擋得住「同一筆入帳開兩張」（rh 重複）②提示「這位會員今年已有收據」③讓會員／第三方到 verify.html 輸入編號＋驗證碼查真偽。 */
+var RCPT_SHEET = "收據查驗";
+function getRSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(RCPT_SHEET);
+  if (!sh) { sh = ss.insertSheet(RCPT_SHEET); sh.appendRow(["收據編號", "日期", "金額", "驗證碼", "核對碼雜湊", "會員雜湊", "年度", "作廢", "登記時間"]); }
+  return sh;
+}
+function rRows() { var sh = getRSheet(), n = sh.getLastRow(); return n > 1 ? sh.getRange(2, 1, n - 1, 9).getValues() : []; }
+function makeCode(secret, no, date, amt) {
+  var sig = Utilities.computeHmacSha256Signature("V:" + no + "|" + date + "|" + amt, secret);
+  var AL = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", bits = 0, val = 0, out = "";
+  for (var i = 0; i < 5; i++) { val = (val << 8) | (sig[i] & 255); bits += 8; while (bits >= 5) { out += AL.charAt((val >> (bits - 5)) & 31); bits -= 5; } }
+  return out.slice(0, 4) + "-" + out.slice(4, 8);
+}
+function doRCheck(p) {
+  var rh = String(p.rh || ""), mk = String(p.mk || ""), yr = String(p.year || ""), refNo = "", prev = [];
+  rRows().forEach(function (r) { if (r[7]) return; if (rh && r[4] === rh) refNo = String(r[0]); if (mk && r[5] === mk && String(r[6]) === yr) prev.push(String(r[0])); });
+  return { ok: true, refNo: refNo, prev: prev };
+}
+function doRRegister(props, p, secret) {
+  var no = String(p.no || ""), date = String(p.date || ""), amt = String(p.amt || ""), rh = String(p.rh || ""), mk = String(p.mk || ""), yr = String(p.year || "");
+  if (!no || !date || !amt) return { ok: false, err: "缺少編號／日期／金額" };
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var rows = rRows(), found = null;
+    for (var i = 0; i < rows.length; i++) { if (String(rows[i][0]) === no) found = rows[i]; }
+    if (found) return { ok: true, code: String(found[3]), again: true };                       // 同一個編號重送（例如補寄）：回原驗證碼
+    for (var j = 0; j < rows.length; j++) { if (rh && rows[j][4] === rh && !rows[j][7]) return { ok: false, err: "dupRef", no: String(rows[j][0]) }; }
+    var code = makeCode(secret, no, date, amt);
+    getRSheet().appendRow([no, date, amt, code, rh, mk, yr, "", Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd HH:mm:ss")]);
+    return { ok: true, code: code };
+  } finally { lock.releaseLock(); }
+}
+function doRVoid(p) {
+  var no = String(p.no || ""), sh = getRSheet(), n = sh.getLastRow(); if (n < 2) return { ok: false, err: "找不到" };
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { var v = sh.getRange(2, 1, n - 1, 1).getValues(); for (var i = 0; i < v.length; i++) { if (String(v[i][0]) === no) { sh.getRange(i + 2, 8).setValue("作廢"); return { ok: true }; } } return { ok: false, err: "找不到" }; }
+  finally { lock.releaseLock(); }
+}
+function doVerify(props, p, secret) {
+  var day = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyyMMdd"), k = "vf_" + day, c = parseInt(props.getProperty(k) || "0", 10);
+  if (c > 3000) return { ok: false, err: "今天查驗次數過多，請明天再試" };
+  props.setProperty(k, String(c + 1));
+  var no = String(p.no || "").trim(), code = String(p.code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, ""), rows = rRows();
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]) === no && String(rows[i][3]).replace(/-/g, "") === code && code.length === 8) return { ok: true, no: no, date: String(rows[i][1]), amt: Number(rows[i][2]), void: !!rows[i][7] };
+  }
+  return { ok: false, err: "查無相符的收據（編號或驗證碼不對）" };
 }

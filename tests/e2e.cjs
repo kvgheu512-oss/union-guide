@@ -645,6 +645,40 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     await p.click('button[data-al]'); await p.waitForTimeout(200); const al = await p.evaluate(() => JSON.parse(localStorage.getItem('ebn_empalias_v1')).map(x => x.ids.join('=')).join(','));
     (btns === 1 && viaOld && al === 'a001=z999') ? ok('舊員編 B100 認得王小；Z999≠A001 出現提示，點後記成同一人') : bad('emp-diff', JSON.stringify([btns, viaOld, al])); });
 
+  await T('雲端查驗：另一支手機擋「同一筆入帳」、同名提示、verify 頁查得到／錯碼／作廢', async p0 => {
+    const rowsS = []; let seq = 0;
+    const handle = u => { const q = u.searchParams, a = q.get('action');
+      if (a === 'peek') return { ok: true, seqRcpt: seq + 1 };
+      if (a === 'next') { seq++; return { ok: true, no: q.get('year') + '-' + String(seq).padStart(3, '0') }; }
+      if (a === 'rcheck') { let refNo = '', prev = []; rowsS.forEach(r => { if (r.v) return; if (q.get('rh') && r.rh === q.get('rh')) refNo = r.no; if (q.get('mk') && r.mk === q.get('mk') && r.y === q.get('year')) prev.push(r.no); }); return { ok: true, refNo, prev }; }
+      if (a === 'rregister') { const f = rowsS.find(r => r.no === q.get('no')); if (f) return { ok: true, code: f.code }; const d = rowsS.find(r => q.get('rh') && r.rh === q.get('rh') && !r.v); if (d) return { ok: false, err: 'dupRef', no: d.no }; rowsS.push({ no: q.get('no'), date: q.get('date'), amt: +q.get('amt'), code: 'AB3D-9KXM', rh: q.get('rh'), mk: q.get('mk'), y: q.get('year'), v: false }); return { ok: true, code: 'AB3D-9KXM' }; }
+      if (a === 'rvoid') { const f = rowsS.find(r => r.no === q.get('no')); if (f) { f.v = true; return { ok: true }; } return { ok: false }; }
+      if (a === 'verify') { const f = rowsS.find(r => r.no === q.get('no') && r.code.replace('-', '') === String(q.get('code')).toUpperCase().replace(/[^A-Z0-9]/g, '')); return f ? { ok: true, no: f.no, date: f.date, amt: f.amt, void: f.v } : { ok: false, err: '查無相符的收據' }; }
+      return { ok: false, err: 'unknown' }; };
+    const mkc = async () => { const c = await b.newContext({ timezoneId: 'Asia/Taipei' }); await c.route('https://script.google.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(handle(new URL(r.request().url()))) }));
+      await c.route('**/public.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ phase: 'official', org: { rcptVerifyUrl: 'https://script.google.com/macros/s/MOCK/exec' } }) })); return c; };
+    const phone = async () => { const c = await mkc(), p = await c.newPage(), msgs = []; p.on('dialog', d => { msgs.push(d.message().slice(0, 14)); try { d.type() === 'prompt' ? d.accept('金額開錯') : d.accept(); } catch (e) {} });
+      await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.setItem('ebn_org_v1', JSON.stringify({ rcptQuhaoUrl: 'https://script.google.com/macros/s/MOCK/exec?key=TESTKEY' })); } catch (e) {} });
+      await p.goto(BASE + 'receipt-image.html', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(900); return { p, msgs, c }; };
+    const A = await phone(); await A.p.fill('#name', '甲甲'); await A.p.fill('#mail', 'a@x.com'); await A.p.fill('#ref', '1128-12345'); await A.p.click('#gen'); await A.p.waitForTimeout(2500);
+    const aLog = await A.p.evaluate(() => JSON.parse(localStorage.getItem('ebn_rcpt_log_v1') || '[]').map(r => r.no + '|' + r.code));
+    const B = await phone(); await B.p.fill('#name', '乙乙'); await B.p.fill('#mail', 'b@x.com'); await B.p.fill('#ref', '1128-12345'); await B.p.click('#gen'); await B.p.waitForTimeout(2000);
+    const bBlocked = (await B.p.evaluate(() => localStorage.getItem('ebn_rcpt_log_v1') || '[]')) === '[]' && B.msgs.some(m => m.includes('這一筆入帳'));
+    await B.p.fill('#name', '甲甲'); await B.p.fill('#mail', 'a@x.com'); await B.p.fill('#ref', '1129-99999'); await B.p.click('#gen'); await B.p.waitForTimeout(2500);
+    const bPrev = B.msgs.some(m => m.includes('雲端紀錄顯示'));
+    const vc = await mkc(), V = await vc.newPage(); await V.goto(BASE + 'verify.html', { waitUntil: 'domcontentloaded' }); await V.waitForTimeout(900);
+    await V.fill('#no', '115-001'); await V.fill('#code', 'ab3d9kxm'); await V.click('#go'); await V.waitForTimeout(500); const good = (await V.textContent('#out')).includes('工會紀錄相符');
+    await V.fill('#code', 'WRONG123'); await V.click('#go'); await V.waitForTimeout(400); const wrong = (await V.textContent('#out')).includes('查無');
+    await A.p.click('#logList button[data-vd]'); await A.p.waitForTimeout(500); await V.fill('#code', 'AB3D-9KXM'); await V.click('#go'); await V.waitForTimeout(400); const voided = (await V.textContent('#out')).includes('已作廢');
+    await A.c.close(); await B.c.close(); await vc.close();
+    (aLog.length === 1 && aLog[0] === '115-001|AB3D-9KXM' && bBlocked && bPrev && good && wrong && voided) ? ok('A 開出帶驗證碼；B 同核對碼被擋、同名有提示；verify 頁查得到／錯碼／作廢') : bad('cloud-verify', JSON.stringify([aLog, bBlocked, bPrev, good, wrong, voided])); });
+  await T('收據：複製姓名→收據編號回填、溢繳待退費登記', async p => { await rcpt(p); await rgen(p, '甲', 'a@x.com', 'R1-A');
+    await p.evaluate(() => { window.__clip = ''; navigator.clipboard.writeText = t => { window.__clip = t; return Promise.resolve(); }; }); await p.click('#rqBack'); await p.waitForTimeout(200);
+    const clip = await p.evaluate(() => window.__clip);
+    await p.fill('#rfD', '2026-11-20'); await p.fill('#rfA', '3000'); await p.fill('#rfN', '多匯'); await p.click('#rfAdd'); await p.waitForTimeout(150);
+    const rf = await p.evaluate(() => JSON.parse(localStorage.getItem('ebn_rcpt_refund_v1') || '[]').length);
+    (clip.startsWith('甲\t115-001\t') && rf === 1) ? ok('可複製 姓名\\t編號\\t日期；待退費可登記') : bad('rcpt-back-refund', JSON.stringify([clip, rf])); });
+
   console.log('\n================= 總結 =================');
   console.log('PASS: ' + pass + '   FAIL: ' + fail);
   if (fails.length) { console.log('--- 失敗項目 ---'); fails.forEach(f => console.log(' • ' + f)); }

@@ -131,7 +131,16 @@
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><input id="rqFrom" type="date"><input id="rqTo" type="date"></div>
     <input id="rqAmt" type="number" inputmode="numeric" placeholder="金額（可空白）" style="margin-top:6px">
     <div class="btns"><button class="btn" id="rqGo" type="button">🔍 一鍵對帳</button><button class="btn o" id="rqCsv" type="button">⬇ 匯出對帳表（CSV）</button>
-      <button class="btn o" id="rqPu" type="button">📋 複製繳費更新（貼到名冊）</button></div>
+      <button class="btn o" id="rqPu" type="button">📋 複製繳費更新（貼到名冊）</button>
+      <button class="btn o" id="rqBack" type="button">📋 複製「姓名→收據編號」（貼回試算表）</button></div>
+    <div style="margin-top:.8rem;padding:.7rem;border:1px dashed #C9A227;border-radius:10px;background:#FFFCF0">
+      <b>💸 溢繳／重複入帳待退費登記</b>
+      <div class="note" style="margin-top:.2rem">會員匯了兩次或多匯了：<b>不要再開收據</b>，在這裡記下來，退費後標「已退」。</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><input id="rfD" type="date"><input id="rfA" inputmode="numeric" placeholder="多收金額"></div>
+      <input id="rfN" placeholder="對象／備註（例：姓名、帳號後5碼）" style="margin-top:6px" autocomplete="off">
+      <button class="btn o" id="rfAdd" type="button">＋ 登記待退費</button>
+      <div id="rfList" style="font-size:13.5px;line-height:1.7"></div>
+    </div>
     <div id="rqAud" style="margin-top:.6rem"></div><div id="rqSum" style="margin-top:.6rem"></div><div id="rqList" style="font-size:13.5px;line-height:1.7;margin-top:.4rem"></div>
   </div>
 
@@ -312,6 +321,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       cx0+=w+GAP; });
     y=baseY+84+34;
     ctx.textAlign="center"; ctx.font="400 25px "+KAI; ctx.fillStyle="#7A3B00"; ctx.fillText("※ 本收據一經寄發，如有遺失，恕不補發，請妥善保存。",W/2,y+18);
+    if(CODE){ ctx.font="700 26px "+KAI; ctx.fillStyle="#1A3A6B"; ctx.fillText("驗證碼　"+CODE,W/2,y+60); ctx.font="400 21px "+KAI; ctx.fillStyle="#555"; ctx.fillText("真偽查驗："+location.host+location.pathname.replace(/[^\/]*$/,"")+"verify.html",W/2,y+92); }
     // 浮水印：只放盾牌（不放文字，避免雜亂），畫在內容「後面」，位置在核章區的空白處
     var FH0=y+140;
     ctx.save(); ctx.globalCompositeOperation="destination-over";
@@ -321,7 +331,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(DEMO){ ctx.save(); ctx.translate(W/2,y*0.52); ctx.rotate(-0.42); ctx.textAlign="center"; ctx.font="900 170px "+KAI; ctx.fillStyle="rgba(192,57,43,0.22)"; ctx.fillText("示範・無效",0,0); ctx.font="700 44px "+KAI; ctx.fillText("練習用，不是真正的收據",0,80); ctx.restore();
     }
     // 頁尾（裁成實際高度）
-    var FH=y+140, out=document.createElement("canvas"); out.width=W; out.height=FH; var oc=out.getContext("2d");
+    var FH=y+140+(CODE?76:0), out=document.createElement("canvas"); out.width=W; out.height=FH; var oc=out.getContext("2d");
     oc.drawImage(cv,0,0,W,FH,0,0,W,FH);
     oc.strokeStyle=NAVY; oc.lineWidth=6; oc.strokeRect(24,24,W-48,FH-48); oc.strokeStyle="#C9A227"; oc.lineWidth=2; oc.strokeRect(36,36,W-72,FH-72);
     oc.textAlign="center"; oc.font="400 24px "+SANS; oc.fillStyle="#8A8A8A";
@@ -372,7 +382,14 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   function csvCell(c){ var s=String(c==null?"":c); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return '"'+s.replace(/"/g,'""')+'"'; }
   function loadImg(src){ return new Promise(function(res){ if(!src){ res(null); return; } var i=new Image(); i.onload=function(){ res(i); }; i.onerror=function(){ res(null); }; i.src=src; }); }
   function taxId(){ return orgInfo().taxId; }
-  var lastCanvas=null, RESEND="", NTH=1;
+  var lastCanvas=null, RESEND="", NTH=1, CODE="";
+  // ───── 雲端查驗（取號程式已更新時才啟用）：跨手機防「同一筆入帳開兩張」＋產生驗證碼 ─────
+  async function hmacHex(key,msg){ var enc=new TextEncoder(), k=await crypto.subtle.importKey("raw",enc.encode(key),{name:"HMAC",hash:"SHA-256"},false,["sign"]); var sig=new Uint8Array(await crypto.subtle.sign("HMAC",k,enc.encode(msg))), h=""; for(var i=0;i<10;i++) h+=("0"+sig[i].toString(16)).slice(-2); return h; }
+  function remoteOn(){ return !DEMO && cloudOn() && !!(window.EBNOrg&&EBNOrg.quhao.rcptKey&&EBNOrg.quhao.rcptKey()); }
+  async function remoteKeys(name,ref,year){ var key=EBNOrg.quhao.rcptKey(); return {mk:name?await hmacHex(key,"M:"+nameKey(name)+"|"+year):"", rh:ref?await hmacHex(key,"R:"+normRef(ref)):""}; }
+  async function remoteCheck(name,ref,year){ try{ var k=await remoteKeys(name,ref,year); var r=await EBNOrg.quhao.rcptCall("action=rcheck&rh="+k.rh+"&mk="+k.mk+"&year="+year); return r; }catch(e){ return {ok:false,offline:true,err:String(e&&e.message||e)}; } }
+  async function remoteRegister(no,date,amt,name,ref,year){ try{ var k=await remoteKeys(name,ref,year); return await EBNOrg.quhao.rcptCall("action=rregister&no="+encodeURIComponent(no)+"&date="+encodeURIComponent(date)+"&amt="+amt+"&rh="+k.rh+"&mk="+k.mk+"&year="+year); }catch(e){ var m=String(e&&e.message||e); return {ok:false,err:m.replace(/^Error:\s*/,""),dupNo:""}; } }
+  function remoteVoid(no){ try{ EBNOrg.quhao.rcptCall("action=rvoid&no="+encodeURIComponent(no)).catch(function(){}); }catch(e){} }
   var GENBUSY=false, RSBUSY=false;
   $("gen").addEventListener("click",async function(){ if(GENBUSY) return; GENBUSY=true; try{ await genOne(); } finally{ GENBUSY=false; } });
   async function genOne(){
@@ -394,6 +411,13 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       if(!confirm(msg)) return;
       if(sus.length && !confirm("再確認一次：這真的是一筆不同的入帳（入帳核對碼不同）嗎？")) return;
       nth=ms.recs.length+1; }
+    if(remoteOn()){
+      var rc=await remoteCheck(nm,ref,rcYear());
+      if(rc&&rc.ok){
+        if(rc.refNo){ alert("這一筆入帳（核對碼 "+ref+"）在雲端紀錄已經開過收據 "+rc.refNo+"（可能是別支手機開的）。\n同一筆入帳不能開兩張。\n如果是要補寄，請回到開那張的手機操作。"); return; }
+        if(!ms && rc.prev && rc.prev.length){ if(!confirm("雲端紀錄顯示：今年已有同名會員的收據 "+rc.prev.join("、")+"（可能是別支手機開的）。\n\n這是「另一筆新的入帳」（例如中途補繳）或「同名不同人」嗎？\n按「確定」＝是，繼續開（今年第 "+(rc.prev.length+1)+" 張）\n按「取消」＝先不開，去確認是不是重複")) return; nth=rc.prev.length+1; }
+      } else if(!confirm("連不上雲端查驗（"+((rc&&rc.err)||"網路問題")+"）。\n\n沒有雲端查驗時，無法確認「別支手機有沒有已經開過」，也不會有驗證碼。\n仍要繼續開這張嗎？")) return;
+    }
     if(!DEMO && window.EBNSealH && EBNSealH.inPending() && !confirm("⚠️ 你有「印章交接」還沒完成接收。\n現在開的正式收據，印章可能還是舊的。\n\n建議先到「印章交接中心」完成接收。\n仍要現在開正式收據嗎？")) return;
     var miss=SEALS.filter(function(s){return !getSeal(s[0]);}).map(function(s){return s[1];});
     if(!DEMO && miss.length && !confirm("還沒上傳："+miss.join("、")+"。\n沒蓋章的收據不完整，確定要先產生嗎？")) return;
@@ -401,8 +425,13 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(!(await ensureNo())) return;
     var no=$("no").value.trim();
     if(noUsed(no)){ alert("編號 "+no+" 已經開過了，不能重複。請改用別的編號。"); issuedNo=""; return; }
-    NTH=nth; var cv=await draw(); NTH=1; lastCanvas=cv;
-    addLog({no:no,date:$("date").value,name:nm,mail:$("mail").value.trim(),ref:ref,nth:nth,f:snap(),amt:+$("amt").value||0,method:$("method").value,ts:new Date().toLocaleString("zh-TW")}); $("preview").src=cv.toDataURL("image/png"); $("out").style.display="block"; if(!cloudOn()) bumpNo();
+    var vcode="";
+    if(remoteOn()){ var rr=await remoteRegister(no,$("date").value,+$("amt").value||0,nm,ref,rcYear());
+      if(rr&&rr.ok) vcode=rr.code||"";
+      else if(rr&&rr.err==="dupRef"){ alert("雲端剛剛登記到：這一筆入帳已經開過收據 "+(rr.no||"")+"（另一支手機同時開了）。\n同一筆入帳不能開兩張，這張已停止。"); return; }
+      else if(!confirm("雲端登記失敗（"+((rr&&rr.err)||"網路問題")+"）。\n這張收據不會有驗證碼，也沒有跨手機防重複。\n仍要開嗎？")) return; }
+    CODE=vcode; NTH=nth; var cv=await draw(); NTH=1; CODE=""; lastCanvas=cv;
+    addLog({no:no,date:$("date").value,name:nm,mail:$("mail").value.trim(),ref:ref,nth:nth,code:vcode,f:snap(),amt:+$("amt").value||0,method:$("method").value,ts:new Date().toLocaleString("zh-TW")}); $("preview").src=cv.toDataURL("image/png"); $("out").style.display="block"; if(!cloudOn()) bumpNo();
     setTimeout(function(){ $("out").scrollIntoView({behavior:"smooth"}); },80);
   }
   function fname(){ return "收據_"+($("no").value.trim()||"電子")+"_"+($("name").value.trim()||"會員")+".png"; }
@@ -469,15 +498,15 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   function suspects(recs,amt){ return recs.filter(function(r){ var n=daysAgo(r); return +r.amt===+amt && n<=7 && n>=-1; }); }
   function recList(recs){ return recs.map(function(r){ return r.no+"（NT$"+Number(r.amt).toLocaleString("en-US")+"，"+(r.date||"")+"）"; }).join("、"); }
   function todayIso(){ var d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1,2)+"-"+pad(d.getDate(),2); }
-  function snap(){ return {name:$("name").value.trim(),mail:$("mail").value.trim(),fee:$("fee").checked,dues:$("dues").checked,months:+$("months").value||0,period:$("period").value,method:$("method").value,disc:$("disc").checked,discRate:$("discRate").value,remark:$("remark").value,agent:$("agent").value,amt:+$("amt").value||0,date:$("date").value,ref:$("ref").value.trim()}; }
-  function setForm(f){ $("name").value=f.name||""; $("mail").value=f.mail||""; $("fee").checked=!!f.fee; $("dues").checked=!!f.dues; $("months").value=f.months||12; $("period").value=f.period||""; $("method").value=f.method||"郵局轉帳"; $("disc").checked=!!f.disc; if(f.discRate!==undefined) $("discRate").value=f.discRate; $("remark").value=f.remark||""; $("agent").value=f.agent||""; if(f.date) $("date").value=f.date; $("ref").value=f.ref||""; calc(); $("amt").value=f.amt; }
+  function snap(){ return {name:$("name").value.trim(),mail:$("mail").value.trim(),fee:$("fee").checked,dues:$("dues").checked,months:+$("months").value||0,period:$("period").value,method:$("method").value,disc:$("disc").checked,discRate:$("discRate").value,remark:$("remark").value,agent:$("agent").value,amt:+$("amt").value||0,date:$("date").value,ref:$("ref").value.trim(),discName:$("discName").value}; }
+  function setForm(f){ $("name").value=f.name||""; $("mail").value=f.mail||""; $("fee").checked=!!f.fee; $("dues").checked=!!f.dues; $("months").value=f.months||12; $("period").value=f.period||""; $("method").value=f.method||"郵局轉帳"; $("disc").checked=!!f.disc; if(f.discRate!==undefined) $("discRate").value=f.discRate; $("remark").value=f.remark||""; $("agent").value=f.agent||""; if(f.date) $("date").value=f.date; $("ref").value=f.ref||""; if(f.discName!==undefined) $("discName").value=f.discName; calc(); $("amt").value=f.amt; }
   function askSame(name,rec){ return confirm("已有同名會員「"+name+"」開過收據 "+rec.no+"，但 Email 不同。\n\n是同一個人嗎？\n按「確定」＝同一人（只能補寄原收據，不能開新號）\n按「取消」＝另一位同名的人（可開新收據）"); }
   async function singleResend(rec){
     if(rec.void){ alert("這張收據已作廢，不能補寄。請另外開一張新收據。"); return; }
     if(RSBUSY) return; RSBUSY=true; try{
     var _d=$("date").value;
-    setForm(rec.f); $("no").value=rec.no; issuedNo=rec.no; RESEND=rocDate(todayIso()); NTH=rec.nth||1;
-    var cv=await draw(); RESEND=""; NTH=1; lastCanvas=cv; $("date").value=_d;
+    setForm(rec.f); $("no").value=rec.no; issuedNo=rec.no; RESEND=rocDate(todayIso()); NTH=rec.nth||1; CODE=rec.code||"";
+    var cv=await draw(); RESEND=""; NTH=1; CODE=""; lastCanvas=cv; $("date").value=_d;
     addLog({resend:true,no:rec.no,date:rec.f.date||"",name:rec.name,amt:+rec.f.amt||0,method:rec.f.method,ts:new Date().toLocaleString("zh-TW")});
     $("preview").src=cv.toDataURL("image/png"); $("out").style.display="block";
     setTimeout(function(){ $("out").scrollIntoView({behavior:"smooth"}); },80);
@@ -491,6 +520,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(!confirm("最後確認：作廢 "+no+"，原因「"+reason.trim()+"」？")) return;
     a[idx].void={ts:new Date().toISOString(),reason:reason.trim()};
     if(!saveLogSafe(a)) return;
+    if(rec.code && remoteOn()) remoteVoid(no);
     renderLog(); renderRec(); }
   function renderLog(){ var a=getLog(); $("logCard").style.display=a.length?"block":"none"; if(!a.length) return;
     $("logList").innerHTML=a.slice(0,8).map(function(r){ return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #EEF1F4;padding:.25rem 0'+(r.void?';opacity:.55;text-decoration:line-through':'')+'"><span>'+(r.resend?'🔁補寄 ':'')+(r.void?'🚫已作廢 ':'')+r.no+'　'+esc(r.name)+'</span><span style="white-space:nowrap">NT$ '+Number(r.amt).toLocaleString("en-US")+'　<span style="color:var(--ink-soft)">'+r.date+'</span>'+((r.resend||r.void)?'':' <button type="button" class="btn o" data-rs="'+esc(r.no)+'" style="width:auto;margin:0 0 0 4px;padding:.2rem .5rem;font-size:12.5px">補寄</button> <button type="button" class="btn o" data-vd="'+esc(r.no)+'" style="width:auto;margin:0 0 0 4px;padding:.2rem .5rem;font-size:12.5px;color:#C0392B;border-color:#C0392B">作廢</button>')+'</span></div>'; }).join("")+(a.length>8?'<div class="note">只顯示最近 8 筆，共 '+a.length+' 筆，完整請到下方「對帳查詢」。</div>':"");
@@ -547,6 +577,25 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var txt=rows.slice().reverse().map(function(r){ return [r.name,"",r.f.fee?"含":"不含",r.f.dues?(+r.f.months||0):0,r.no,r.date||""].join("，"); }).join("\n");
     function ok(){ alert("已複製 "+rows.length+" 筆繳費更新。\n\n請到「會員名冊」頁，按「📥 匯入繳費更新」貼上，就會更新每位會員的「會費已繳至」。\n（可先用上面的日期篩選，只複製這一批。）"); }
     if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(ok,function(){ prompt("請手動複製下面文字：",txt); }); } else { prompt("請手動複製下面文字：",txt); } });
+
+  // ── 回填試算表 ──
+  $("rqBack").addEventListener("click",function(){
+    var rows=activeRecs().filter(rqMatch); if(!rows.length){ alert("目前篩選條件下沒有收據。"); return; }
+    var txt=rows.slice().reverse().map(function(r){ return [r.name,r.no,r.date||""].join("\t"); }).join("\n");
+    function ok(){ alert("已複製 "+rows.length+" 筆（姓名、收據編號、日期，用 Tab 分隔）。\n\n到你們的 Google 試算表，點一格貼上，就會分成三欄。\n下次一看就知道誰開過收據。"); }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(ok,function(){ prompt("請手動複製下面文字：",txt); }); } else { prompt("請手動複製下面文字：",txt); } });
+  // ── 溢繳待退費登記 ──
+  var RFKEY=DEMO?"ebn_rcpt_refund_demo":"ebn_rcpt_refund_v1";
+  function getRf(){ try{ return JSON.parse(localStorage.getItem(RFKEY)||"[]")||[]; }catch(e){ return []; } }
+  function setRf(a){ try{ localStorage.setItem(RFKEY,JSON.stringify(a)); }catch(e){ alert("⚠️ 儲存空間已滿，這筆待退費沒有存進去。"); } }
+  function renderRf(){
+    var a=getRf(), box=$("rfList"); if(!box) return;
+    box.innerHTML=a.length?a.map(function(x,i){ return '<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;border-bottom:1px solid #EEE;padding:.25rem 0'+(x.done?';opacity:.55':'')+'"><span>'+esc(x.d||"")+'　NT$ '+Number(x.a).toLocaleString("en-US")+'　'+esc(x.n||"")+'</span><span style="white-space:nowrap">'+(x.done?'✅已退 '+esc(x.done):'<button type="button" class="btn o" data-rf="'+i+'" style="width:auto;margin:0;padding:.2rem .5rem;font-size:12.5px">標記已退</button>')+' <button type="button" data-rd="'+i+'" style="border:0;background:#eee;border-radius:6px;padding:2px 7px">✕</button></span></div>'; }).join(""):'<div style="color:#888">目前沒有待退費。</div>';
+    Array.prototype.forEach.call(box.querySelectorAll("button[data-rf]"),function(b){ b.addEventListener("click",function(){ var l=getRf(), i=+b.getAttribute("data-rf"); if(l[i]){ l[i].done=todayIso(); setRf(l); renderRf(); } }); });
+    Array.prototype.forEach.call(box.querySelectorAll("button[data-rd]"),function(b){ b.addEventListener("click",function(){ if(!confirm("刪除這筆待退費登記？")) return; var l=getRf(); l.splice(+b.getAttribute("data-rd"),1); setRf(l); renderRf(); }); });
+  }
+  $("rfAdd").addEventListener("click",function(){ var d=$("rfD").value, a=parseInt(String($("rfA").value).replace(/[^\d]/g,""),10); if(!d||isNaN(a)||a<=0){ alert("請填日期與多收金額。"); return; } var l=getRf(); l.unshift({d:d,a:a,n:$("rfN").value.trim()}); setRf(l); $("rfA").value=""; $("rfN").value=""; renderRf(); });
+  renderRf();
   $("rqCsv").addEventListener("click",function(){
     var all=getLog(), rc={}; all.filter(function(r){return r.resend;}).forEach(function(r){ rc[r.no]=(rc[r.no]||0)+1; });
     var rows=[["收據編號","日期","繳款人","金額","繳費方式","開立時間","補寄次數","入帳核對碼","同年度第幾筆","狀態","作廢原因"]].concat(all.filter(function(r){return !r.resend;}).filter(rqMatch).map(function(r){ return [r.no,r.date,r.name,r.amt,r.method,r.ts,rc[r.no]||0,r.ref||"",r.nth||1,r.void?"已作廢":"有效",r.void?r.void.reason:""]; }));
@@ -739,27 +788,32 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var todoRows=ps.rows.filter(function(x){ return !x.skip; });
     if(!todoRows.length){ bad("沒有要處理的列。"); return; }
     if(!confirm("要處理 "+todoRows.length+" 位嗎？\n\n🆕 新開收據："+nNew+" 位\n➕ 同年度第 2 張以上（補繳）："+nNth+" 位\n🔁 同一筆入帳、改為「補寄」原收據："+nRe+" 位\n\n⚠️ 新開的請先確認：已核對入帳、申請書審核通過。新開的編號會被占用，無法收回。")) return;
-    BATCH=[]; BATCH_OFF=false; $("bGen").disabled=true; $("bStat").style.cssText=""; var failed=false;
+    BATCH=[]; BATCH_OFF=false; $("bGen").disabled=true; $("bStat").style.cssText=""; var failed=false, skippedRemote=[];
     try{
     for(var i=0;i<todoRows.length;i++){
       var r=todoRows[i]; $("bStat").textContent="產生中… "+(i+1)+" / "+todoRows.length+"（"+r.name+"）";
       if(r.resend){
-        var rec=r.resend, _d0=$("date").value; setForm(rec.f); if(r.mail) $("mail").value=r.mail; $("no").value=rec.no; issuedNo=rec.no; RESEND=rocDate(todayIso()); NTH=rec.nth||1;
-        var cvr=await draw(); RESEND=""; NTH=1; $("date").value=_d0; var blobr=await toBlob(cvr), urlr=URL.createObjectURL(blobr), b64r=cvr.toDataURL("image/png").split(",")[1];
+        var rec=r.resend, _d0=$("date").value; setForm(rec.f); if(r.mail) $("mail").value=r.mail; $("no").value=rec.no; issuedNo=rec.no; RESEND=rocDate(todayIso()); NTH=rec.nth||1; CODE=rec.code||"";
+        var cvr=await draw(); RESEND=""; NTH=1; CODE=""; $("date").value=_d0; var blobr=await toBlob(cvr), urlr=URL.createObjectURL(blobr), b64r=cvr.toDataURL("image/png").split(",")[1];
         BATCH.push({no:rec.no,name:r.name,mail:r.mail||rec.f.mail||"",amt:+rec.f.amt||0,method:rec.f.method,blob:blobr,url:urlr,b64:b64r,sent:"",resend:true});
         addLog({resend:true,no:rec.no,date:rec.f.date||"",name:r.name,amt:+rec.f.amt||0,method:rec.f.method,ts:new Date().toLocaleString("zh-TW")});
         continue; }
       $("name").value=r.name; $("mail").value=r.mail; $("fee").checked=r.fee; $("dues").checked=r.mo>0; $("months").value=r.mo||12; $("period").value=""; $("method").value=r.method; $("disc").checked=false; $("remark").value=r.note||""; $("agent").value=""; $("ref").value=r.ref; calc();
       var no=await batchNo(); if(no===null){ break; }
       if(noUsed(no)){ alert("編號 "+no+" 已經開過了，為避免重號已停止。請到「對帳查詢」檢查。"); break; }
-      NTH=r.nth; var cv=await draw(); NTH=1; var blob=await toBlob(cv), url=URL.createObjectURL(blob), amt=+$("amt").value||0;
+      var vcode="";
+      if(remoteOn()){ var rr=await remoteRegister(no,$("date").value,+$("amt").value||0,r.name,r.ref,rcYear());
+        if(rr&&rr.ok) vcode=rr.code||"";
+        else if(rr&&rr.err==="dupRef"){ skippedRemote.push(r.name+"（雲端已有 "+(rr.no||"")+"）"); continue; }
+        else { skippedRemote.push(r.name+"（雲端登記失敗：沒有驗證碼）"); } }
+      CODE=vcode; NTH=r.nth; var cv=await draw(); NTH=1; CODE=""; var blob=await toBlob(cv), url=URL.createObjectURL(blob), amt=+$("amt").value||0;
       var b64=cv.toDataURL("image/png").split(",")[1];
       BATCH.push({no:no,name:r.name,mail:r.mail,amt:amt,method:r.method,blob:blob,url:url,b64:b64,sent:""});
-      addLog({no:no,date:$("date").value,name:r.name,mail:r.mail,ref:r.ref,nth:r.nth,f:snap(),amt:amt,method:r.method,ts:new Date().toLocaleString("zh-TW")});
+      addLog({no:no,date:$("date").value,name:r.name,mail:r.mail,ref:r.ref,nth:r.nth,code:vcode,f:snap(),amt:amt,method:r.method,ts:new Date().toLocaleString("zh-TW")});
     }
     }catch(err){ failed=true; $("bStat").style.cssText="background:#FDECEA;color:#C0392B"; $("bStat").textContent="⚠️ 產生到一半出錯："+(err&&err.message||err)+"。已產生的收據仍顯示在下方，請先到「對帳查詢」確認，再處理剩下的。"; }
     finally{ $("bGen").disabled=false; }
-    if(!failed){ $("bStat").style.cssText="background:#EAF6EE;color:#0F5C36"; $("bStat").textContent="✅ 已產生 "+BATCH.length+" 張收據（其中 "+BATCH.filter(function(x){return x.mail;}).length+" 位有 Email）。請先看過圖片確認無誤，再下載或寄出。"; }
+    if(!failed){ $("bStat").style.cssText="background:#EAF6EE;color:#0F5C36"; $("bStat").textContent="✅ 已產生 "+BATCH.length+" 張收據（其中 "+BATCH.filter(function(x){return x.mail;}).length+" 位有 Email）。請先看過圖片確認無誤，再下載或寄出。"+(skippedRemote.length?"\n⚠️ 雲端查驗有 "+skippedRemote.length+" 位需要注意："+skippedRemote.join("、"):""); }
     renderBatch();
   });
   $("bZip").addEventListener("click",async function(){

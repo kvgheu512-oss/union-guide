@@ -92,7 +92,9 @@
 - **在職名單雜湊核對**（`hr-verify.html`＋`hrhash.js`）：有 Excel 的人貼「員編／姓名／單位」＋密語 → HMAC-SHA256 取前 80 位元產生雜湊清單（含 `E:員編`、`EN:員編|姓名`、`N:姓名|單位` 三種鍵）；核對的人匯入清單（`localStorage ebn_hrhash_v1`，只有雜湊）＋輸入同一密語核對。pay-import 的「③-a 在職名單核對」可批次核對，不在名單的標紅。**不是絕對安全**（員編空間小，密語外流可被猜測驗證）；使用院方人事名單需確認個資法／院方授權。
 - **郵局明細 CSV 匯入**：`#bankCsv`，先試 UTF-8 解碼失敗改 Big5；找標題列（日期／存入或金額／支出／摘要／備註帳號）逐欄解析，找不到標題退回文字解析。名冊對應：員編＞姓名＋單位＞姓名（同名標「名冊同名」）。
 - **員編會變（轉正職）**：①名冊編輯時改員編，舊員編自動存進 `m.noOld`（卡片顯示「舊員編」，可搜尋）②`hrhash.js` 有「員編對照」`ebn_empalias_v1`（新舊員編視為同一人，並自動納入名冊的 noOld 歷史）；產生雜湊清單時 Excel 可多一欄「舊員編」③收款匯入名冊對應用 `EBNHr.aliasGroup` 展開別名，表上員編與名冊不同時出現「換過員編？記為同一人」按鈕。
-- 尚未做：開完收據後把「姓名→收據編號」回填到試算表。
+- **雲端查驗（11/29，取號 Apps Script 需更新部署才生效）**：`tools/quhao-apps-script.gs` 新增 `rcheck`／`rregister`／`rvoid`（要 key）與 `verify`（公開、不要 key）＋工作表「收據查驗」（只存編號、日期、金額、驗證碼、核對碼雜湊 rh、會員雜湊 mk、年度、作廢；**不存姓名、Email、銀行帳號**）。rh／mk 由網站在手機上用「取號網址裡的 key」做 HMAC 算出，程式端也看不到原文。效果：①不同手機也擋「同一筆入帳開兩張」（伺服器端以 LockService 原子檢查 rh）②同名今年已有收據的提示（mk）③收據圖印「驗證碼」＋查驗網址 ④公開 `verify.html` 輸入編號＋驗證碼查真偽（不顯示姓名；每天上限 3000 次防暴力猜）⑤作廢同步到雲端。驗證碼＝HMAC(SECRET_KEY, 編號|日期|金額) 前 40 位元的 8 碼英數。公開查驗網址放 `public.json` 的 `org.rcptVerifyUrl`（org.html 欄位，**絕不能帶 ?key=**）。收據頁只在「雲端取號啟用且非示範模式」才呼叫；連不上會明確提示「沒有驗證碼／沒有跨手機防重複」讓人決定要不要繼續。**QR code 未做**（沙箱連不到 CDN 無法驗證，只印文字網址）。
+- 收據頁新增：「📋 複製姓名→收據編號（貼回試算表）」、「💸 溢繳待退費登記」（`ebn_rcpt_refund_v1`）；補寄保留優惠名稱（snap 存 discName）。
+- 尚未做：QR code；幹部通行碼改強（需使用者確認，因為要改全站各頁的閘門雜湊）。
 
 ## 測試（沙箱）
 CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http.server`＋Playwright：chrome=`/opt/pw-browsers/chromium-1194/chrome-linux/chrome`，playwright-core=`/opt/node22/lib/node_modules/playwright/node_modules/playwright-core`。

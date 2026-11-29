@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1A3A6B">
+<title>收據真偽查驗｜高榮企業工會</title>
+<style>
+  :root{--navy:#1A3A6B;--navy-deep:#122A4F;--ink:#1A1A1A;--soft:#666;--bg:#F4F6FA;--card:#fff;--line:#D8E0EC;--green:#1A7A4A;--red:#C0392B;--gold:#FEF9E7;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.8;-webkit-text-size-adjust:100%}
+  .header{background:linear-gradient(160deg,#1A3A6B,#122A4F);color:#fff;padding:1.6rem 1.2rem 1.3rem;text-align:center}
+  .header h1{font-size:20px}.header p{font-size:13px;opacity:.92;margin-top:4px}
+  main{max-width:640px;margin:0 auto;padding:1rem 1rem 4rem}
+  .back{display:inline-block;margin:.8rem 0 0;font-size:14px;color:var(--navy);text-decoration:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.1rem;margin-bottom:1rem;border-top:4px solid var(--navy)}
+  .card h2{font-size:17px;color:var(--navy-deep);margin-bottom:.5rem}
+  .big{font-size:17px}
+  .note{font-size:13.5px;color:var(--soft);line-height:1.75;margin-top:.4rem}
+  .warn{background:#FDECEA;border:1px solid #F3C9C4;color:#7B1818;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .tip{background:var(--gold);border:1px solid #EAD67A;color:#5C4000;border-radius:10px;padding:.7rem .85rem;font-size:14.5px;margin:.6rem 0}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:.6rem 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .dot{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#fff;margin-top:2px}
+  .ok{background:var(--green)}.no{background:var(--red)}.mid{background:#B7860B}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;background:var(--navy);color:#fff;border:0;border-radius:12px;padding:.85rem;font-weight:700;font-size:16px;cursor:pointer;margin-top:.7rem}
+  .btn.g{background:var(--green)}.btn.o{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+  .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:8px;flex:0 0 auto}
+  .step h2{display:flex;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin:.5rem 0}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#EAF0FA}
+  input[type=number],select{width:100%;padding:.6rem .7rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;background:#fff}
+  label{display:block;font-weight:700;font-size:14px;margin:.5rem 0 .2rem;color:var(--navy-deep)}
+  .res{background:#EAF6EE;border:1.5px solid #7FBF97;border-radius:12px;padding:.75rem .9rem;margin-top:.6rem;font-size:16px}
+  details{margin:.4rem 0} summary{cursor:pointer;font-weight:700;padding:.3rem 0}
+  .todo label{display:flex;gap:8px;font-weight:400;font-size:15px;margin:.3rem 0;color:var(--ink)}
+  .todo input{width:20px;height:20px;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="header"><h1>🔎 收據真偽查驗</h1><p>輸入收據上的「編號」與「驗證碼」，向工會查證</p></div>
+<main>
+  <a class="back" href="./">‹ 回工會首頁</a>
+  <div class="card" style="margin-top:.8rem">
+    <h2>怎麼查</h2>
+    <div class="big" style="font-size:16px">電子收據下方印有「<b>驗證碼</b>」（像 <code>AB3D-9KXM</code>）。輸入<b>收據編號</b>（例 <code>115-001</code>）與驗證碼，就能查工會紀錄裡有沒有這張、金額與日期是否相符。</div>
+    <label>收據編號</label><input type="text" id="no" autocomplete="off" placeholder="例：115-001" style="width:100%;padding:.6rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px">
+    <label>驗證碼</label><input type="text" id="code" autocomplete="off" placeholder="例：AB3D-9KXM" style="width:100%;padding:.6rem;font-size:16px;border:1.5px solid var(--line);border-radius:10px">
+    <button class="btn g" id="go" type="button">查驗</button>
+    <div id="out"></div>
+    <div class="note">・為保護隱私，這裡<b>不顯示姓名</b>，只顯示編號、日期、金額與是否作廢。請<b>自己再核對</b>手上收據的姓名、金額、日期，是否與這裡一致。<br>・查不到不一定是假的（例如舊版收據沒有驗證碼），請洽工會幹部。</div>
+  </div>
+</main>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function base(){ try{ var o=(window.EBNOrg&&EBNOrg.publicData&&EBNOrg.publicData().org)||{}; var u=String(o.rcptVerifyUrl||"").trim(); return (/^https:\/\/script\.google\.com\/macros\/s\/[^?#]+\/exec$/.test(u))?u:""; }catch(e){ return ""; } }
+  $("go").addEventListener("click",async function(){
+    var no=$("no").value.trim(), code=$("code").value.trim(), o=$("out"), u=base();
+    if(!no||!code){ o.innerHTML='<div class="warn">請填編號與驗證碼。</div>'; return; }
+    if(!u){ o.innerHTML='<div class="warn">查驗服務尚未開通（或網站資料還在載入，請稍後再試）。</div>'; return; }
+    o.innerHTML='<div class="note">查驗中…</div>';
+    try{
+      var ctrl=new AbortController(), to=setTimeout(function(){ ctrl.abort(); },15000);
+      var r=await fetch(u+"?action=verify&no="+encodeURIComponent(no)+"&code="+encodeURIComponent(code),{signal:ctrl.signal}); clearTimeout(to);
+      var j=await r.json();
+      if(j&&j.ok){ o.innerHTML=j.void?'<div class="warn">🚫 這張收據<b>已作廢</b>（編號 '+esc(j.no)+'）。持有人應該有新的收據取代，請洽工會。</div>':'<div class="tip" style="background:#EAF6EE;border-color:#7FBF97;color:#0F5C36">✅ <b>工會紀錄相符</b><br>收據編號：'+esc(j.no)+'<br>日期：'+esc(j.date)+'<br>金額：NT$ '+Number(j.amt).toLocaleString("en-US")+'<br><span style="font-size:13px">請再核對你手上這張的姓名、金額、日期是否與上面一致。</span></div>'; }
+      else o.innerHTML='<div class="warn">❌ '+esc((j&&j.err)||"查無相符的收據")+'</div>';
+    }catch(e){ o.innerHTML='<div class="warn">連不上查驗服務，請稍後再試。</div>'; }
+  });
+})();
+</script>
+<script src="org.js" defer></script>
+<script src="common.js" defer></script>
+</body></html>

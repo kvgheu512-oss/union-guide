@@ -36,6 +36,7 @@
     ["docSeqPrep", "籌備期文號目前流水號", "下一件會用這個號，發文後自動+1"],
     ["quhaoUrl", "雲端取號服務網址", "進階（解決撞號）：部署 Apps Script 取號服務後，把網址加 ?key=通行碼 貼進來。⚠️ 此欄只存這台裝置、發布時自動剔除不會公開——網址請由幹部間私下傳（LINE），每台要用的裝置各貼一次"],
     ["rcptQuhaoUrl", "電子收據取號服務網址（只管收據，跟公文完全分開）", "部署「收據取號」Apps Script 後，把網址加 ?key=通行碼 貼進來。⚠️ 此欄只存這台裝置、發布時自動剔除不會公開——網址請由幹部間私下傳（LINE），每台要開收據的裝置各貼一次。這個服務只算收據編號（115-001…），不會動到公文文號"],
+    ["rcptVerifyUrl", "收據真偽查驗服務網址（公開，不含 key）", "收據取號程式（Apps Script）更新部署後，把『網址本身（結尾 /exec，後面不要加 ?key）』貼這裡並按「儲存與發布」；verify.html 會用它讓會員查收據真偽。⚠️ 這欄會公開，所以絕對不能帶 ?key="],
     ["beikeUrl", "貝殼集器繳款連結", "申請開通貝殼集器後把收款連結貼這裡並發布；繳費方式頁（pay.html）會自動顯示線上繳費按鈕。未開通前留空"],
     ["joinSheetUrl", "入會申請書自動回傳網址", "部署「入會申請自動寫入 Google Sheet」服務後，把網址貼這裡並發布；join-form.html 送出申請時會自動回傳，不用再靠會員手動傳連結。這欄會公開（寫在網頁原始碼裡讓所有申請人都連得到），不是機密，未部署前留空"]
   ];
@@ -213,8 +214,10 @@
   // 電子收據編號：跟公文共用同一個雲端計數服務，但獨立一條序列（series=rcpt），編號格式「115-001」
   function quhaoReceipt(year, note) { return quhaoCall("action=next&series=rcpt&year=" + encodeURIComponent(year || "") + "&subject=" + encodeURIComponent(note || ""), rcptBase()); }
   function rcptPeek() { return quhaoCall("action=peek", rcptBase()); }
+  function rcptKey() { try { return new URL(rcptBase()).searchParams.get("key") || ""; } catch (e) { return ""; } }
+  function rcptCall(params) { return quhaoCall(params, rcptBase()); }
 
-  window.EBNOrg = { get: get, set: set, fill: fill, peekDocNo: peekDocNo, nextDocNo: nextDocNo, getLog: getLog, setLog: setLog, getInLog: getInLog, setInLog: setInLog, addIncoming: addIncoming, publicData: publicData, publicAddr: publicAddr, publicLoaded: publicLoaded, hasPublicData: hasPublicData, loadPublic: loadPublic, buildPublic: buildPublic, FIELDS: FIELDS, KEY: KEY, LOG: LOG, PUB: PUB, cadres: cadres, setCadres: setCadres, cadreName: cadreName, CADRE_ROLES: CADRE_ROLES, CADRE_DEFAULTS: CADRE_DEFAULTS, CKEY: CKEY, candidates: candidates, setCandidates: setCandidates, CANDKEY: CANDKEY, fmtNo: fmtNo, localDateStr: localDateStr, quhao: { receipt: quhaoReceipt, rcptEnabled: rcptEnabled, rcptPeek: rcptPeek, enabled: quhaoEnabled, peek: quhaoPeek, next: quhaoNext, log: quhaoGetLog } };
+  window.EBNOrg = { get: get, set: set, fill: fill, peekDocNo: peekDocNo, nextDocNo: nextDocNo, getLog: getLog, setLog: setLog, getInLog: getInLog, setInLog: setInLog, addIncoming: addIncoming, publicData: publicData, publicAddr: publicAddr, publicLoaded: publicLoaded, hasPublicData: hasPublicData, loadPublic: loadPublic, buildPublic: buildPublic, FIELDS: FIELDS, KEY: KEY, LOG: LOG, PUB: PUB, cadres: cadres, setCadres: setCadres, cadreName: cadreName, CADRE_ROLES: CADRE_ROLES, CADRE_DEFAULTS: CADRE_DEFAULTS, CKEY: CKEY, candidates: candidates, setCandidates: setCandidates, CANDKEY: CANDKEY, fmtNo: fmtNo, localDateStr: localDateStr, quhao: { receipt: quhaoReceipt, rcptEnabled: rcptEnabled, rcptPeek: rcptPeek, rcptKey: rcptKey, rcptCall: rcptCall, enabled: quhaoEnabled, peek: quhaoPeek, next: quhaoNext, log: quhaoGetLog } };
   // 先用本機草稿即時填一次（不必等網路）；public.json 載到後再填一次（公告版蓋上來）
   function init() { fill(); loadPublic(function () { fill(); try { document.dispatchEvent(new CustomEvent("ebnorg:public")); } catch (e) {} }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
