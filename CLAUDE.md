@@ -106,11 +106,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-30
 
 最近 commits：
+  b9ce4af 小幫手：提醒框固定在最上面不被捲動蓋住；監事／理事長帳號自動隱藏寫入按鈕並擋下寫入動作 版本 2026113005
+  634308a 自動更新 CLAUDE.md 最近進度（Stop hook）
   6c785a0 自動更新 CLAUDE.md 最近進度（Stop hook）
   4cfbd53 自動更新 CLAUDE.md 最近進度（Stop hook）
   dc71e7b 自動更新 CLAUDE.md 最近進度（Stop hook）
-  812881c 自動更新 CLAUDE.md 最近進度（Stop hook）
-  bf2f0e7 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
