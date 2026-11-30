@@ -1,7 +1,7 @@
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026113003";
+var 程式版本_ = "2026113004";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -11,6 +11,7 @@ function onOpen() {
     .addSeparator()
     .addItem("🆕 啟用欠繳催繳／退會結算", "啟用進階功能")
     .addItem("📥 從「暫存」匯入繳費（●★8~12）", "匯入舊表繳費")
+    .addItem("📋 建立「未入會名單」（招募用）", "建立未入會名單")
     .addItem("🧹 清掉範例資料", "清除範例資料")
     .addItem("🔍 檢查目前這一頁", "檢查目前分頁")
     .addSeparator()
@@ -166,6 +167,8 @@ function 小幫手HTML_() {
     '<p>名單<b>自動產生</b>，不用輸入。</p><ol><li>「算到哪個月」黃色格，通常不用改</li><li>看名單：誰欠幾個月、入會費有沒有收</li><li>按下面「<b>取得催繳訊息</b>」，複製</li><li>用 LINE <b>私訊</b>給對方</li></ol><div class="tip">⚠ 不要貼群組，有個人資料。<br>對方說已繳？到「銀行入帳」查有沒有那筆。</div>'},
    {id:"退會",sheet:"退會結算",title:"⑪ 退會（全自動）",goto:["退會結算","A5"],body:
     '<ol><li>到「<b>會員主檔</b>」，找到那個人</li><li>「狀態」改成<b>出會</b></li><li>「退會日期」會<b>自動填今天</b>（要改日期可以手改）</li><li>回這頁，看「<b>多繳月數</b>」</li></ol><div class="tip">要不要退費、退多少，依章程與入退會辦法，<b>由理事會決定</b>。退完，把「繳費明細」該筆狀態改成「已退費」。</div>'},
+   {id:"未入會",sheet:"未入會名單",title:"⑫ 未入會名單（招募用）",goto:["未入會名單","A4"],body:
+    '<p>舊表裡<b>有名字、但沒繳費</b>的人。他們還不是會員。</p><ol><li>第一次：按下面「<b>建立名單</b>」，貼舊表網址、分頁名稱</li><li>A5 如果是 #REF!，點它按「<b>允許存取</b>」</li><li>按「<b>取得邀請訊息</b>」，複製</li><li>用 LINE <b>私訊</b>，不要貼群組</li></ol><div class="tip">他們繳費入會後，舊表填上 ●★，名單會自動少一個人。</div>'},
    {id:"問題",sheet:"",title:"❓ 卡住了",goto:null,body:
     '<p><b>貼錯地方？</b>按 Ctrl+Z</p><p><b>紅色？</b>按「檢查這一頁」，它會說明</p><p><b>按鈕沒反應？</b>第一次要按「允許」；不行就重新整理</p>'}
   ];
@@ -179,6 +182,7 @@ function 小幫手HTML_() {
     (c.web||[]).forEach(function(w){h+='<a class="btn web" href="'+w[1]+'">'+w[0]+'</a>';});
     if(c.goto){h+='<button class="go" onclick="go(\\''+c.goto[0]+'\\',\\''+c.goto[1]+'\\')">👉 帶我去這個分頁</button>';}
     if(c.sheet==="繳費明細"){h+='<button class="go" style="background:#B7860B" onclick="imp()">📥 從「暫存」匯入繳費</button>';}
+    if(c.sheet==="未入會名單"){h+='<button class="go" style="background:#B7860B" onclick="mk()">🛠 建立名單</button><button class="web" style="background:#1A7A4A" onclick="inv()">📋 取得邀請訊息</button>';}
     if(c.sheet==="欠繳催繳"){h+='<button class="web" style="background:#B7860B" onclick="msgs()">📋 取得催繳訊息</button>';}
     if(["會員主檔","繳費明細","收支日記簿"].indexOf(c.sheet)>=0){h+='<button class="clr" onclick="clr()">🧹 清掉範例資料</button>';}
     if(["會員主檔","繳費明細","銀行入帳","收支日記簿","對帳檢查"].indexOf(c.sheet)>=0){h+='<button class="chk" onclick="chk()">🔍 檢查這一頁</button>';}
@@ -191,6 +195,10 @@ function 小幫手HTML_() {
   function go(s,a){google.script.run.withSuccessHandler(function(r){if(r!=="ok"){alert(r);}}).小幫手_前往(s,a);}
   function clr(){if(!confirm("要清掉「範例」那幾列資料嗎？（真實資料不會被動到）"))return; google.script.run.withSuccessHandler(function(n){alert(n>0?"✅ 已清掉範例資料。":"沒有找到範例資料（可能已經清過）。");}).小幫手_清範例();}
   function imp(){google.script.run.withFailureHandler(function(e){alert('失敗：'+e.message);}).匯入舊表繳費();}
+  function mk(){google.script.run.withFailureHandler(function(e){alert('失敗：'+e.message);}).建立未入會名單();}
+  function inv(){google.script.run.withSuccessHandler(function(t){
+    if(!t){el("res").innerHTML="<div class='bad'>還沒有名單。請先按「建立名單」，或等 A5 出現資料。</div>";return;}
+    el("res").innerHTML='<h2 style="font-size:14px">📋 邀請訊息</h2><textarea id="mt" style="width:100%;height:220px">'+t.replace(/</g,"&lt;")+'</textarea><button class="go" onclick="cp()">複製全部</button><div class="tip">⚠ 用 LINE 私訊，每人貼自己那一則。</div>';el("res").scrollIntoView();}).小幫手_邀請文字();}
   function chk(){el("res").innerHTML="檢查中…"; google.script.run.withSuccessHandler(function(r){var h='<h2 style="font-size:14px">🔍 檢查結果</h2>'; r.forEach(function(x){h+='<div class="'+(x.ok?'ok':'bad')+'">'+(x.ok?'✅ ':'⚠️ ')+x.text+'</div>';}); el("res").innerHTML=h; el("res").scrollIntoView();}).小幫手_檢查();}
   function upd(name){
    if(name!==cur){cur=name; var c=CARDS.filter(function(x){return x.sheet===name;})[0]; el("now").innerHTML="你現在在：<b>"+name+"</b>"+(c?"<br>👇 下面已經幫你展開這一頁要做的事":"<br>（這一頁沒有特別要做的，點下面任一標題看說明）"); render();}

@@ -187,3 +187,34 @@ function 匯入舊表繳費() {
   }
   ui.alert("✅ 已匯入 " + add.length + " 列繳費紀錄，並補了 " + filled + " 位的入會日期。\n\n接著請到「繳費明細」看一眼，再按小幫手的「檢查這一頁」。");
 }
+
+/* ═══════════════ 未入會名單：舊表裡有名字、但 2026／2027 都沒填 ●★ 的人（招募用） ═══════════════ */
+function 建立未入會名單() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi();
+  var r1 = ui.prompt("未入會名單（1/2）", "請貼上「舊表（Google 版）」的網址：", ui.ButtonSet.OK_CANCEL);
+  if (r1.getSelectedButton() !== ui.Button.OK) return;
+  var m = String(r1.getResponseText()).match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (!m) { ui.alert("這看起來不是 Google 試算表網址（要有 /d/ 一大串英數字）。請重新操作。"); return; }
+  var r2 = ui.prompt("未入會名單（2/2）", "舊表最下面的分頁名稱（例：工作表1）：", ui.ButtonSet.OK_CANCEL);
+  if (r2.getSelectedButton() !== ui.Button.OK) return;
+  var tab = String(r2.getResponseText()).trim() || "工作表1";
+  var url = "https://docs.google.com/spreadsheets/d/" + m[1];
+  var old = ss.getSheetByName("未入會名單"); if (old) ss.deleteSheet(old);
+  var S = ss.insertSheet("未入會名單");
+  S.getRange("A1").setValue("📋 未入會名單（自動，不用輸入）").setFontSize(15).setFontWeight("bold");
+  S.getRange("A2").setFormula('="舊表裡有名字、但 2026／2027 都沒有 ● ★ 的人，共 "&COUNTA(B5:B)&" 位。這些人還不是會員，邀請訊息請私訊給對方，不要貼群組。"').setFontColor("#666666");
+  S.getRange("A4:E4").setValues([["員編", "姓名", "單位", "職稱", "邀請訊息（複製這格，私訊給對方）"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  [90, 90, 110, 90, 560].forEach(function (w, i) { S.setColumnWidth(i + 1, w); });
+  S.setFrozenRows(4);
+  var f = '=IFERROR(LET(d,IMPORTRANGE("' + url + '","\'' + tab.replace(/'/g, "''") + '\'!A2:G"),FILTER(CHOOSECOLS(d,3,4,2,1),(CHOOSECOLS(d,4)<>"")*(CHOOSECOLS(d,5)="")*(CHOOSECOLS(d,6)=""))),"（沒有符合的人，或還沒允許存取）")';
+  S.getRange("A5").setFormula(f);
+  S.getRange("E5").setFormula('=ARRAYFORMULA(IF(B5:B="","",B5:B&"您好，我是高榮企業工會總務。工會目前接受會員加入：入會費 1,250 元，常年會費每月 250 元。有意願的話，入會說明與申請方式請看：https://kvgheu512-oss.github.io/union-guide/ 。如果不需要，請直接忽略，謝謝！"))');
+  S.getRange("E5:E500").setWrap(true);
+  ss.setActiveSheet(S);
+  ui.alert("✅ 已建立「未入會名單」。\n如果 A5 顯示 #REF!，點那一格，按「允許存取」。\n\n名單出來後，到小幫手按「取得邀請訊息」。");
+}
+function 小幫手_邀請文字() {
+  var S = SpreadsheetApp.getActive().getSheetByName("未入會名單"); if (!S) return "";
+  var n = Math.min(S.getLastRow(), 600); if (n < 5) return "";
+  return S.getRange(5, 5, n - 4, 1).getValues().map(function (r) { return String(r[0]); }).filter(function (x) { return x; }).join("\n\n──────\n\n");
+}
