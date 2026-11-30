@@ -106,11 +106,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-30
 
 最近 commits：
+  4cfbd53 自動更新 CLAUDE.md 最近進度（Stop hook）
   dc71e7b 自動更新 CLAUDE.md 最近進度（Stop hook）
   812881c 自動更新 CLAUDE.md 最近進度（Stop hook）
   bf2f0e7 自動更新 CLAUDE.md 最近進度（Stop hook）
   cc059f0 自動更新 CLAUDE.md 最近進度（Stop hook）
-  1f71155 試算表新增「未入會名單」：從舊表列出沒繳費的人並附邀請訊息 版本 2026113004
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
