@@ -435,7 +435,7 @@ function 確認重建B_(names) {
   return ui.alert("⚠️ 偵測到「" + names.join("、") + "」裡可能已有真實資料（約 " + n + " 筆）。\n重建會把這些分頁清空重來！\n\n確定要重建嗎？（建議先到「檔案 → 建立副本」備份）", ui.ButtonSet.YES_NO) === ui.Button.YES;
 }
 
-/* ═══════════ 以下是進階功能（欠繳、退會、總額對帳） ═══════════ */
+/* ═══════════ 以下是進階功能（欠繳、退會、總額對帳、舊表匯入） ═══════════ */
 
 /* 高榮企業工會 · 進階功能：①欠繳催繳 ②退會結算 ③每月總額對帳（存摺最後防線） ④備份狀態
    不會動到你已經貼好的資料：只「新增」分頁與欄位。可重複執行。 */
@@ -572,12 +572,67 @@ function 小幫手_催繳文字() {
   return v.join("\n\n──────\n\n");
 }
 
+/* ═══════════════ 從「暫存」匯入繳費（把舊表的 ●★8~12 轉成繳費明細，不經過網站） ═══════════════
+   「暫存」A1 的公式要抓 7 欄（員編、姓名、單位、職稱、2026、2027、實收金額）。
+   規則：● ＝ 入會費 1,250；★ ＝ 常年會費；有「8~12」＝ 8 月到 12 月共 5 個月，沒寫就算 12 個月。
+   有 ● 又寫「8~12」→ 入會日期補 該年8月。狀態一律先放「待核對」（等你對完銀行入帳再改）。 */
+function 解析舊表繳費_(txt, year) {
+  var s = String(txt || "").trim(), out = { rows: [], joinMonth: 0, warn: "" };
+  if (!s) return out;
+  var hasJoin = s.indexOf("●") >= 0 || s.indexOf("•") >= 0 || s.indexOf("○") >= 0;
+  var hasFee = s.indexOf("★") >= 0 || s.indexOf("☆") >= 0;
+  var m = s.match(/(\d{1,2})\s*[~～〜\-–]\s*(\d{1,2})/), months = 12;
+  if (m) { var a = parseInt(m[1], 10), b = parseInt(m[2], 10); if (a >= 1 && b <= 12 && b >= a) { months = b - a + 1; if (hasJoin) out.joinMonth = a; } }
+  else if (hasFee && hasJoin) out.warn = "月數沒寫，暫以12個月，請確認";
+  if (hasJoin) out.rows.push({ item: "入會費", year: year, months: "", amt: 1250 });
+  if (hasFee) out.rows.push({ item: "常年會費", year: year, months: months, amt: months * 250 });
+  return out;
+}
+function 匯入舊表繳費() {
+  var ss = SpreadsheetApp.getActive(), T = ss.getSheetByName("暫存"), D = ss.getSheetByName("繳費明細"), M = ss.getSheetByName("會員主檔"), ui = SpreadsheetApp.getUi();
+  if (!T || !D || !M) { ui.alert("找不到「暫存」「繳費明細」或「會員主檔」分頁。"); return; }
+  var vals = T.getRange(1, 1, Math.max(T.getLastRow(), 1), 7).getValues().filter(function (r) { return String(r[0]).trim() !== "" || String(r[1]).trim() !== ""; });
+  if (!vals.length) { ui.alert("「暫存」沒有資料。請先確認 A1 的公式抓的是 7 欄（員編、姓名、單位、職稱、2026、2027、實收金額）。"); return; }
+  var Y1 = 2026, Y2 = 2027, add = [], joins = {}, warns = 0, nJoin = 0, nFee = 0, people = 0;
+  // 已有的紀錄不重複匯入
+  var lastD = Math.min(D.getLastRow(), 5000), exist = {};
+  if (lastD >= 2) D.getRange(2, 1, lastD - 1, 13).getValues().forEach(function (r) { if (String(r[2]).trim() && String(r[0]).indexOf("範例") < 0 && String(r[2]).indexOf("範例") < 0) exist[String(r[2]).trim() + "|" + r[5] + "|" + r[6]] = 1; });
+  vals.forEach(function (r) {
+    var emp = String(r[0]).trim(), nm = String(r[1]).trim(), unit = String(r[2]).trim(), note = String(r[6] || "").trim(), any = false;
+    [[r[4], Y1], [r[5], Y2]].forEach(function (c) {
+      var p = 解析舊表繳費_(c[0], c[1]);
+      if (p.joinMonth && !joins[emp]) joins[emp] = c[1] + "-" + ("0" + p.joinMonth).slice(-2) + "-01";
+      p.rows.forEach(function (x) {
+        var key = emp + "|" + x.item + "|" + x.year; if (exist[key]) return; exist[key] = 1;
+        var memo = [p.warn, note].filter(function (z) { return z; }).join("；"); if (p.warn) warns++;
+        add.push(["EMP-" + emp, "", emp, nm, unit, x.item, x.year, x.months, x.amt, "郵局轉帳", "", "待核對", memo]);
+        if (x.item === "入會費") nJoin++; else nFee++; any = true;
+      });
+    });
+    if (any) people++;
+  });
+  if (!add.length) { ui.alert("沒有可新增的繳費紀錄（可能都已經匯入過了）。"); return; }
+  var msg = "將新增 " + add.length + " 列繳費紀錄（" + people + " 位會員）：\n入會費 " + nJoin + " 筆、常年會費 " + nFee + " 筆。" + (warns ? "\n⚠ 有 " + warns + " 筆沒寫月數，暫以 12 個月，備註會標出來。" : "") + "\n\n狀態先放「待核對」，核對碼先用 EMP-員編。\n確定要匯入嗎？（做錯可按 Ctrl+Z，或用版本記錄還原）";
+  if (ui.alert(msg, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  小幫手_清範例();
+  var last = Math.min(D.getLastRow(), 5000), start = 2;
+  if (last >= 2) { var col = D.getRange(2, 1, last - 1, 13).getValues(); for (var i = col.length - 1; i >= 0; i--) { if (col[i].join("") !== "") { start = i + 3; break; } } }
+  D.getRange(start, 1, add.length, 13).setValues(add);
+  // 補入會日期（只補空白的）
+  var lm = Math.min(M.getLastRow(), 5000), filled = 0;
+  if (lm >= 2) {
+    var mv = M.getRange(2, 1, lm - 1, 6).getValues();
+    mv.forEach(function (r, i) { var e = String(r[0]).trim(); if (e && joins[e] && String(r[5]).trim() === "") { M.getRange(i + 2, 6).setValue(joins[e]); filled++; } });
+  }
+  ui.alert("✅ 已匯入 " + add.length + " 列繳費紀錄，並補了 " + filled + " 位的入會日期。\n\n接著請到「繳費明細」看一眼，再按小幫手的「檢查這一頁」。");
+}
+
 /* ═══════════ 以下是小幫手側邊視窗 ═══════════ */
 
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026112917";
+var 程式版本_ = "2026113001";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -586,6 +641,7 @@ function onOpen() {
     .addItem("📖 開啟小幫手（一步一步教你）", "開啟小幫手")
     .addSeparator()
     .addItem("🆕 啟用欠繳催繳／退會結算", "啟用進階功能")
+    .addItem("📥 從「暫存」匯入繳費（●★8~12）", "匯入舊表繳費")
     .addItem("🧹 清掉範例資料", "清除範例資料")
     .addItem("🔍 檢查目前這一頁", "檢查目前分頁")
     .addSeparator()
@@ -753,6 +809,7 @@ function 小幫手HTML_() {
     h+='<div class="card'+(isHl?' hl open':'')+'" id="c'+i+'"><h2 onclick="tg('+i+')">'+c.title+'</h2><div class="body">'+c.body;
     (c.web||[]).forEach(function(w){h+='<a class="btn web" href="'+w[1]+'">'+w[0]+'</a>';});
     if(c.goto){h+='<button class="go" onclick="go(\\''+c.goto[0]+'\\',\\''+c.goto[1]+'\\')">👉 帶我去這個分頁</button>';}
+    if(c.sheet==="繳費明細"){h+='<button class="go" style="background:#B7860B" onclick="imp()">📥 從「暫存」匯入繳費</button>';}
     if(c.sheet==="欠繳催繳"){h+='<button class="web" style="background:#B7860B" onclick="msgs()">📋 取得催繳訊息</button>';}
     if(["會員主檔","繳費明細","收支日記簿"].indexOf(c.sheet)>=0){h+='<button class="clr" onclick="clr()">🧹 清掉範例資料</button>';}
     if(["會員主檔","繳費明細","銀行入帳","收支日記簿","對帳檢查"].indexOf(c.sheet)>=0){h+='<button class="chk" onclick="chk()">🔍 檢查這一頁</button>';}
@@ -764,6 +821,7 @@ function 小幫手HTML_() {
   function tg(i){var c=el("c"+i); c.classList.toggle("open");}
   function go(s,a){google.script.run.withSuccessHandler(function(r){if(r!=="ok"){alert(r);}}).小幫手_前往(s,a);}
   function clr(){if(!confirm("要清掉「範例」那幾列資料嗎？（真實資料不會被動到）"))return; google.script.run.withSuccessHandler(function(n){alert(n>0?"✅ 已清掉範例資料。":"沒有找到範例資料（可能已經清過）。");}).小幫手_清範例();}
+  function imp(){google.script.run.withFailureHandler(function(e){alert('失敗：'+e.message);}).匯入舊表繳費();}
   function chk(){el("res").innerHTML="檢查中…"; google.script.run.withSuccessHandler(function(r){var h='<h2 style="font-size:14px">🔍 檢查結果</h2>'; r.forEach(function(x){h+='<div class="'+(x.ok?'ok':'bad')+'">'+(x.ok?'✅ ':'⚠️ ')+x.text+'</div>';}); el("res").innerHTML=h; el("res").scrollIntoView();}).小幫手_檢查();}
   function upd(name){
    if(name!==cur){cur=name; var c=CARDS.filter(function(x){return x.sheet===name;})[0]; el("now").innerHTML="你現在在：<b>"+name+"</b>"+(c?"<br>👇 下面已經幫你展開這一頁要做的事":"<br>（這一頁沒有特別要做的，點下面任一標題看說明）"); render();}

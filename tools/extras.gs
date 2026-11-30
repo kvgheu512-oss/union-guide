@@ -132,3 +132,58 @@ function 小幫手_催繳文字() {
   var v = K.getRange(2, 10, 500, 1).getValues().map(function (r) { return String(r[0]); }).filter(function (x) { return x; });
   return v.join("\n\n──────\n\n");
 }
+
+/* ═══════════════ 從「暫存」匯入繳費（把舊表的 ●★8~12 轉成繳費明細，不經過網站） ═══════════════
+   「暫存」A1 的公式要抓 7 欄（員編、姓名、單位、職稱、2026、2027、實收金額）。
+   規則：● ＝ 入會費 1,250；★ ＝ 常年會費；有「8~12」＝ 8 月到 12 月共 5 個月，沒寫就算 12 個月。
+   有 ● 又寫「8~12」→ 入會日期補 該年8月。狀態一律先放「待核對」（等你對完銀行入帳再改）。 */
+function 解析舊表繳費_(txt, year) {
+  var s = String(txt || "").trim(), out = { rows: [], joinMonth: 0, warn: "" };
+  if (!s) return out;
+  var hasJoin = s.indexOf("●") >= 0 || s.indexOf("•") >= 0 || s.indexOf("○") >= 0;
+  var hasFee = s.indexOf("★") >= 0 || s.indexOf("☆") >= 0;
+  var m = s.match(/(\d{1,2})\s*[~～〜\-–]\s*(\d{1,2})/), months = 12;
+  if (m) { var a = parseInt(m[1], 10), b = parseInt(m[2], 10); if (a >= 1 && b <= 12 && b >= a) { months = b - a + 1; if (hasJoin) out.joinMonth = a; } }
+  else if (hasFee && hasJoin) out.warn = "月數沒寫，暫以12個月，請確認";
+  if (hasJoin) out.rows.push({ item: "入會費", year: year, months: "", amt: 1250 });
+  if (hasFee) out.rows.push({ item: "常年會費", year: year, months: months, amt: months * 250 });
+  return out;
+}
+function 匯入舊表繳費() {
+  var ss = SpreadsheetApp.getActive(), T = ss.getSheetByName("暫存"), D = ss.getSheetByName("繳費明細"), M = ss.getSheetByName("會員主檔"), ui = SpreadsheetApp.getUi();
+  if (!T || !D || !M) { ui.alert("找不到「暫存」「繳費明細」或「會員主檔」分頁。"); return; }
+  var vals = T.getRange(1, 1, Math.max(T.getLastRow(), 1), 7).getValues().filter(function (r) { return String(r[0]).trim() !== "" || String(r[1]).trim() !== ""; });
+  if (!vals.length) { ui.alert("「暫存」沒有資料。請先確認 A1 的公式抓的是 7 欄（員編、姓名、單位、職稱、2026、2027、實收金額）。"); return; }
+  var Y1 = 2026, Y2 = 2027, add = [], joins = {}, warns = 0, nJoin = 0, nFee = 0, people = 0;
+  // 已有的紀錄不重複匯入
+  var lastD = Math.min(D.getLastRow(), 5000), exist = {};
+  if (lastD >= 2) D.getRange(2, 1, lastD - 1, 13).getValues().forEach(function (r) { if (String(r[2]).trim() && String(r[0]).indexOf("範例") < 0 && String(r[2]).indexOf("範例") < 0) exist[String(r[2]).trim() + "|" + r[5] + "|" + r[6]] = 1; });
+  vals.forEach(function (r) {
+    var emp = String(r[0]).trim(), nm = String(r[1]).trim(), unit = String(r[2]).trim(), note = String(r[6] || "").trim(), any = false;
+    [[r[4], Y1], [r[5], Y2]].forEach(function (c) {
+      var p = 解析舊表繳費_(c[0], c[1]);
+      if (p.joinMonth && !joins[emp]) joins[emp] = c[1] + "-" + ("0" + p.joinMonth).slice(-2) + "-01";
+      p.rows.forEach(function (x) {
+        var key = emp + "|" + x.item + "|" + x.year; if (exist[key]) return; exist[key] = 1;
+        var memo = [p.warn, note].filter(function (z) { return z; }).join("；"); if (p.warn) warns++;
+        add.push(["EMP-" + emp, "", emp, nm, unit, x.item, x.year, x.months, x.amt, "郵局轉帳", "", "待核對", memo]);
+        if (x.item === "入會費") nJoin++; else nFee++; any = true;
+      });
+    });
+    if (any) people++;
+  });
+  if (!add.length) { ui.alert("沒有可新增的繳費紀錄（可能都已經匯入過了）。"); return; }
+  var msg = "將新增 " + add.length + " 列繳費紀錄（" + people + " 位會員）：\n入會費 " + nJoin + " 筆、常年會費 " + nFee + " 筆。" + (warns ? "\n⚠ 有 " + warns + " 筆沒寫月數，暫以 12 個月，備註會標出來。" : "") + "\n\n狀態先放「待核對」，核對碼先用 EMP-員編。\n確定要匯入嗎？（做錯可按 Ctrl+Z，或用版本記錄還原）";
+  if (ui.alert(msg, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  小幫手_清範例();
+  var last = Math.min(D.getLastRow(), 5000), start = 2;
+  if (last >= 2) { var col = D.getRange(2, 1, last - 1, 13).getValues(); for (var i = col.length - 1; i >= 0; i--) { if (col[i].join("") !== "") { start = i + 3; break; } } }
+  D.getRange(start, 1, add.length, 13).setValues(add);
+  // 補入會日期（只補空白的）
+  var lm = Math.min(M.getLastRow(), 5000), filled = 0;
+  if (lm >= 2) {
+    var mv = M.getRange(2, 1, lm - 1, 6).getValues();
+    mv.forEach(function (r, i) { var e = String(r[0]).trim(); if (e && joins[e] && String(r[5]).trim() === "") { M.getRange(i + 2, 6).setValue(joins[e]); filled++; } });
+  }
+  ui.alert("✅ 已匯入 " + add.length + " 列繳費紀錄，並補了 " + filled + " 位的入會日期。\n\n接著請到「繳費明細」看一眼，再按小幫手的「檢查這一頁」。");
+}
