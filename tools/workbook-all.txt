@@ -541,6 +541,7 @@ function 建立進階功能_() {
 }
 function 啟用進階功能() {
   var ui = SpreadsheetApp.getUi();
+  if (唯讀_()) { ui.alert("你的帳號是唯讀／稽核，這個動作只有總務可以做。"); return; }
   if (ui.alert("要啟用「欠繳催繳／退會結算／每月總額對帳」嗎？\n只會新增分頁與一個欄位，不會動你已貼的資料。", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   建立進階功能_(); ui.alert("✅ 已啟用。請看「欠繳催繳」「退會結算」分頁，以及「對帳檢查」下方的「每月總額對帳」。");
 }
@@ -557,15 +558,16 @@ function onEdit(e) {
 /* 小幫手用：備份與新功能狀態、一鍵安裝 */
 function 小幫手_狀態() {
   var ss = SpreadsheetApp.getActive(), tr = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-  return { backup: tr.indexOf("月結備份") >= 0, log: tr.indexOf("logEdit") >= 0, extras: !!ss.getSheetByName("欠繳催繳") };
+  return { backup: tr.indexOf("月結備份") >= 0, log: tr.indexOf("logEdit") >= 0, extras: !!ss.getSheetByName("欠繳催繳"), ro: 唯讀_() };
 }
 function 小幫手_裝備份() {
+  僅限編輯者_();
   var tr = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
   if (tr.indexOf("月結備份") < 0) ScriptApp.newTrigger("月結備份").timeBased().onMonthDay(1).atHour(3).create();
   if (tr.indexOf("logEdit") < 0) ScriptApp.newTrigger("logEdit").forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
   月結備份(); return "ok";
 }
-function 小幫手_啟用進階() { return 建立進階功能_(); }
+function 小幫手_啟用進階() { 僅限編輯者_(); return 建立進階功能_(); }
 function 小幫手_催繳文字() {
   var K = SpreadsheetApp.getActive().getSheetByName("欠繳計算"); if (!K) return "";
   var v = K.getRange(2, 10, 500, 1).getValues().map(function (r) { return String(r[0]); }).filter(function (x) { return x; });
@@ -589,6 +591,7 @@ function 解析舊表繳費_(txt, year) {
   return out;
 }
 function 匯入舊表繳費() {
+  if (唯讀_()) { SpreadsheetApp.getUi().alert("你的帳號是唯讀／稽核，這個動作只有總務可以做。"); return; }
   var ss = SpreadsheetApp.getActive(), T = ss.getSheetByName("暫存"), D = ss.getSheetByName("繳費明細"), M = ss.getSheetByName("會員主檔"), ui = SpreadsheetApp.getUi();
   if (!T || !D || !M) { ui.alert("找不到「暫存」「繳費明細」或「會員主檔」分頁。"); return; }
   var vals = T.getRange(1, 1, Math.max(T.getLastRow(), 1), 7).getValues().filter(function (r) { return String(r[0]).trim() !== "" || String(r[1]).trim() !== ""; });
@@ -630,6 +633,7 @@ function 匯入舊表繳費() {
 /* ═══════════════ 未入會名單：舊表裡有名字、但 2026／2027 都沒填 ●★ 的人（招募用） ═══════════════ */
 function 建立未入會名單() {
   var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi();
+  if (唯讀_()) { ui.alert("你的帳號是唯讀／稽核，這個動作只有總務可以做。"); return; }
   var r1 = ui.prompt("未入會名單（1/2）", "請貼上「舊表（Google 版）」的網址：", ui.ButtonSet.OK_CANCEL);
   if (r1.getSelectedButton() !== ui.Button.OK) return;
   var m = String(r1.getResponseText()).match(/\/d\/([a-zA-Z0-9_-]+)/);
@@ -663,7 +667,7 @@ function 小幫手_邀請文字() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026113004";
+var 程式版本_ = "2026113005";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -688,6 +692,17 @@ function 開啟小幫手() {
   SpreadsheetApp.getUi().showSidebar(html);
 }
 
+/* 唯讀判斷：登入者 Email 等於「設定」B9（監事）或 B10（理事長）→ 視為唯讀。抓不到 Email 時視為可編輯（不誤擋）。 */
+function 唯讀_() {
+  try {
+    var me = String(Session.getActiveUser().getEmail() || "").trim().toLowerCase(); if (!me) return false;
+    var G = SpreadsheetApp.getActive().getSheetByName("設定"); if (!G) return false;
+    var sup = String(G.getRange("B9").getValue()).trim().toLowerCase(), chair = String(G.getRange("B10").getValue()).trim().toLowerCase();
+    return me === sup || me === chair;
+  } catch (e) { return false; }
+}
+function 僅限編輯者_() { if (唯讀_()) throw new Error("你的帳號是唯讀／稽核，這個動作只有總務可以做。"); }
+
 function 小幫手_目前分頁() { return SpreadsheetApp.getActiveSheet().getName(); }
 
 function 小幫手_前往(name, a1) {
@@ -698,6 +713,7 @@ function 小幫手_前往(name, a1) {
 
 /* 只清掉「範例」那幾列的資料（不刪列，所以不會弄壞公式）。 */
 function 小幫手_清範例() {
+  僅限編輯者_();
   var ss = SpreadsheetApp.getActive(), n = 0;
   function sweep(name, markCol, firstCol, lastCol, uncheckCols, firstOnly) {
     var sh = ss.getSheetByName(name); if (!sh) return;
@@ -719,6 +735,7 @@ function 小幫手_清範例() {
   return n;
 }
 function 清除範例資料() {
+  if (唯讀_()) { SpreadsheetApp.getUi().alert("你的帳號是唯讀／稽核，這個動作只有總務可以做。"); return; }
   var n = 小幫手_清範例();
   SpreadsheetApp.getUi().alert(n > 0 ? "✅ 已清掉範例資料。現在可以貼上你們的真實資料了。" : "沒有找到範例資料（可能已經清過了）。");
 }
@@ -784,6 +801,7 @@ function 小幫手HTML_() {
   return `<!DOCTYPE html><html><head><base target="_blank"><meta charset="utf-8"><style>
   body{font-family:'Noto Sans TC','Microsoft JhengHei',Arial,sans-serif;font-size:14px;line-height:1.7;margin:0;padding:10px;color:#1a1a1a;background:#f4f6fa}
   h1{font-size:16px;margin:0 0 6px}
+  #top{position:sticky;top:0;z-index:5;background:#f4f6fa;padding-bottom:4px}
   .now{background:#1A3A6B;color:#fff;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px}
   .card{background:#fff;border:1px solid #d8e0ec;border-radius:12px;padding:9px 10px;margin-bottom:8px}
   .card.hl{border:2px solid #B7860B;background:#FFFCF0}
@@ -798,9 +816,9 @@ function 小幫手HTML_() {
   .res div{padding:4px 6px;margin:3px 0;border-radius:6px;font-size:13px}.ok{background:#EAF6EE}.bad{background:#FDECEA}
   .kw{background:#eef;padding:0 4px;border-radius:4px;font-weight:700}
   </style></head><body>
-  <h1>🧾 工會小幫手 <span style="font-size:12px;color:#888;font-weight:400">版本 ${程式版本_}</span></h1>
+  <div id="top"><h1>🧾 工會小幫手 <span style="font-size:12px;color:#888;font-weight:400">版本 ${程式版本_}</span></h1>
   <div class="now" id="now">載入中…</div>
-  <div id="stat"></div>
+  <div id="stat"></div></div>
   <div id="cards"></div>
   <div class="res" id="res"></div>
   <script>
@@ -834,7 +852,7 @@ function 小幫手HTML_() {
    {id:"問題",sheet:"",title:"❓ 卡住了",goto:null,body:
     '<p><b>貼錯地方？</b>按 Ctrl+Z</p><p><b>紅色？</b>按「檢查這一頁」，它會說明</p><p><b>按鈕沒反應？</b>第一次要按「允許」；不行就重新整理</p>'}
   ];
-  var cur="";
+  var cur="", RO=false;
   function el(id){return document.getElementById(id);}
   function render(){
    var h="";
@@ -843,15 +861,15 @@ function 小幫手HTML_() {
     h+='<div class="card'+(isHl?' hl open':'')+'" id="c'+i+'"><h2 onclick="tg('+i+')">'+c.title+'</h2><div class="body">'+c.body;
     (c.web||[]).forEach(function(w){h+='<a class="btn web" href="'+w[1]+'">'+w[0]+'</a>';});
     if(c.goto){h+='<button class="go" onclick="go(\\''+c.goto[0]+'\\',\\''+c.goto[1]+'\\')">👉 帶我去這個分頁</button>';}
-    if(c.sheet==="繳費明細"){h+='<button class="go" style="background:#B7860B" onclick="imp()">📥 從「暫存」匯入繳費</button>';}
-    if(c.sheet==="未入會名單"){h+='<button class="go" style="background:#B7860B" onclick="mk()">🛠 建立名單</button><button class="web" style="background:#1A7A4A" onclick="inv()">📋 取得邀請訊息</button>';}
+    if(c.sheet==="繳費明細"&&!RO){h+='<button class="go" style="background:#B7860B" onclick="imp()">📥 從「暫存」匯入繳費</button>';}
+    if(c.sheet==="未入會名單"){h+=(RO?'':'<button class="go" style="background:#B7860B" onclick="mk()">🛠 建立名單</button>')+'<button class="web" style="background:#1A7A4A" onclick="inv()">📋 取得邀請訊息</button>';}
     if(c.sheet==="欠繳催繳"){h+='<button class="web" style="background:#B7860B" onclick="msgs()">📋 取得催繳訊息</button>';}
-    if(["會員主檔","繳費明細","收支日記簿"].indexOf(c.sheet)>=0){h+='<button class="clr" onclick="clr()">🧹 清掉範例資料</button>';}
+    if(!RO&&["會員主檔","繳費明細","收支日記簿"].indexOf(c.sheet)>=0){h+='<button class="clr" onclick="clr()">🧹 清掉範例資料</button>';}
     if(["會員主檔","繳費明細","銀行入帳","收支日記簿","對帳檢查"].indexOf(c.sheet)>=0){h+='<button class="chk" onclick="chk()">🔍 檢查這一頁</button>';}
     h+='</div></div>';
    });
    el("cards").innerHTML=h;
-   var hl=document.querySelector(".card.hl"); if(hl&&hl.scrollIntoView){hl.scrollIntoView({block:"start"});}
+   var hl=document.querySelector(".card.hl"); if(hl&&hl.scrollIntoView){hl.scrollIntoView({block:"start"}); var tp=el("top"); if(tp){window.scrollBy(0,-(tp.offsetHeight+6));}}
   }
   function tg(i){var c=el("c"+i); c.classList.toggle("open");}
   function go(s,a){google.script.run.withSuccessHandler(function(r){if(r!=="ok"){alert(r);}}).小幫手_前往(s,a);}
@@ -866,9 +884,10 @@ function 小幫手HTML_() {
    if(name!==cur){cur=name; var c=CARDS.filter(function(x){return x.sheet===name;})[0]; el("now").innerHTML="你現在在：<b>"+name+"</b>"+(c?"<br>👇 下面已經幫你展開這一頁要做的事":"<br>（這一頁沒有特別要做的，點下面任一標題看說明）"); render();}
   }
   function stat(){google.script.run.withSuccessHandler(function(r){
-    var h="";
-    if(!r.extras){h+='<div class="card" style="border:2px solid #B7860B"><b>🆕 新功能還沒啟用</b><br>欠繳催繳、退會結算、每月總額對帳<button class="go" onclick="en()">一鍵啟用（約 10 秒）</button></div>';}
-    if(!r.backup||!r.log){h+='<div class="card" style="border:2px solid #C0392B"><b>⚠️ 自動備份／異動紀錄還沒裝</b><br>資料誤刪就找不回來。<button class="go" onclick="bk()">一鍵安裝（只做一次）</button></div>';}
+    var h="", was=RO; RO=!!r.ro; if(was!==RO&&cur){render();}
+    if(RO){h+='<div class="tip">👀 你的帳號是<b>唯讀／稽核</b>：看得到、可以檢查，但不能改資料。</div>';}
+    if(!RO&&!r.extras){h+='<div class="card" style="border:2px solid #B7860B"><b>🆕 新功能還沒啟用</b><br>欠繳催繳、退會結算、每月總額對帳<button class="go" onclick="en()">一鍵啟用（約 10 秒）</button></div>';}
+    if(!RO&&(!r.backup||!r.log)){h+='<div class="card" style="border:2px solid #C0392B"><b>⚠️ 自動備份／異動紀錄還沒裝</b><br>資料誤刪就找不回來。<button class="go" onclick="bk()">一鍵安裝（只做一次）</button></div>';}
     el("stat").innerHTML=h;}).小幫手_狀態();}
   function en(){el("stat").innerHTML="啟用中，請稍候…";google.script.run.withSuccessHandler(function(){alert("✅ 已啟用。看「欠繳催繳」「退會結算」分頁。");stat();}).withFailureHandler(function(e){alert("失敗："+e.message);stat();}).小幫手_啟用進階();}
   function bk(){el("stat").innerHTML="安裝中，請稍候…";google.script.run.withSuccessHandler(function(){alert("✅ 已安裝。每月 1 日自動備份到雲端硬碟「工會帳務備份」，剛剛也先備份了一份。");stat();}).withFailureHandler(function(e){alert("失敗："+e.message);stat();}).小幫手_裝備份();}

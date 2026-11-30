@@ -102,6 +102,7 @@ function 建立進階功能_() {
 }
 function 啟用進階功能() {
   var ui = SpreadsheetApp.getUi();
+  if (唯讀_()) { ui.alert("你的帳號是唯讀／稽核，這個動作只有總務可以做。"); return; }
   if (ui.alert("要啟用「欠繳催繳／退會結算／每月總額對帳」嗎？\n只會新增分頁與一個欄位，不會動你已貼的資料。", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   建立進階功能_(); ui.alert("✅ 已啟用。請看「欠繳催繳」「退會結算」分頁，以及「對帳檢查」下方的「每月總額對帳」。");
 }
@@ -118,15 +119,16 @@ function onEdit(e) {
 /* 小幫手用：備份與新功能狀態、一鍵安裝 */
 function 小幫手_狀態() {
   var ss = SpreadsheetApp.getActive(), tr = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-  return { backup: tr.indexOf("月結備份") >= 0, log: tr.indexOf("logEdit") >= 0, extras: !!ss.getSheetByName("欠繳催繳") };
+  return { backup: tr.indexOf("月結備份") >= 0, log: tr.indexOf("logEdit") >= 0, extras: !!ss.getSheetByName("欠繳催繳"), ro: 唯讀_() };
 }
 function 小幫手_裝備份() {
+  僅限編輯者_();
   var tr = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
   if (tr.indexOf("月結備份") < 0) ScriptApp.newTrigger("月結備份").timeBased().onMonthDay(1).atHour(3).create();
   if (tr.indexOf("logEdit") < 0) ScriptApp.newTrigger("logEdit").forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
   月結備份(); return "ok";
 }
-function 小幫手_啟用進階() { return 建立進階功能_(); }
+function 小幫手_啟用進階() { 僅限編輯者_(); return 建立進階功能_(); }
 function 小幫手_催繳文字() {
   var K = SpreadsheetApp.getActive().getSheetByName("欠繳計算"); if (!K) return "";
   var v = K.getRange(2, 10, 500, 1).getValues().map(function (r) { return String(r[0]); }).filter(function (x) { return x; });
@@ -150,6 +152,7 @@ function 解析舊表繳費_(txt, year) {
   return out;
 }
 function 匯入舊表繳費() {
+  if (唯讀_()) { SpreadsheetApp.getUi().alert("你的帳號是唯讀／稽核，這個動作只有總務可以做。"); return; }
   var ss = SpreadsheetApp.getActive(), T = ss.getSheetByName("暫存"), D = ss.getSheetByName("繳費明細"), M = ss.getSheetByName("會員主檔"), ui = SpreadsheetApp.getUi();
   if (!T || !D || !M) { ui.alert("找不到「暫存」「繳費明細」或「會員主檔」分頁。"); return; }
   var vals = T.getRange(1, 1, Math.max(T.getLastRow(), 1), 7).getValues().filter(function (r) { return String(r[0]).trim() !== "" || String(r[1]).trim() !== ""; });
@@ -191,6 +194,7 @@ function 匯入舊表繳費() {
 /* ═══════════════ 未入會名單：舊表裡有名字、但 2026／2027 都沒填 ●★ 的人（招募用） ═══════════════ */
 function 建立未入會名單() {
   var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi();
+  if (唯讀_()) { ui.alert("你的帳號是唯讀／稽核，這個動作只有總務可以做。"); return; }
   var r1 = ui.prompt("未入會名單（1/2）", "請貼上「舊表（Google 版）」的網址：", ui.ButtonSet.OK_CANCEL);
   if (r1.getSelectedButton() !== ui.Button.OK) return;
   var m = String(r1.getResponseText()).match(/\/d\/([a-zA-Z0-9_-]+)/);
