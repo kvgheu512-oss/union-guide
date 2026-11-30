@@ -632,7 +632,7 @@ function 匯入舊表繳費() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026113001";
+var 程式版本_ = "2026113003";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -667,19 +667,19 @@ function 小幫手_前往(name, a1) {
 /* 只清掉「範例」那幾列的資料（不刪列，所以不會弄壞公式）。 */
 function 小幫手_清範例() {
   var ss = SpreadsheetApp.getActive(), n = 0;
-  function sweep(name, markCol, firstCol, lastCol, uncheckCols) {
+  function sweep(name, markCol, firstCol, lastCol, uncheckCols, firstOnly) {
     var sh = ss.getSheetByName(name); if (!sh) return;
     var last = Math.min(sh.getLastRow(), 5000); if (last < 2) return;
     var marks = sh.getRange(2, markCol, last - 1, 1).getValues();
     var firsts = sh.getRange(2, firstCol, last - 1, 1).getValues();
     for (var i = 0; i < marks.length; i++) {
-      if (String(marks[i][0]).indexOf("範例") >= 0 || String(firsts[i][0]).indexOf("範例") === 0) {
+      if ((!firstOnly && String(marks[i][0]).indexOf("範例") >= 0) || String(firsts[i][0]).indexOf("範例") === 0) {
         sh.getRange(i + 2, firstCol, 1, lastCol - firstCol + 1).clearContent(); n++;
         (uncheckCols || []).forEach(function (c) { sh.getRange(i + 2, c).setValue(false); });
       }
     }
   }
-  sweep("會員主檔", 11, 1, 9);          // 備註(K) 或 員編(A) 含「範例」→ 清 A~I
+  sweep("會員主檔", 11, 1, 9, null, true);  // 只認「員編」以「範例」開頭，避免備註欄殘留的「範例」字樣誤清真實會員          // 備註(K) 或 員編(A) 含「範例」→ 清 A~I
   sweep("繳費明細", 13, 3, 13);          // 備註(M) 或 員編(C) → 清 C~M 與 A、B
   var d = ss.getSheetByName("繳費明細");
   if (d) { var last = Math.min(d.getLastRow(), 5000); if (last >= 2) { var m = d.getRange(2, 1, last - 1, 13).getValues(); for (var i = 0; i < m.length; i++) { if (String(m[i][12]).indexOf("範例") >= 0 || String(m[i][2]).indexOf("範例") === 0) d.getRange(i + 2, 1, 1, 13).clearContent(); } } }
