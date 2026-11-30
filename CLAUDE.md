@@ -106,11 +106,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-30
 
 最近 commits：
+  ab751f3 自動更新 CLAUDE.md 最近進度（Stop hook）
   7132bc6 自動更新 CLAUDE.md 最近進度（Stop hook）
   200ad46 自動更新 CLAUDE.md 最近進度（Stop hook）
   e4c7c44 自動更新 CLAUDE.md 最近進度（Stop hook）
   b8ad2f0 自動更新 CLAUDE.md 最近進度（Stop hook）
-  66befa0 CLAUDE.md：補記 11/18 人事異動（總務潘奕瑄、監事莊瑋聆）以免日後誤判 版本 2026112919
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
