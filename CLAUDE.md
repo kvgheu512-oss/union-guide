@@ -106,11 +106,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-11-30
 
 最近 commits：
+  82d1829 試算表新增「從暫存匯入繳費」：把舊表 ●★8~12 轉成繳費明細並補入會日期 版本 2026113001
+  e0eb2bd 自動更新 CLAUDE.md 最近進度（Stop hook）
   2f1c36d 自動更新 CLAUDE.md 最近進度（Stop hook）
   dd27523 自動更新 CLAUDE.md 最近進度（Stop hook）
   d53575b 自動更新 CLAUDE.md 最近進度（Stop hook）
-  2c85c08 自動更新 CLAUDE.md 最近進度（Stop hook）
-  e62c1c8 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
