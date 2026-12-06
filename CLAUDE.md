@@ -22,7 +22,6 @@
 - `index.html`＝工會首頁（綠）；`jiaban.html`＝加班費說明；`gaorong.html`＝轉址→`./`。
 - `union.html`＝幹部功能表（深藍）；`meeting.html`＝會議文件（金，含掃碼簽到）；`roster.html`＝會員名冊。
 - 返回鈕：公開區子頁→「🏠工會首頁」index.html；幹部區子頁→「‹功能表」union.html。
-
 - `union.html` **有頁面級密碼鎖**（`LOCK=true`，`gate-pw`／`union_panel_unlocked`），別以為沒鎖。`shouce.html`（大會手冊）定位是**幹部限定**，連結只放幹部專區，不要改成公開。
 
 ## 幹部名冊（cadres 系統）
