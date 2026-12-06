@@ -120,11 +120,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-06
 
 最近 commits：
+  febb770 權限：理事長改為與總務同權限可編輯帳務，只有監事維持唯讀 版本 2026120604
+  e3495df 自動更新 CLAUDE.md 最近進度（Stop hook）
   09dad9d 自動更新 CLAUDE.md 最近進度（Stop hook）
   d5c8284 自動更新 CLAUDE.md 最近進度（Stop hook）
   f9002a3 自動更新 CLAUDE.md 最近進度（Stop hook）
-  7558abe 自動更新 CLAUDE.md 最近進度（Stop hook）
-  5b0f767 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
