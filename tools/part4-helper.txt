@@ -1,7 +1,7 @@
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120603";
+var 程式版本_ = "2026120604";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -27,13 +27,13 @@ function 開啟小幫手() {
   SpreadsheetApp.getUi().showSidebar(html);
 }
 
-/* 唯讀判斷：登入者 Email 等於「設定」B9（監事）或 B10（理事長）→ 視為唯讀。抓不到 Email 時視為可編輯（不誤擋）。 */
+/* 唯讀判斷：登入者 Email 等於「設定」B9（監事）→ 視為唯讀；理事長（B10）與總務同權限可編輯。抓不到 Email 時視為可編輯（不誤擋）。 */
 function 唯讀_() {
   try {
     var me = String(Session.getActiveUser().getEmail() || "").trim().toLowerCase(); if (!me) return false;
     var G = SpreadsheetApp.getActive().getSheetByName("設定"); if (!G) return false;
-    var sup = String(G.getRange("B9").getValue()).trim().toLowerCase(), chair = String(G.getRange("B10").getValue()).trim().toLowerCase();
-    return me === sup || me === chair;
+    var sup = String(G.getRange("B9").getValue()).trim().toLowerCase();
+    return me === sup;
   } catch (e) { return false; }
 }
 function 僅限編輯者_() { if (唯讀_()) throw new Error("你的帳號是唯讀／稽核，這個動作只有總務可以做。"); }

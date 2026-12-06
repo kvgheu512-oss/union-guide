@@ -210,7 +210,7 @@ function 建立查帳模組() {
   G.getRange("B5").setNumberFormat("0%");
   G.getRange("A6:C6").setValues([["會計年度（西元，曆年制）", new Date().getFullYear(), "準則第 3 條：會計年度採曆年制（1/1~12/31）。日記簿日期不在這一年會被標示。"]]);
   G.getRange("A11:C11").setValues([["上年度預收會費轉入本年度收入（元）", 0, "上年度已收、屬於本年度的會費（上年度檔案「預收下年度會費」那個數字），年初結轉填入；會計月報會算進本年度會費收入"]]);
-  G.getRange("A7:C10").setValues([["【權限分工】填入後執行「套用權限」", "", ""], ["總務 Email（可編輯日記簿、繳費明細等）", "", "經手錢與帳的人"], ["監事 Email（只可編輯「監事查帳」）", "", "稽核的人，不經手錢（制衡）"], ["理事長 Email（只讀）", "", "不改帳"]]);
+  G.getRange("A7:C10").setValues([["【權限分工】填入後執行「套用權限」", "", ""], ["總務 Email（可編輯日記簿、繳費明細等）", "", "經手錢與帳的人"], ["監事 Email（只可編輯「監事查帳」）", "", "稽核的人，不經手錢（制衡）"], ["理事長 Email（可編輯，與總務同權限）", "", "總務出缺期間由理事長貼上郵局明細、整理帳；異動紀錄會記是誰改的"]]);
   G.getRange("A7").setFontWeight("bold");
 
   // ───── 科目表 ─────
@@ -357,7 +357,7 @@ function 建立查帳模組() {
     "【預收會費】2026 年收到的 2027 年會費，依權責發生制（準則第 4 條）年終應列「預收會費」，不算 2026 收入；會計月報第 38 列會自動算出這個金額。",
     "【收據的法律地位】準則第 20 條要求收入有「正式收據存根或可資證明書表憑證」。電子收據圖是否等同「收據簿」存根，請向勞工局或會計師確認一次，並把確認結果存檔。",
     "【月結備份】執行「安裝月結備份」後，每月 1 日自動把整份表複製一份存到雲端硬碟「工會帳務備份」資料夾（證明當時的帳是這樣，也防誤刪）。",
-    "【權限】在「設定」填總務、監事、理事長 Email，執行「套用權限」：總務可改帳、監事只能改「監事查帳」、理事長只讀。",
+    "【權限】在「設定」填總務、監事、理事長 Email，執行「套用權限」：總務可改帳、監事只能改「監事查帳」、理事長與總務同權限（可編輯帳務）。",
     "",
     "【異動紀錄】「安裝異動紀錄」後，繳費明細、銀行入帳、會員主檔、收支日記簿的修改都會留下「時間、分頁、儲存格、舊值、新值」。另外 Google 試算表的「檔案 → 版本記錄」也會留存修改者。",
     "",
@@ -391,7 +391,7 @@ function logEdit(e) {
   } catch (err) {}
 }
 
-/* 套用權限：總務可改帳、監事只改「監事查帳」、理事長只讀（制衡：稽核的人不經手錢）。先在「設定」B8、B9、B10 填 Email。 */
+/* 套用權限：總務可改帳、監事只改「監事查帳」、理事長與總務同權限；監事只讀帳、只改「監事查帳」（制衡：稽核的人不經手錢）。先在「設定」B8、B9、B10 填 Email。 */
 function 套用權限() {
   var ss = SpreadsheetApp.getActive(), G = ss.getSheetByName("設定");
   var fin = String(G.getRange("B8").getValue()).trim(), sup = String(G.getRange("B9").getValue()).trim(), chair = String(G.getRange("B10").getValue()).trim();
@@ -407,9 +407,9 @@ function 套用權限() {
     allowed.forEach(function (m) { if (m && m !== owner) { try { p.addEditor(m); } catch (e) {} } });
     if (p.canDomainEdit()) p.setDomainEdit(false);
   }
-  financeSheets.forEach(function (n) { lock(n, [fin]); });
+  financeSheets.forEach(function (n) { lock(n, [fin, chair]); });
   lock("監事查帳", [sup]); lock("對帳檢查", []); lock("統計", []); lock("異動紀錄", []); lock("查帳說明", []); lock("使用說明", []);
-  SpreadsheetApp.getUi().alert("✅ 已套用：\n總務可改帳；監事只能改「監事查帳」；理事長只讀；異動紀錄僅擁有者可改。\n（擁有者永遠可編輯，請由會長或可信任的第二人持有擁有者帳號。）");
+  SpreadsheetApp.getUi().alert("✅ 已套用：\n總務與理事長可改帳；監事只能改「監事查帳」；異動紀錄僅擁有者可改。\n（擁有者永遠可編輯，請由會長或可信任的第二人持有擁有者帳號。）");
 }
 
 /* 月結備份：把整份表複製到雲端硬碟「工會帳務備份」資料夾（檔名帶日期）。可手動執行，也可用「安裝月結備份」每月 1 日自動執行。 */
@@ -756,7 +756,7 @@ function 小幫手_邀請文字() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120603";
+var 程式版本_ = "2026120604";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -782,13 +782,13 @@ function 開啟小幫手() {
   SpreadsheetApp.getUi().showSidebar(html);
 }
 
-/* 唯讀判斷：登入者 Email 等於「設定」B9（監事）或 B10（理事長）→ 視為唯讀。抓不到 Email 時視為可編輯（不誤擋）。 */
+/* 唯讀判斷：登入者 Email 等於「設定」B9（監事）→ 視為唯讀；理事長（B10）與總務同權限可編輯。抓不到 Email 時視為可編輯（不誤擋）。 */
 function 唯讀_() {
   try {
     var me = String(Session.getActiveUser().getEmail() || "").trim().toLowerCase(); if (!me) return false;
     var G = SpreadsheetApp.getActive().getSheetByName("設定"); if (!G) return false;
-    var sup = String(G.getRange("B9").getValue()).trim().toLowerCase(), chair = String(G.getRange("B10").getValue()).trim().toLowerCase();
-    return me === sup || me === chair;
+    var sup = String(G.getRange("B9").getValue()).trim().toLowerCase();
+    return me === sup;
   } catch (e) { return false; }
 }
 function 僅限編輯者_() { if (唯讀_()) throw new Error("你的帳號是唯讀／稽核，這個動作只有總務可以做。"); }
