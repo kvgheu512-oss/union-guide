@@ -103,14 +103,14 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 
 ## 📋 最近進度
 <!-- AUTO:START -->
-最後更新：2026-11-30
+最後更新：2026-12-06
 
 最近 commits：
+  4658d3f 自動更新 CLAUDE.md 最近進度（Stop hook）
   598c358 自動更新 CLAUDE.md 最近進度（Stop hook）
   cf578af 自動更新 CLAUDE.md 最近進度（Stop hook）
   176e598 自動更新 CLAUDE.md 最近進度（Stop hook）
   1a28a68 自動更新 CLAUDE.md 最近進度（Stop hook）
-  7759a69 試算表程式碼另提供拆成 4 份的 .txt，貼上或儲存失敗時可分段貼 版本 2026113006
 <!-- AUTO:END -->
 
 ### ⚖️ 法規鐵則（踩過的雷，別再犯）
