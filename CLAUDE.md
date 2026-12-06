@@ -120,11 +120,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-06
 
 最近 commits：
+  94bbc5b 試算表新增「年度決算草稿」：依準則第6條產出收支餘絀表、資產負債表、現金流量表、淨值變動表底稿與送件前檢核 版本 2026120602
+  b906a17 自動更新 CLAUDE.md 最近進度（Stop hook）
   65002ce 自動更新 CLAUDE.md 最近進度（Stop hook）
   99414d6 自動更新 CLAUDE.md 最近進度（Stop hook）
   3b731c6 自動更新 CLAUDE.md 最近進度（Stop hook）
-  07c11c0 自動更新 CLAUDE.md 最近進度（Stop hook）
-  6a5c34b 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
