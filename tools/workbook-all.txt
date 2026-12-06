@@ -217,7 +217,7 @@ function 建立查帳模組() {
   var K = S["科目表"]; head(K, ["#", "會計科目", "大類", "說明"], [40, 140, 90, 360]);
   var inc = ["會費收入", "捐贈收入", "撥入經費", "補助款收入", "會員代辦收入", "代辦收入", "孳息收入", "服務收入", "銷售收入類", "其他收入"];
   var exp = ["人事費", "辦公費", "事業費", "雜項購置", "特別費", "退休撫恤費", "預備金", "其他支出"];
-  var other = [["零用金", "資產類"], ["銀行存款", "資產類"], ["應收款", "資產類"], ["暫付款", "資產類"], ["預付費用", "資產類"], ["應付款", "負債類"], ["應付費用", "負債類"], ["暫收款", "負債類"], ["代收款項", "負債類"], ["準備金", "淨值類"], ["累計餘絀", "淨值類"]];
+  var other = [["零用金", "資產類"], ["銀行存款", "資產類"], ["應收款", "資產類"], ["暫付款", "資產類"], ["預付費用", "資產類"], ["應付款", "負債類"], ["應付費用", "負債類"], ["暫收款", "負債類"], ["代收款項", "負債類"], ["預收款項", "負債類"], ["準備金", "淨值類"], ["累計餘絀", "淨值類"]];
   var rows = [], i = 1;
   inc.forEach(function (n) { rows.push([i++, n, "收入類", ""]); }); exp.forEach(function (n) { rows.push([i++, n, "支出類", ""]); }); other.forEach(function (o) { rows.push([i++, o[0], o[1], ""]); });
   K.getRange(2, 1, rows.length, 4).setValues(rows);
@@ -279,7 +279,7 @@ function 建立查帳模組() {
   R.getRange("A37").setValue("是否達下限"); R.getRange("C37").setFormula('=IF(C36="","",IF(C36>=\'設定\'!B5,"✅ 達標","⚠ 低於下限"))');
   R.getRange("B6:C34").setNumberFormat("#,##0");
   R.getRange("A38").setValue("預收下年度會費（年終應調整為負債，準則第 4 條）"); R.getRange("C38").setFormula("=IFERROR(SUMPRODUCT(('繳費明細'!$F$2:$F$5000=\"常年會費\")*('繳費明細'!$G$2:$G$5000>VALUE(LEFT($B$2,4)))*(('繳費明細'!$L$2:$L$5000=\"已入帳\")+('繳費明細'!$L$2:$L$5000=\"已開收據\"))*('繳費明細'!$I$2:$I$5000)),0)");
-  R.getRange("D38").setValue("← 例如 2026 年收到的 2027 年會費：不算 2026 收入，年終列「預收會費」（暫收款／負債）").setFontColor("#B7860B");
+  R.getRange("D38").setValue("← 例如 2026 年收到的 2027 年會費：不算 2026 收入，年終列「預收款項」（負債類，準則附表科目）").setFontColor("#B7860B");
   R.getRange("C38").setNumberFormat("#,##0");
   R.getRange("A40").setValue("編製：＿＿＿＿＿　　監事稽核：＿＿＿＿＿　　理事長：＿＿＿＿＿　　日期：＿＿＿＿＿").setFontColor("#666666");
 
@@ -484,7 +484,7 @@ function 建立年度決算草稿() {
   D.getRange(r, 3).setValue("年初結存＋全年收到的錢−全年支出；請與存摺＋庫存現金核對"); r++;
   D.getRange(r, 1).setValue("資產：應收款、預付費用、財產"); D.getRange(r, 2).setValue(0).setBackground("#FFF6DD"); D.getRange(r, 3).setValue("本表沒有資料來源，若有請自行填入（同時要調整淨值）"); r++;
   D.getRange(r, 1).setValue("資產合計").setFontWeight("bold"); D.getRange(r, 2).setFormula("=B" + rA + "+B" + (rA + 1)); var rAT = r; r++;
-  D.getRange(r, 1).setValue("負債：預收下年度會費").setFontWeight("normal");
+  D.getRange(r, 1).setValue("負債：預收款項（預收下年度會費）").setFontWeight("normal");
   if (r !== rPre) throw new Error("內部列號錯誤，請回報");
   D.getRange(r, 2).setFormula("=IFERROR(SUMPRODUCT(('繳費明細'!$F$2:$F$5000=\"常年會費\")*('繳費明細'!$G$2:$G$5000>'設定'!$B$6)*" + OK + "*(LEFT('繳費明細'!$N$2:$N$5000,4)=" + YR + ")*('繳費明細'!$I$2:$I$5000)),0)");
   D.getRange(r, 3).setValue("本年度收到、屬於以後年度的常年會費"); r++;
@@ -756,7 +756,7 @@ function 小幫手_邀請文字() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120602";
+var 程式版本_ = "2026120603";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
