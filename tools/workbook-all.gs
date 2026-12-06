@@ -398,7 +398,7 @@ function 套用權限() {
   if (!fin || !sup) { SpreadsheetApp.getUi().alert("請先在「設定」分頁填總務與監事的 Email（B8、B9）。"); return; }
   var owner = Session.getEffectiveUser().getEmail();
   [fin, sup, chair].filter(Boolean).forEach(function (m) { try { ss.addEditor(m); } catch (e) {} });
-  var financeSheets = ["會員主檔", "繳費明細", "銀行入帳", "收支日記簿", "會計月報", "季公開揭示", "設定", "科目表"];
+  var financeSheets = ["會員主檔", "繳費明細", "銀行入帳", "收支日記簿", "會計月報", "季公開揭示", "年度決算草稿", "設定", "科目表"];
   function lock(name, allowed) {
     var sh = ss.getSheetByName(name); if (!sh) return;
     sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(function (p) { p.remove(); });
@@ -433,6 +433,95 @@ function 確認重建B_(names) {
   if (n === 0) return true;
   var ui = SpreadsheetApp.getUi();
   return ui.alert("⚠️ 偵測到「" + names.join("、") + "」裡可能已有真實資料（約 " + n + " 筆）。\n重建會把這些分頁清空重來！\n\n確定要重建嗎？（建議先到「檔案 → 建立副本」備份）", ui.ButtonSet.YES_NO) === ui.Button.YES;
+}
+
+/* ═══ 年度決算草稿（準則第 6 條五張報表的「底稿」；只建立這一個分頁，不動其他分頁，可重複執行）═══
+   ⚠️ 草稿不是官方報表：格式請以勞工局／主管機關提供為準，送件前請對方或會計師核對。
+   資料來源：收支日記簿＋繳費明細（狀態「已入帳／已開收據」才算）＋設定（年度、年初結存、上年度預收會費）。 */
+function 建立年度決算草稿() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive();
+  ["設定", "收支日記簿", "繳費明細"].forEach(function (n) { if (!ss.getSheetByName(n)) throw new Error("找不到分頁「" + n + "」，請先建立收費管理表與查帳模組。"); });
+  var old = ss.getSheetByName("年度決算草稿"); if (old) ss.deleteSheet(old);   // 這個分頁全是公式，沒有手填資料，重建安全
+  var D = ss.insertSheet("年度決算草稿");
+  var YR = "TEXT('設定'!$B$6,\"0\")";
+  var JT = "'收支日記簿'!$T$2:$T$5000", JE = "'收支日記簿'!$E$2:$E$5000", JG = "'收支日記簿'!$G$2:$G$5000", JH = "'收支日記簿'!$H$2:$H$5000";
+  var OK = "(('繳費明細'!$L$2:$L$5000=\"已入帳\")+('繳費明細'!$L$2:$L$5000=\"已開收據\"))";
+  var inc = ["會費收入", "捐贈收入", "撥入經費", "補助款收入", "會員代辦收入", "代辦收入", "孳息收入", "服務收入", "銷售收入類", "其他收入"];
+  var exp = ["人事費", "辦公費", "事業費", "雜項購置", "特別費", "退休撫恤費", "預備金", "其他支出"];
+  D.setColumnWidth(1, 330); D.setColumnWidth(2, 140); D.setColumnWidth(3, 380);
+  function title(r, t) { D.getRange(r, 1, 1, 3).setValues([[t, "金額（元）", "說明"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF"); }
+  D.getRange("A1").setFormula('="年度決算草稿　"&\'設定\'!B6&" 年度（1/1～12/31）"').setFontSize(15).setFontWeight("bold");
+  D.getRange("A2").setValue("⚠️ 草稿／底稿，不是官方報表。送勞工局前請依其格式轉填，並請對方或會計師核對。").setFontColor("#B00020").setFontWeight("bold");
+
+  // 一、收支餘絀表
+  title(4, "一、收支餘絀表（準則第 6 條第 2 款）");
+  var r = 5; D.getRange(r, 1).setValue("【收入】").setFontWeight("bold"); r++;
+  var i1 = r;
+  inc.forEach(function (n) {
+    D.getRange(r, 1).setValue(n);
+    var f = "SUMPRODUCT((" + JE + "=$A" + r + ")*(LEFT(" + JT + ",4)=" + YR + ")*(" + JG + "))";
+    if (n === "會費收入") {
+      f += "+'設定'!$B$11+IFERROR(SUMPRODUCT(" + OK + "*(LEFT('繳費明細'!$N$2:$N$5000,4)=" + YR + ")*('繳費明細'!$I$2:$I$5000)),0)-$B$%PRE%";
+    }
+    D.getRange(r, 2).setFormula("=" + f); r++;
+  });
+  var i2 = r - 1;
+  D.getRange(r, 1).setValue("收入合計").setFontWeight("bold"); D.getRange(r, 2).setFormula("=SUM(B" + i1 + ":B" + i2 + ")"); var rIncTot = r; r += 2;
+  D.getRange(r, 1).setValue("【支出】").setFontWeight("bold"); r++;
+  var e1 = r;
+  exp.forEach(function (n) { D.getRange(r, 1).setValue(n); D.getRange(r, 2).setFormula("=SUMPRODUCT((" + JE + "=$A" + r + ")*(LEFT(" + JT + ",4)=" + YR + ")*(" + JH + "))"); r++; });
+  var e2 = r - 1;
+  D.getRange(r, 1).setValue("支出合計").setFontWeight("bold"); D.getRange(r, 2).setFormula("=SUM(B" + e1 + ":B" + e2 + ")"); var rExpTot = r; r += 2;
+  D.getRange(r, 1).setValue("本期餘絀").setFontWeight("bold"); D.getRange(r, 2).setFormula("=B" + rIncTot + "-B" + rExpTot); var rNet = r; r += 3;
+  D.getRange(i1, 3).setValue("含繳費明細已入帳會費＋上年度預收轉入，再扣「預收下年度會費」（權責發生制，準則第 4 條）");
+
+  // 二、資產負債表（簡化）
+  title(r, "二、資產負債表（簡化版，準則第 6 條第 1 款）"); r++;
+  var rPre = r + 3;   // 預收會費那一列（先算好位置供上面公式引用）
+  var rA = r;
+  D.getRange(r, 1).setValue("資產：現金及銀行存款（理論期末結存）"); D.getRange(r, 2).setFormula("='設定'!B2+B" + rIncTot + "+B" + rPre + "-'設定'!B11-B" + rExpTot);
+  D.getRange(r, 3).setValue("年初結存＋全年收到的錢−全年支出；請與存摺＋庫存現金核對"); r++;
+  D.getRange(r, 1).setValue("資產：應收款、預付費用、財產"); D.getRange(r, 2).setValue(0).setBackground("#FFF6DD"); D.getRange(r, 3).setValue("本表沒有資料來源，若有請自行填入（同時要調整淨值）"); r++;
+  D.getRange(r, 1).setValue("資產合計").setFontWeight("bold"); D.getRange(r, 2).setFormula("=B" + rA + "+B" + (rA + 1)); var rAT = r; r++;
+  D.getRange(r, 1).setValue("負債：預收下年度會費").setFontWeight("normal");
+  if (r !== rPre) throw new Error("內部列號錯誤，請回報");
+  D.getRange(r, 2).setFormula("=IFERROR(SUMPRODUCT(('繳費明細'!$F$2:$F$5000=\"常年會費\")*('繳費明細'!$G$2:$G$5000>'設定'!$B$6)*" + OK + "*(LEFT('繳費明細'!$N$2:$N$5000,4)=" + YR + ")*('繳費明細'!$I$2:$I$5000)),0)");
+  D.getRange(r, 3).setValue("本年度收到、屬於以後年度的常年會費"); r++;
+  D.getRange(r, 1).setValue("淨值：期末淨值"); D.getRange(r, 2).setFormula("=B" + rAT + "-B" + rPre); D.getRange(r, 3).setValue("＝資產合計−負債"); var rNV = r; r++;
+  D.getRange(r, 1).setValue("檢核：負債＋淨值−資產（應為 0）").setFontWeight("bold"); D.getRange(r, 2).setFormula("=B" + rPre + "+B" + rNV + "-B" + rAT); D.getRange(r, 3).setValue("只檢查表內算式；真正的核對看下一行"); r++;
+  D.getRange(r, 1).setValue("實際：存摺餘額＋庫存現金（請填）"); D.getRange(r, 2).setBackground("#FFF6DD"); r++;
+  D.getRange(r, 1).setValue("差異（實際−理論，應為 0 或能說明）").setFontWeight("bold"); D.getRange(r, 2).setFormula('=IF(B' + (r - 1) + '="","（尚未填）",B' + (r - 1) + '-B' + rA + ')'); r += 3;
+
+  // 三、現金流量表
+  title(r, "三、現金流量表（簡化版，準則第 6 條第 3 款）"); r++;
+  D.getRange(r, 1).setValue("年初現金及銀行存款"); D.getRange(r, 2).setFormula("='設定'!B2"); var c0 = r; r++;
+  D.getRange(r, 1).setValue("加：本年度收到的現金（含預收會費）"); D.getRange(r, 2).setFormula("=B" + rIncTot + "+B" + rPre + "-'設定'!B11"); D.getRange(r, 3).setValue("不含上年度預收轉入（那筆去年已收）"); r++;
+  D.getRange(r, 1).setValue("減：本年度支付的現金"); D.getRange(r, 2).setFormula("=B" + rExpTot); r++;
+  D.getRange(r, 1).setValue("年底現金及銀行存款").setFontWeight("bold"); D.getRange(r, 2).setFormula("=SUM(B" + c0 + ":B" + (c0 + 1) + ")-B" + (c0 + 2)); r += 3;
+
+  // 四、淨值變動表
+  title(r, "四、淨值變動表（準則第 6 條第 4 款）"); r++;
+  D.getRange(r, 1).setValue("年初淨值（年初結存−上年度預收會費）"); D.getRange(r, 2).setFormula("='設定'!B2-'設定'!B11"); var n0 = r; r++;
+  D.getRange(r, 1).setValue("加：本期餘絀"); D.getRange(r, 2).setFormula("=B" + rNet); r++;
+  D.getRange(r, 1).setValue("期末淨值").setFontWeight("bold"); D.getRange(r, 2).setFormula("=B" + n0 + "+B" + (n0 + 1)); r += 3;
+
+  // 五、財產清冊
+  title(r, "五、財產清冊（準則第 6 條第 5 款）"); r++;
+  D.getRange(r, 1, 1, 3).setValues([["財產名稱／數量／購置日期／金額", "", "本表沒有財產資料，請手填；沒有財產請寫「無」"]]).setBackground("#FFF6DD"); r += 3;
+
+  // 檢核
+  D.getRange(r, 1, 1, 3).setValues([["送件前檢核", "數量", "說明"]]).setFontWeight("bold").setBackground("#B7860B").setFontColor("#FFFFFF"); r++;
+  D.getRange(r, 1).setValue("日記簿「法遵檢核」有警告的筆數"); D.getRange(r, 2).setFormula("=COUNTIF('收支日記簿'!$U$2:$U$5000,\"?*\")"); D.getRange(r, 3).setValue("要先處理到 0（缺憑證、缺科目等）"); r++;
+  D.getRange(r, 1).setValue("繳費明細仍是「待核對」的筆數"); D.getRange(r, 2).setFormula("=COUNTIF('繳費明細'!$L$2:$L$5000,\"待核對\")"); D.getRange(r, 3).setValue("這些錢不算收入；對上郵局明細、改「已入帳」才會進報表"); r++;
+  D.getRange(r, 1).setValue("日記簿含「範例」字樣的筆數"); D.getRange(r, 2).setFormula("=COUNTIF('收支日記簿'!$S$2:$S$5000,\"*範例*\")"); D.getRange(r, 3).setValue("應為 0，否則範例資料會混進報表"); r += 2;
+  D.getRange(r, 1).setValue("編製：＿＿＿＿＿　　監事稽核：＿＿＿＿＿　　理事長：＿＿＿＿＿　　日期：＿＿＿＿＿").setFontColor("#666666");
+
+  // 把會費列公式裡的 %PRE% 換成實際預收會費那列
+  var cf = D.getRange(i1, 2).getFormula().replace("%PRE%", String(rPre)); D.getRange(i1, 2).setFormula(cf);
+  D.getRange("B5:B" + r).setNumberFormat("#,##0");
+  ss.setActiveSheet(D);
+  SpreadsheetApp.getUi().alert("✅ 已建立「年度決算草稿」。\n請先看最下面的「送件前檢核」，三項都處理好再列印。\n這是底稿，不是官方報表。");
 }
 
 /* ═══════════ 以下是進階功能（欠繳、退會、總額對帳、舊表匯入、未入會名單） ═══════════ */
@@ -667,7 +756,7 @@ function 小幫手_邀請文字() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026113005";
+var 程式版本_ = "2026120602";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -678,6 +767,7 @@ function onOpen() {
     .addItem("🆕 啟用欠繳催繳／退會結算", "啟用進階功能")
     .addItem("📥 從「暫存」匯入繳費（●★8~12）", "匯入舊表繳費")
     .addItem("📋 建立「未入會名單」（招募用）", "建立未入會名單")
+    .addItem("📑 建立年度決算草稿（五張報表底稿）", "建立年度決算草稿")
     .addItem("🧹 清掉範例資料", "清除範例資料")
     .addItem("🔍 檢查目前這一頁", "檢查目前分頁")
     .addSeparator()
