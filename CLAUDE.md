@@ -121,11 +121,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-07
 
 最近 commits：
+  2bbba15 自動更新 CLAUDE.md 最近進度（Stop hook）
   be309f8 自動更新 CLAUDE.md 最近進度（Stop hook）
   5638dc4 試算表新增「入帳對應」：依姓名／金額建議會員與入會費、常年會費拆法，確認後才寫入繳費明細 版本 2026120703
   932b23d 自動更新 CLAUDE.md 最近進度（Stop hook）
   b2290a8 自動更新 CLAUDE.md 最近進度（Stop hook）
-  8842c5b CLAUDE.md：補上郵局明細轉入銀行入帳的格式與規則 版本 2026120702
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
