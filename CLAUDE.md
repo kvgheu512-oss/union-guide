@@ -122,11 +122,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-07
 
 最近 commits：
+  981f2d1 自動更新 CLAUDE.md 最近進度（Stop hook）
   65ae0c1 自動更新 CLAUDE.md 最近進度（Stop hook）
   314b584 CLAUDE.md：補記入帳對應認人規則、暱稱對照、解析檢查與實測結論 版本 2026120713
   0ac1433 自動更新 CLAUDE.md 最近進度（Stop hook）
   3fd950b 入帳對應：暱稱後門改為可編輯的「暱稱對照」分頁（只收小巫等特別指定），取消罕見姓氏規則 版本 2026120713
-  b359e78 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
