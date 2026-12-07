@@ -121,11 +121,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-07
 
 最近 commits：
+  3445caf 自動更新 CLAUDE.md 最近進度（Stop hook）
   6f89a40 自動更新 CLAUDE.md 最近進度（Stop hook）
   1d928f5 CLAUDE.md：記錄使用者常設授權，改完直接推 main 版本 2026120704
   36b72ac 自動更新 CLAUDE.md 最近進度（Stop hook）
   dce40ef 試算表新增「待開收據清單」與「收據編號回填」：已入帳依核對碼併成收據行供批次開立，開完回填編號 版本 2026120704
-  6dd4aa5 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
