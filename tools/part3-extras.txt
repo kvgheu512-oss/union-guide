@@ -366,17 +366,19 @@ function 入帳拆分_(type, disc, joinMonth, months, payYear, actual, yearOverr
   return { parts: parts };
 }
 
-/* 摘要裡有沒有這個姓名。郵局會把姓名中間字遮成 0／○（例：黃0璇），所以「首尾字相同、中間一個字是遮罩」也算吻合。 */
+/* 摘要裡有沒有這個姓名。先去掉所有空白；郵局會把姓名中某一個字遮成 0／○／＊ 之類的符號，
+   所以只要「長度一樣、只有一個位置是非中文字元、其餘字都相同」就算吻合（兩個字的名字也適用，例：巫0、0佳）。 */
 function 姓名比對_(desc, name) {
-  if (!name || name.length < 2) return false;
+  desc = String(desc || "").replace(/\s+/g, ""); name = String(name || "").replace(/\s+/g, "");
+  if (name.length < 2) return false;
   if (desc.indexOf(name) >= 0) return true;
-  var mask = /[0○◯O＊*Ｏ]/;
+  var cjk = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/;
   for (var i = 0; i + name.length <= desc.length; i++) {
     var miss = 0, ok = true;
     for (var k = 0; k < name.length; k++) {
       var c = desc.charAt(i + k);
       if (c === name.charAt(k)) continue;
-      if (k > 0 && mask.test(c)) { miss++; continue; }
+      if (!cjk.test(c)) { miss++; continue; }
       ok = false; break;
     }
     if (ok && miss === 1) return true;
