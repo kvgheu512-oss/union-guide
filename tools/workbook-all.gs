@@ -913,6 +913,7 @@ function 姓名比對_(desc, name) {
   desc = String(desc || "").replace(/\s+/g, ""); name = String(name || "").replace(/\s+/g, "");
   if (name.length < 2) return false;
   if (desc.indexOf(name) >= 0) return true;
+  if (name.length >= 3 && desc.indexOf(name.slice(1)) >= 0) return true;   // 轉帳人只寫名字不寫姓（例：濟涵會費）：3字以上姓名，名字部分出現就算候選（仍需人確認）
   var cjk = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/;
   for (var i = 0; i + name.length <= desc.length; i++) {
     var miss = 0, ok = true;
@@ -1248,7 +1249,7 @@ function 解析檢查() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120710";
+var 程式版本_ = "2026120711";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
