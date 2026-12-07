@@ -121,11 +121,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-07
 
 最近 commits：
+  dce40ef 試算表新增「待開收據清單」與「收據編號回填」：已入帳依核對碼併成收據行供批次開立，開完回填編號 版本 2026120704
+  6dd4aa5 自動更新 CLAUDE.md 最近進度（Stop hook）
   c147b8f 自動更新 CLAUDE.md 最近進度（Stop hook）
   079f120 自動更新 CLAUDE.md 最近進度（Stop hook）
   2bbba15 自動更新 CLAUDE.md 最近進度（Stop hook）
-  be309f8 自動更新 CLAUDE.md 最近進度（Stop hook）
-  5638dc4 試算表新增「入帳對應」：依姓名／金額建議會員與入會費、常年會費拆法，確認後才寫入繳費明細 版本 2026120703
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
