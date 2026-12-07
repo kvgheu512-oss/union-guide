@@ -773,7 +773,7 @@ function 解析郵局明細_(rows) {
   var hdrLen = rows[hi].length, hasTimeCol = ix.date + 1 < hdrLen && String(rows[hi][ix.date + 1]).replace(/\s/g, "").indexOf("交易時間") >= 0;
   var lastKey = ["note", "memo", "dep", "sum", "date"].filter(function (k) { return ix[k] != null; }).map(function (k) { return ix[k]; });
   var tail = Math.max.apply(null, lastKey);
-  var items = [], skipped = 0, noAcct = 0, cur = null;
+  var items = [], skipped = 0, noAcct = 0, ents = [];
   for (var r = hi + 1; r < rows.length; r++) {
     var row = rows[r].slice();
     // 貼上時若「日期 時間」被空格拆成兩格，欄位會整個往右偏：把它們併回一格
@@ -801,18 +801,28 @@ function 解析郵局明細_(rows) {
       else if (hasTimeCol && (m = String(row[ix.date + 1]).match(/(\d{1,2}:\d{2}(?::\d{2})?)/))) tm = m[1];
     }
     var sum = cell(row, ix.sum), memo = cell(row, ix.memo), note = cell(row, ix.note);
-    if (sum.replace(/\s/g, "") === "續上一筆") {            // 續上一筆＝上一筆交易的補充說明，併回上一筆
-      if (cur) { cur.memos.push(memo); cur.notes.push(note); }
-      continue;
-    }
-    var amt = Number(cell(row, ix.dep).replace(/[,\s]/g, ""));
-    if (!(amt > 0)) { skipped++; cur = null; continue; }       // 提款或 0 元：略過，後面的「續上一筆」也不歸任何人
-    cur = { date: roc, amt: amt, time: tm, sum: sum, memos: [memo], notes: [note], row: r + 1 };
-    items.push(cur);
+    ents.push({ r: r, key: roc + "|" + tm, date: roc, time: tm, sum: sum, memo: memo, note: note,
+                cont: sum.replace(/\s/g, "") === "續上一筆", amt: Number(cell(row, ix.dep).replace(/[,\s]/g, "")) });
   }
+  // 「續上一筆」可能排在主列前面，也可能排在後面（不同下載方式順序不同）。
+  // 所以不看前後位置，改看「同一個日期＋時間」：同一秒的補充列，歸給同一秒的那筆存款（同一秒有多筆時才取最近的一筆）。
+  var mainsByKey = {};
+  ents.forEach(function (e) {
+    if (e.cont) return;
+    if (!(e.amt > 0)) { skipped++; return; }          // 提款或 0 元：略過
+    var it = { date: e.date, amt: e.amt, time: e.time, sum: e.sum, memos: [e.memo], notes: [e.note], row: e.r + 1, _r: e.r };
+    items.push(it); (mainsByKey[e.key] = mainsByKey[e.key] || []).push(it);
+  });
+  ents.forEach(function (e) {
+    if (!e.cont) return;
+    var cands = mainsByKey[e.key]; if (!cands || !cands.length) return;
+    var best = cands[0]; cands.forEach(function (c) { if (Math.abs(c._r - e.r) < Math.abs(best._r - e.r)) best = c; });
+    best.memos.push(e.memo); best.notes.push(e.note);
+  });
   items.forEach(function (it) {
     var acct = "", rest0 = it.memos[0].replace(/\d+-[A-Za-z]+\d+/g, " "), m0 = rest0.match(/\d{5,}/);
-    if (m0) { acct = m0[0].slice(-5); rest0 = rest0.replace(m0[0], ""); }
+    if (/^\s*OF-/i.test(it.memos[0])) { acct = "現金"; rest0 = ""; }        // 櫃台存款／開戶的 OF-004174 是郵局櫃台代號，不是匯款人帳號
+    else if (m0) { acct = m0[0].slice(-5); rest0 = rest0.replace(m0[0], "").replace(/\d{0,4}=+/g, ""); }
     else {                                                        // 第一列沒有帳號：從補充列找，但排除「822822-NETB0001」這類交易序號
       for (var k = 1; k < it.memos.length && !acct; k++) { var m1 = it.memos[k].replace(/\d+-[A-Za-z]+\d+/g, "").match(/\d{5,}/); if (m1) acct = m1[0].slice(-5); }
     }
@@ -820,7 +830,7 @@ function 解析郵局明細_(rows) {
     var parts = [it.sum, rest0].concat(it.memos.slice(1), it.notes).map(function (x) { return String(x || "").replace(/=+/g, "").trim(); })
       .filter(function (x, k, arr) { return x && !/^\d+-[A-Za-z]+\d+$/.test(x) && arr.indexOf(x) === k; });
     it.acct = acct; it.desc = parts.join(" ") + (it.time ? "｜" + it.time : "");
-    delete it.memos; delete it.notes; delete it.sum;
+    delete it.memos; delete it.notes; delete it.sum; delete it._r;
   });
   return { items: items, skipped: skipped, noAcct: noAcct };
 }
@@ -1053,7 +1063,7 @@ function 入帳對應套用() {
   todo.forEach(function (t) { T.getRange(t.line, 15).setValue("已套用"); });
   var AC = 取得帳號對照_(ss), al = AC.getLastRow(), seen = {}, newMap = [], today = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd");
   (al >= 2 ? AC.getRange(2, 1, al - 1, 2).getValues() : []).forEach(function (r) { seen[String(r[0]).trim() + "|" + String(r[1]).trim()] = true; });
-  todo.forEach(function (t) { var k = t.a5 + "|" + t.id; if (t.a5 && !seen[k]) { seen[k] = true; newMap.push([t.a5, t.id, "", "入帳對應確認", today, ""]); } });
+  todo.forEach(function (t) { var k = t.a5 + "|" + t.id; if (/^\d{5}$/.test(t.a5) && !seen[k]) { seen[k] = true; newMap.push([t.a5, t.id, "", "入帳對應確認", today, ""]); } });
   if (newMap.length) {
     var r1 = AC.getLastRow() + 1;
     newMap.forEach(function (row, i) { row[2] = '=IFERROR(INDEX(\'會員主檔\'!$B:$B,MATCH($B' + (r1 + i) + ',\'會員主檔\'!$A:$A,0)),"")'; });
@@ -1266,7 +1276,7 @@ function 解析檢查() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120713";
+var 程式版本_ = "2026120714";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
