@@ -241,7 +241,8 @@ function 解析郵局明細_(rows) {
     }
   }
   if (hi < 0 || ix.date == null || ix.dep == null) return { error: "找不到抬頭列（要有「交易日期」「存款金額」）。請確認整份明細從 A1 貼起。" };
-  var items = [], skipped = 0, noAcct = 0;
+  function cell(row, k) { return k != null && row[k] != null ? 半形_(row[k]).trim() : ""; }
+  var items = [], skipped = 0, noAcct = 0, cur = null;
   for (var r = hi + 1; r < rows.length; r++) {
     var row = rows[r], dv = row[ix.date];
     if (dv == null || String(dv).trim() === "") continue;
@@ -258,15 +259,28 @@ function 解析郵局明細_(rows) {
       } else { continue; }
       if ((m = ds.match(/(\d{1,2}:\d{2}(?::\d{2})?)/))) tm = m[1];
     }
-    var amt = Number(半形_(row[ix.dep]).replace(/[,\s]/g, ""));
-    if (!(amt > 0)) { skipped++; continue; }
-    var memo = 半形_(ix.memo != null ? row[ix.memo] : "").trim(), acct = "", rest = memo;
-    if ((m = memo.match(/\d{5,}/))) { acct = m[0].slice(-5); rest = memo.replace(m[0], "").trim(); } else { noAcct++; }
-    var sum = ix.sum != null ? String(row[ix.sum] == null ? "" : row[ix.sum]).trim() : "";
-    var note = ix.note != null ? String(row[ix.note] == null ? "" : row[ix.note]).trim() : "";
-    var d = [sum, rest, note].filter(function (x) { return x; }).join(" ") + (tm ? "｜" + tm : "");
-    items.push({ date: roc, amt: amt, acct: acct, desc: d, time: tm });
+    var sum = cell(row, ix.sum), memo = cell(row, ix.memo), note = cell(row, ix.note);
+    if (sum.replace(/\s/g, "") === "續上一筆") {            // 續上一筆＝上一筆交易的補充說明，併回上一筆
+      if (cur) { cur.memos.push(memo); cur.notes.push(note); }
+      continue;
+    }
+    var amt = Number(cell(row, ix.dep).replace(/[,\s]/g, ""));
+    if (!(amt > 0)) { skipped++; cur = null; continue; }       // 提款或 0 元：略過，後面的「續上一筆」也不歸任何人
+    cur = { date: roc, amt: amt, time: tm, sum: sum, memos: [memo], notes: [note] };
+    items.push(cur);
   }
+  items.forEach(function (it) {
+    var acct = "", m0 = it.memos[0].match(/\d{5,}/), rest0 = it.memos[0];
+    if (m0) { acct = m0[0].slice(-5); rest0 = rest0.replace(m0[0], ""); }
+    else {                                                        // 第一列沒有帳號：從補充列找，但排除「822822-NETB0001」這類交易序號
+      for (var k = 1; k < it.memos.length && !acct; k++) { var m1 = it.memos[k].replace(/\d+-[A-Za-z]+\d+/g, "").match(/\d{5,}/); if (m1) acct = m1[0].slice(-5); }
+    }
+    if (!acct) noAcct++;
+    var parts = [it.sum, rest0].concat(it.memos.slice(1), it.notes).map(function (x) { return String(x || "").replace(/=+/g, "").trim(); })
+      .filter(function (x, k, arr) { return x && !/^\d+-[A-Za-z]+\d+$/.test(x) && arr.indexOf(x) === k; });
+    it.acct = acct; it.desc = parts.join(" ") + (it.time ? "｜" + it.time : "");
+    delete it.memos; delete it.notes; delete it.sum;
+  });
   return { items: items, skipped: skipped, noAcct: noAcct };
 }
 
