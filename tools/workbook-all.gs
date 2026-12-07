@@ -770,9 +770,21 @@ function 解析郵局明細_(rows) {
   }
   if (hi < 0 || ix.date == null || ix.dep == null) return { error: "找不到抬頭列（要有「交易日期」「存款金額」）。請確認整份明細從 A1 貼起。" };
   function cell(row, k) { return k != null && row[k] != null ? 半形_(row[k]).trim() : ""; }
+  var hdrLen = rows[hi].length, hasTimeCol = ix.date + 1 < hdrLen && String(rows[hi][ix.date + 1]).replace(/\s/g, "").indexOf("交易時間") >= 0;
+  var lastKey = ["note", "memo", "dep", "sum", "date"].filter(function (k) { return ix[k] != null; }).map(function (k) { return ix[k]; });
+  var tail = Math.max.apply(null, lastKey);
   var items = [], skipped = 0, noAcct = 0, cur = null;
   for (var r = hi + 1; r < rows.length; r++) {
-    var row = rows[r], dv = row[ix.date];
+    var row = rows[r].slice();
+    // 貼上時若「日期 時間」被空格拆成兩格，欄位會整個往右偏：把它們併回一格
+    if (!hasTimeCol && row[ix.date + 1] != null && /^\s*\d{1,2}:\d{2}(:\d{2})?\s*$/.test(String(row[ix.date + 1])) && !(Object.prototype.toString.call(row[ix.date]) === "[object Date]")) {
+      row.splice(ix.date, 2, String(row[ix.date]).trim() + " " + String(row[ix.date + 1]).trim());
+    }
+    // 備註／附言裡有空格被拆成多格：最後一欄以後的內容併成一格
+    if (ix.note != null && ix.note === tail && row.length > tail + 1) {
+      row.splice(tail, row.length - tail, row.slice(tail).filter(function (x) { return x != null && String(x).trim() !== ""; }).join(" "));
+    }
+    var dv = row[ix.date];
     if (dv == null || String(dv).trim() === "") continue;
     var roc = "", tm = "", m;
     if (Object.prototype.toString.call(dv) === "[object Date]") {
@@ -786,6 +798,7 @@ function 解析郵局明細_(rows) {
         roc = yy + "/" + ("0" + m[2]).slice(-2) + "/" + ("0" + m[3]).slice(-2);
       } else { continue; }
       if ((m = ds.match(/(\d{1,2}:\d{2}(?::\d{2})?)/))) tm = m[1];
+      else if (hasTimeCol && (m = String(row[ix.date + 1]).match(/(\d{1,2}:\d{2}(?::\d{2})?)/))) tm = m[1];
     }
     var sum = cell(row, ix.sum), memo = cell(row, ix.memo), note = cell(row, ix.note);
     if (sum.replace(/\s/g, "") === "續上一筆") {            // 續上一筆＝上一筆交易的補充說明，併回上一筆
@@ -798,7 +811,7 @@ function 解析郵局明細_(rows) {
     items.push(cur);
   }
   items.forEach(function (it) {
-    var acct = "", m0 = it.memos[0].match(/\d{5,}/), rest0 = it.memos[0];
+    var acct = "", rest0 = it.memos[0].replace(/\d+-[A-Za-z]+\d+/g, " "), m0 = rest0.match(/\d{5,}/);
     if (m0) { acct = m0[0].slice(-5); rest0 = rest0.replace(m0[0], ""); }
     else {                                                        // 第一列沒有帳號：從補充列找，但排除「822822-NETB0001」這類交易序號
       for (var k = 1; k < it.memos.length && !acct; k++) { var m1 = it.memos[k].replace(/\d+-[A-Za-z]+\d+/g, "").match(/\d{5,}/); if (m1) acct = m1[0].slice(-5); }
@@ -1212,7 +1225,7 @@ function 產生繳費代碼() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120708";
+var 程式版本_ = "2026120709";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
