@@ -1005,12 +1005,93 @@ function 入帳對應套用() {
   ui.alert("✅ 已套用 " + todo.length + " 筆入帳（合計 " + total.toLocaleString() + " 元）。\n新增 " + add.length + " 列、更新原本「待核對」的 " + upd + " 列到「繳費明細」。" + (fillJoin ? "\n補上入會日期 " + fillJoin + " 位（填當月 1 日，可自行改）。" : "") + (skip.length ? "\n\n⚠ 略過 " + skip.length + " 項（繳費明細已經記過，避免重複）：\n" + skip.slice(0, 8).join("\n") : "") + "\n\n下一步：到「對帳檢查」看有沒有差額，再補開收據。");
 }
 
+/* ═══ 待開收據清單＋收據編號回填 ═══
+   ① 選單「🧾 產生待開收據清單」：把「繳費明細」裡狀態「已入帳」、還沒有收據編號的列，依「入帳核對碼」併成一張收據一行，
+      輸出到「待開收據」分頁。複製 A～G 欄（含抬頭）貼到網站「批次收據」頁的綠色框，就能一次開完。
+   ② 選單「📝 收據編號回填」：把批次收據頁「📋 複製姓名→收據編號」的結果貼到「收據回填」分頁，
+      程式依姓名把編號填回「繳費明細」並把狀態改成「已開收據」。同名或一人有多筆待開時不會亂填，會列出來讓你手動處理。 */
+
+/* 純函式：rows＝繳費明細 A～M 的值，emailOf＝員編→Email。回傳 {list:[…], skipped:n}（一個入帳核對碼一張收據） */
+function 待開收據分組_(rows, emailOf) {
+  var order = [], map = {}, noCode = 0;
+  rows.forEach(function (r) {
+    var code = String(r[0]).trim(), st = String(r[11]).trim(), no = String(r[10]).trim();
+    if (st !== "已入帳" || no) return;
+    if (!code) { noCode++; return; }
+    if (!map[code]) { map[code] = { code: code, id: String(r[2]).trim(), name: String(r[3]).trim(), method: String(r[9]).trim() || "郵局轉帳", fee: false, feeAmt: 0, months: 0, paid: 0, yrs: {}, ids: {}, n: 0 }; order.push(code); }
+    var g = map[code]; g.ids[String(r[2]).trim()] = true; g.n++;
+    var item = String(r[5]).trim(), amt = Number(r[8]) || 0, mo = Number(r[7]) || 0, yr = Number(r[6]) || 0;
+    g.paid += amt;
+    if (item === "入會費") { g.fee = true; g.feeAmt += amt; }
+    else if (item === "常年會費") { g.months += mo; if (yr) g.yrs[yr] = (g.yrs[yr] || 0) + mo; }
+  });
+  var list = order.map(function (c) {
+    var g = map[c], yrs = Object.keys(g.yrs).sort(), warn = [];
+    var note = yrs.length ? "含" + yrs.map(function (y) { return (Number(y) - 1911) + "年度會費" + g.yrs[y] + "個月"; }).join("、") : "";
+    var expect = (g.fee ? 1250 : 0) + g.months * 250;
+    if (Object.keys(g.ids).length > 1) warn.push("同一核對碼對到多位會員，請拆開處理");
+    if (g.fee && g.feeAmt < 1250) warn.push("入會費實收 " + g.feeAmt + " 元（有優惠），批次收據算 1,250 元，請改用單張收據");
+    else if (expect !== g.paid) warn.push("金額不符：收據會算 " + expect + " 元，實收 " + g.paid + " 元");
+    return { code: c, id: g.id, name: g.name, email: emailOf(g.id) || "", fee: g.fee ? "含" : "不含", months: g.months, method: g.method, note: note, paid: g.paid, warn: warn.join("；") };
+  });
+  return { list: list, skipped: noCode };
+}
+
+function 產生待開收據清單() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), P = ss.getSheetByName("繳費明細"), M = ss.getSheetByName("會員主檔");
+  if (!P || !M) { ui.alert("找不到「繳費明細」或「會員主檔」分頁。"); return; }
+  var pl = P.getLastRow(), ml = M.getLastRow(), em = {};
+  (ml >= 2 ? M.getRange(2, 1, ml - 1, 5).getValues() : []).forEach(function (r) { var id = String(r[0]).trim(); if (id) em[id] = String(r[4]).trim(); });
+  var res = 待開收據分組_(pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [], function (id) { return em[id]; });
+  var T = ss.getSheetByName("待開收據") || ss.insertSheet("待開收據");
+  T.clear();
+  var hd = ["姓名", "Email", "入會費", "月數", "繳費方式", "入帳核對碼", "收據備註", "實收金額", "員編", "提醒"];
+  T.getRange(1, 1, 1, hd.length).setValues([hd]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  T.setFrozenRows(1); [90, 200, 70, 60, 90, 140, 220, 90, 90, 360].forEach(function (w, i) { T.setColumnWidth(i + 1, w); });
+  if (!res.list.length) { ui.alert("沒有待開收據的入帳。\n（要先在「繳費明細」把狀態改成「已入帳」，且收據編號是空白。）" + (res.skipped ? "\n另有 " + res.skipped + " 列沒有入帳核對碼，已略過。" : "")); return; }
+  var vals = res.list.map(function (x) { return [x.name, x.email, x.fee, x.months, x.method, x.code, x.note, x.paid, x.id, x.warn]; });
+  T.getRange(2, 1, vals.length, hd.length).setNumberFormat("@").setValues(vals);
+  T.getRange(2, 4, vals.length, 1).setNumberFormat("0"); T.getRange(2, 8, vals.length, 1).setNumberFormat("#,##0");
+  var bad = res.list.filter(function (x) { return x.warn; }).length, noMail = res.list.filter(function (x) { return !x.email; }).length;
+  ss.setActiveSheet(T);
+  ui.alert("✅ 「待開收據」已產生 " + vals.length + " 張。\n" + (bad ? "⚠ 有 " + bad + " 張有「提醒」（看 J 欄），這幾張先不要批次開，請單獨處理。\n" : "") + (noMail ? "⚠ 有 " + noMail + " 張沒有 Email（到「會員主檔」E 欄補，再重新產生）。\n" : "") +
+    "\n下一步：\n1. 選取 A1 到 G 欄最後一列（含抬頭那列）→ 複製\n2. 到網站「批次收據」頁，貼進綠色框\n3. 檢查後按「批次開立」\n4. 開完按頁面的「📋 複製姓名→收據編號」，再回來選「📝 收據編號回填」。");
+}
+
+function 收據編號回填() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), P = ss.getSheetByName("繳費明細");
+  if (!P) { ui.alert("找不到「繳費明細」分頁。"); return; }
+  var T = ss.getSheetByName("收據回填");
+  if (!T) { T = ss.insertSheet("收據回填"); T.getRange("A1:F500").setNumberFormat("@"); ui.alert("已建立「收據回填」分頁。\n\n到網站批次收據頁，按「📋 複製姓名→收據編號」，回來貼到這個分頁的 A1，再選一次這個選單。"); ss.setActiveSheet(T); return; }
+  var tl = T.getLastRow(); if (tl < 1) { ui.alert("「收據回填」是空的。請把批次收據頁複製的「姓名、收據編號」貼在 A1，再選一次這個選單。"); ss.setActiveSheet(T); return; }
+  var tv = T.getRange(1, 1, tl, 3).getValues(), pl = P.getLastRow(), pv = pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [];
+  var done = 0, amb = [], none = [], filled = 0;
+  tv.forEach(function (r) {
+    var name = String(r[0]).trim(), no = String(r[1]).trim(); if (!name || !no || /^姓名/.test(name)) return;
+    var groups = {}, ids = {};
+    pv.forEach(function (p, i) {
+      if (String(p[3]).trim() === name && String(p[11]).trim() === "已入帳" && !String(p[10]).trim()) { var c = String(p[0]).trim() || ("#" + i); (groups[c] = groups[c] || []).push(i); ids[String(p[2]).trim()] = true; }
+    });
+    var keys = Object.keys(groups);
+    if (!keys.length) { none.push(name + " " + no); return; }
+    if (keys.length > 1 || Object.keys(ids).length > 1) { amb.push(name + " " + no + (Object.keys(ids).length > 1 ? "（同名多位會員）" : "（有 " + keys.length + " 筆待開，不知道是哪一筆）")); return; }
+    groups[keys[0]].forEach(function (i) { pv[i][10] = no; pv[i][11] = "已開收據"; P.getRange(i + 2, 11, 1, 2).setValues([[no, "已開收據"]]); filled++; });
+    done++;
+  });
+  ui.alert("✅ 已回填 " + done + " 張收據（改了 " + filled + " 列繳費明細，狀態變「已開收據」）。" +
+    (amb.length ? "\n\n⚠ 以下不敢自動填，請到「繳費明細」手動填收據編號：\n" + amb.slice(0, 10).join("\n") : "") +
+    (none.length ? "\n\n以下找不到「已入帳、尚無收據」的列（可能已填過、或還沒入帳）：\n" + none.slice(0, 10).join("\n") : "") +
+    "\n\n回填完後，請把「收據回填」分頁內容清掉。");
+}
+
 /* ═══════════ 以下是小幫手側邊視窗 ═══════════ */
 
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120703";
+var 程式版本_ = "2026120704";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -1022,6 +1103,8 @@ function onOpen() {
     .addItem("🏦 郵局明細轉入銀行入帳", "郵局明細轉入銀行入帳")
     .addItem("🔗 入帳對應（建議）", "入帳對應")
     .addItem("✅ 套用已確認的入帳對應", "入帳對應套用")
+    .addItem("🧾 產生待開收據清單", "產生待開收據清單")
+    .addItem("📝 收據編號回填", "收據編號回填")
     .addItem("📥 從「暫存」匯入繳費（●★8~12）", "匯入舊表繳費")
     .addItem("📋 建立「未入會名單」（招募用）", "建立未入會名單")
     .addItem("📑 建立年度決算草稿（五張報表底稿）", "建立年度決算草稿")
