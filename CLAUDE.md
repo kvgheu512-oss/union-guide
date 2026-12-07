@@ -121,11 +121,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-07
 
 最近 commits：
+  53e1def 新增「解析檢查」：攤開郵局暫存原始列與判讀結果，方便找出欄位錯位 版本 2026120710
+  d105966 自動更新 CLAUDE.md 最近進度（Stop hook）
   5f54b90 自動更新 CLAUDE.md 最近進度（Stop hook）
   f5bac18 自動更新 CLAUDE.md 最近進度（Stop hook）
   54d6097 自動更新 CLAUDE.md 最近進度（Stop hook）
-  f24444e 郵局明細解析：日期與時間被空格拆開、備註附言含空格造成欄位偏移時自動併回 版本 2026120709
-  3a89f0c 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
