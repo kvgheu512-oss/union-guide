@@ -406,11 +406,18 @@ function 取得暱稱對照_(ss) {
   return out;
 }
 
-function 姓名比對_(desc, name) {
+/* 姓名比對分兩層：先找「全名完整出現」的人；只有完全找不到時，才退一步用「只寫名字（不含姓）」去找。
+   避免「柯慧淳」出現時，另一位同名字部分的人（例：陳慧淳）也被拉進來，造成「多位會員」而不預填。 */
+function 嚴格優先(mem, desc) {
+  var strict = mem.filter(function (m) { return 姓名比對_(desc, m.name, false); });
+  return strict.length ? strict : mem.filter(function (m) { return 姓名比對_(desc, m.name, true); });
+}
+
+function 姓名比對_(desc, name, loose) {
   desc = String(desc || "").replace(/\s+/g, ""); name = String(name || "").replace(/\s+/g, "");
   if (name.length < 2) return false;
   if (desc.indexOf(name) >= 0) return true;
-  if (name.length >= 3 && desc.indexOf(name.slice(1)) >= 0) return true;   // 轉帳人只寫名字不寫姓（例：濟涵會費）：3字以上姓名，名字部分出現就算候選（仍需人確認）
+  if (loose && name.length >= 3 && desc.indexOf(name.slice(1)) >= 0) return true;   // 轉帳人只寫名字不寫姓（例：濟涵會費）：3字以上姓名，名字部分出現就算候選（仍需人確認）
   var cjk = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/;
   for (var i = 0; i + name.length <= desc.length; i++) {
     var miss = 0, ok = true;
@@ -471,9 +478,9 @@ function 入帳對應() {
     var key = [date, amt, a5, desc].join("|"); if (have[key]) return; have[key] = true;
     var why = [], hint = 認人_(a5 && acctMap[a5] ? Object.keys(acctMap[a5]) : [],
       mem.filter(function (m) { return m.code && 代碼比對_(desc, m.code); }).map(function (m) { return m.id; }),
-      mem.filter(function (m) { return 姓名比對_(desc, m.name); }).map(function (m) { return m.id; }).concat(暱稱ids(desc))), id = hint.id;
+      嚴格優先(mem, desc).map(function (m) { return m.id; }).concat(暱稱ids(desc))), id = hint.id;
     if (!id && !hint.detail) {                                   // 會員主檔認不出來：看看是不是「未入會名單」裡剛繳費的人
-      var pm = 未入會.filter(function (p) { return 姓名比對_(desc, p.name); });
+      var pm = 嚴格優先(未入會, desc);
       if (pm.length === 1) { id = pm[0].id; hint = { id: id, basis: "未入會名單", detail: "摘要姓名 " + pm[0].name + " 在「未入會名單」（員編 " + id + "），目前還不是會員；確認套用時會自動加進會員主檔" }; }
       else if (pm.length > 1) hint = { id: "", basis: "", detail: "摘要姓名同時像「未入會名單」的多個人（" + pm.map(function (p) { return p.name; }).join("、") + "），請自己選" };
     }
