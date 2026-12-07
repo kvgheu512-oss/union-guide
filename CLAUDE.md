@@ -121,11 +121,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-07
 
 最近 commits：
+  d01a332 入帳對應：姓名比對放寬（去空白、兩字姓名、任何非中文遮罩符號） 版本 2026120706
+  5dfb7fd 自動更新 CLAUDE.md 最近進度（Stop hook）
   78e6844 入帳對應：姓名比對支援郵局遮罩（黃0璇），認得出更多繳款人 版本 2026120705
   d7f2e11 自動更新 CLAUDE.md 最近進度（Stop hook）
   3445caf 自動更新 CLAUDE.md 最近進度（Stop hook）
-  6f89a40 自動更新 CLAUDE.md 最近進度（Stop hook）
-  1d928f5 CLAUDE.md：記錄使用者常設授權，改完直接推 main 版本 2026120704
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
