@@ -1169,12 +1169,50 @@ function 一鍵確認可信入帳() {
   ui.alert("⚡ 已自動確認 " + ok + " 列（依據是帳號後5碼或繳費代碼，且差額為 0）。\n還有 " + manual + " 列要你自己看（沒認出人、只靠姓名、金額對不上、或是你已經處理過的）。\n\n接著可以選「✅ 套用已確認的入帳對應」。");
 }
 
+/* ═══ 繳費代碼（＝工會自己的會員編號）═══
+   每人一組固定 4 碼流水號（0001、0002…），請會員轉帳時在「附言」填這組，銀行明細會帶進來，入帳對應就能 100% 認出。
+   和網站「會員名冊」的繳費代碼同一套規則：已有的不改、只幫空白的接在目前最大號之後配發。 */
+function 配發代碼_(rows) {
+  var max = 0, used = {};
+  rows.forEach(function (r) { var c = String(r[8] == null ? "" : r[8]).trim(); if (c) { used[c] = true; if (/^\d+$/.test(c) && Number(c) > max) max = Number(c); } });
+  var out = [], seq = max;
+  rows.forEach(function (r, i) {
+    var id = String(r[0]).trim(), name = String(r[1]).trim(), st = String(r[6]).trim(), code = String(r[8] == null ? "" : r[8]).trim();
+    if (code || !name || /^範例/.test(id) || st === "出會" || st === "停權") return;
+    do { seq++; } while (used[String(seq).padStart(4, "0")]);
+    var c = String(seq).padStart(4, "0"); used[c] = true; out.push({ index: i, code: c });
+  });
+  return out;
+}
+
+function 產生繳費代碼() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), M = ss.getSheetByName("會員主檔");
+  if (!M) { ui.alert("找不到「會員主檔」分頁。"); return; }
+  if (String(M.getRange("I1").getValue()).trim() !== "繳費代碼") { ui.alert("「會員主檔」I1 不是「繳費代碼」，欄位順序和我預期的不同，沒有動任何資料。"); return; }
+  var ml = M.getLastRow(); if (ml < 2) { ui.alert("會員主檔沒有資料。"); return; }
+  var rows = M.getRange(2, 1, ml - 1, 11).getValues(), give = 配發代碼_(rows);
+  M.getRange(2, 9, ml - 1, 1).setNumberFormat("@");
+  give.forEach(function (g) { M.getRange(g.index + 2, 9).setValue(g.code); rows[g.index][8] = g.code; });
+  var N = ss.getSheetByName("繳費代碼通知") || ss.insertSheet("繳費代碼通知");
+  N.clear(); N.getRange(1, 1, 1, 3).setValues([["姓名", "繳費代碼", "LINE訊息（整格複製，貼給本人）"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  N.setFrozenRows(1); N.setColumnWidth(1, 90); N.setColumnWidth(2, 90); N.setColumnWidth(3, 520);
+  var msgs = [];
+  rows.forEach(function (r) {
+    var name = String(r[1]).trim(), code = String(r[8] == null ? "" : r[8]).trim(), id = String(r[0]).trim(), st = String(r[6]).trim();
+    if (!name || !code || /^範例/.test(id) || st === "出會" || st === "停權") return;
+    msgs.push([name, code, name + " 您好：之後繳會費轉帳時，請在匯款的「附言」欄填寫您的繳費代碼【" + code + "】，這樣工會才能快速對帳、開收據，謝謝您。"]);
+  });
+  if (msgs.length) N.getRange(2, 1, msgs.length, 3).setNumberFormat("@").setValues(msgs);
+  ui.alert("✅ 新配發 " + give.length + " 組繳費代碼（原本就有的不變）。\n\n已在「繳費代碼通知」分頁產生 " + msgs.length + " 則 LINE 訊息，每人一則，內容是請他轉帳時附言填代碼。\n\n注意：如果網站「會員名冊」已經發過代碼給某些人，這裡的代碼要跟它一致，請先對照再通知，不要讓同一個人有兩組不同的代碼。");
+}
+
 /* ═══════════ 以下是小幫手側邊視窗 ═══════════ */
 
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120707";
+var 程式版本_ = "2026120708";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -1191,6 +1229,7 @@ function onOpen() {
     .addItem("📝 收據編號回填", "收據編號回填")
     .addItem("📥 從「暫存」匯入繳費（●★8~12）", "匯入舊表繳費")
     .addItem("📋 建立「未入會名單」（招募用）", "建立未入會名單")
+    .addItem("🔢 產生繳費代碼（會員編號）＋LINE通知", "產生繳費代碼")
     .addItem("📑 建立年度決算草稿（五張報表底稿）", "建立年度決算草稿")
     .addItem("🧹 清掉範例資料", "清除範例資料")
     .addItem("🔍 檢查目前這一頁", "檢查目前分頁")
