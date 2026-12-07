@@ -120,11 +120,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-07
 
 最近 commits：
+  ca8f76a 自動更新 CLAUDE.md 最近進度（Stop hook）
   48ef011 試算表新增「郵局明細轉入銀行入帳」：貼郵局原始明細到暫存分頁，自動挑存款列、轉半形取帳號後5碼、避免重複 版本 2026120701
   eb14592 自動更新 CLAUDE.md 最近進度（Stop hook）
   19a7768 自動更新 CLAUDE.md 最近進度（Stop hook）
   96e1117 自動更新 CLAUDE.md 最近進度（Stop hook）
-  316fa04 CLAUDE.md：權限說明改為理事長可編輯、僅監事唯讀 版本 2026120604
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
