@@ -894,6 +894,24 @@ function 入帳拆分_(type, disc, joinMonth, months, payYear, actual, yearOverr
   return { parts: parts };
 }
 
+/* 摘要裡有沒有這個姓名。郵局會把姓名中間字遮成 0／○（例：黃0璇），所以「首尾字相同、中間一個字是遮罩」也算吻合。 */
+function 姓名比對_(desc, name) {
+  if (!name || name.length < 2) return false;
+  if (desc.indexOf(name) >= 0) return true;
+  var mask = /[0○◯O＊*Ｏ]/;
+  for (var i = 0; i + name.length <= desc.length; i++) {
+    var miss = 0, ok = true;
+    for (var k = 0; k < name.length; k++) {
+      var c = desc.charAt(i + k);
+      if (c === name.charAt(k)) continue;
+      if (k > 0 && mask.test(c)) { miss++; continue; }
+      ok = false; break;
+    }
+    if (ok && miss === 1) return true;
+  }
+  return false;
+}
+
 function 入帳對應() {
   僅限編輯者_();
   var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), B = ss.getSheetByName("銀行入帳"), M = ss.getSheetByName("會員主檔");
@@ -925,7 +943,7 @@ function 入帳對應() {
     var id = "", why = [], mm = null;
     if (a5 && acctMap[a5] && Object.keys(acctMap[a5]).length === 1) { id = Object.keys(acctMap[a5])[0]; why.push("此帳號後5碼之前對應過"); }
     if (!id) {
-      var hit = mem.filter(function (m) { return m.name.length >= 2 && desc.indexOf(m.name) >= 0; });
+      var hit = mem.filter(function (m) { return 姓名比對_(desc, m.name); });
       if (hit.length === 1) { id = hit[0].id; why.push("摘要有姓名「" + hit[0].name + "」"); }
       else if (hit.length > 1) why.push("摘要出現多個會員姓名：" + hit.map(function (h) { return h.name; }).join("、"));
       else why.push("摘要找不到會員姓名，請自己選員編");
@@ -1091,7 +1109,7 @@ function 收據編號回填() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120704";
+var 程式版本_ = "2026120705";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
