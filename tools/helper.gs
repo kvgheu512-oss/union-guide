@@ -1,7 +1,7 @@
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120716";
+var 程式版本_ = "2026120717";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -70,7 +70,8 @@ function 小幫手_清範例() {
       }
     }
   }
-  sweep("會員主檔", 11, 1, 9, null, true);  // 只認「員編」以「範例」開頭，避免備註欄殘留的「範例」字樣誤清真實會員          // 備註(K) 或 員編(A) 含「範例」→ 清 A~I
+  var mSh = ss.getSheetByName("會員主檔"), mo = mSh ? 會員偏移_(mSh) : 0;
+  sweep("會員主檔", 11 + mo, 1 + mo, 9 + mo, null, true);  // 只認「員編」以「範例」開頭，避免備註欄殘留的「範例」字樣誤清真實會員          // 備註(K) 或 員編(A) 含「範例」→ 清 A~I
   sweep("繳費明細", 13, 3, 13);          // 備註(M) 或 員編(C) → 清 C~M 與 A、B
   var d = ss.getSheetByName("繳費明細");
   if (d) { var last = Math.min(d.getLastRow(), 5000); if (last >= 2) { var m = d.getRange(2, 1, last - 1, 13).getValues(); for (var i = 0; i < m.length; i++) { if (String(m[i][12]).indexOf("範例") >= 0 || String(m[i][2]).indexOf("範例") === 0) d.getRange(i + 2, 1, 1, 13).clearContent(); } } }
@@ -90,7 +91,7 @@ function 小幫手_檢查() {
   function col(sheet, c, n) { var last = Math.min(sheet.getLastRow(), 5000); return last < 2 ? [] : sheet.getRange(2, c, last - 1, n || 1).getValues(); }
   function filled(v) { return String(v).trim() !== ""; }
   if (name === "會員主檔") {
-    var r = col(sh, 1, 9).filter(function (x) { return filled(x[0]) || filled(x[1]); });
+    var mo = 會員偏移_(sh), r = col(sh, 1 + mo, 9).filter(function (x) { return filled(x[0]) || filled(x[1]); });
     add(r.length > 0, "目前有 " + r.length + " 位會員。");
     var noName = r.filter(function (x) { return !filled(x[1]); }).length, noId = r.filter(function (x) { return !filled(x[0]); }).length;
     add(noName === 0, noName ? "有 " + noName + " 列「沒有姓名」，請補上。" : "每位都有姓名。");
@@ -100,7 +101,7 @@ function 小幫手_檢查() {
     var bad = r.filter(function (x) { return filled(x[5]) && !(x[5] instanceof Date); }).length;
     add(bad === 0, bad ? "有 " + bad + " 列的「入會日期」不是日期格式（應像 2026-11-05）。" : "入會日期格式正常。");
   } else if (name === "繳費明細") {
-    var ids = {}; col(ss.getSheetByName("會員主檔") || sh, 1).forEach(function (x) { ids[String(x[0]).trim()] = 1; });
+    var ids = {}; (function () { var M0 = ss.getSheetByName("會員主檔") || sh; return col(M0, 1 + 會員偏移_(M0)); })().forEach(function (x) { ids[String(x[0]).trim()] = 1; });
     var rows = col(sh, 1, 13).filter(function (x) { return filled(x[2]) || filled(x[3]); });
     add(rows.length > 0, "目前有 " + rows.length + " 列繳費項目。");
     var miss = rows.filter(function (x) { return filled(x[2]) && !ids[String(x[2]).trim()]; });

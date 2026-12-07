@@ -107,12 +107,25 @@ function 啟用進階功能() {
   建立進階功能_(); ui.alert("✅ 已啟用。請看「欠繳催繳」「退會結算」分頁，以及「對帳檢查」下方的「每月總額對帳」。");
 }
 
+/* 會員主檔的欄位位置：找抬頭「員編」在第幾欄。最左邊多插一欄（例如「序號」）也沒關係，程式會自動往右對齊。
+   回傳偏移量：員編在 A 欄＝0，在 B 欄＝1。 */
+function 會員偏移_(M) {
+  try {
+    var n = Math.min(Math.max(M.getLastColumn(), 1), 30), h = M.getRange(1, 1, 1, n).getValues()[0];
+    for (var i = 0; i < h.length; i++) if (String(h[i]).replace(/\s/g, "") === "員編") return i;
+  } catch (e) {}
+  return 0;
+}
+function 欄字母_(n) { var s = ""; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+
 /* 狀態改成「出會」時，自動填入退會日期（今天），不用再手打 */
 function onEdit(e) {
   try {
     var r = e.range, sh = r.getSheet();
-    if (sh.getName() !== "會員主檔" || r.getColumn() !== 7 || r.getRow() < 2) return;
-    if (String(r.getValue()) === "出會" && String(sh.getRange(r.getRow(), 12).getValue()) === "") sh.getRange(r.getRow(), 12).setValue(new Date());
+    if (sh.getName() !== "會員主檔" || r.getRow() < 2) return;
+    var off = 會員偏移_(sh);
+    if (r.getColumn() !== 7 + off) return;
+    if (String(r.getValue()) === "出會" && String(sh.getRange(r.getRow(), 12 + off).getValue()) === "") sh.getRange(r.getRow(), 12 + off).setValue(new Date());
   } catch (err) {}
 }
 
@@ -185,8 +198,8 @@ function 匯入舊表繳費() {
   // 補入會日期（只補空白的）
   var lm = Math.min(M.getLastRow(), 5000), filled = 0;
   if (lm >= 2) {
-    var mv = M.getRange(2, 1, lm - 1, 6).getValues();
-    mv.forEach(function (r, i) { var e = String(r[0]).trim(); if (e && joins[e] && String(r[5]).trim() === "") { M.getRange(i + 2, 6).setValue(joins[e]); filled++; } });
+    var mo = 會員偏移_(M), mv = M.getRange(2, 1 + mo, lm - 1, 6).getValues();
+    mv.forEach(function (r, i) { var e = String(r[0]).trim(); if (e && joins[e] && String(r[5]).trim() === "") { M.getRange(i + 2, 6 + mo).setValue(joins[e]); filled++; } });
   }
   ui.alert("✅ 已匯入 " + add.length + " 列繳費紀錄，並補了 " + filled + " 位的入會日期。\n\n接著請到「繳費明細」看一眼，再按小幫手的「檢查這一頁」。");
 }
@@ -466,7 +479,7 @@ function 入帳對應() {
   });
   var AC0 = 取得帳號對照_(ss), al0 = AC0.getLastRow();
   (al0 >= 2 ? AC0.getRange(2, 1, al0 - 1, 2).getValues() : []).forEach(function (r) { var a = String(r[0]).trim(), i = String(r[1]).trim(); if (a && i) (acctMap[a] = acctMap[a] || {})[i] = true; });
-  var ml = M.getLastRow(), mv = ml >= 2 ? M.getRange(2, 1, ml - 1, 9).getValues() : [], mem = [];
+  var mOff = 會員偏移_(M), ml = M.getLastRow(), mv = ml >= 2 ? M.getRange(2, 1 + mOff, ml - 1, 9).getValues() : [], mem = [];
   mv.forEach(function (r) { if (String(r[0]).trim() && String(r[1]).trim()) mem.push({ id: String(r[0]).trim(), name: String(r[1]).trim(), join: r[5], code: String(r[8] == null ? "" : r[8]).trim() }); });
   var 未入會 = 讀未入會名單_(ss).filter(function (p) { return !mem.some(function (m) { return m.id === p.id; }); });
   var 暱稱表 = 取得暱稱對照_(ss);
@@ -503,7 +516,7 @@ function 入帳對應() {
   if (!rows.length) { ui.alert(created ? "「銀行入帳」沒有可對應的入帳。" : "沒有新的入帳需要處理（「入帳對應」已涵蓋「銀行入帳」全部）。"); ss.setActiveSheet(T); return; }
   rows.forEach(function (r, i) {
     var n = start + i;
-    r[6] = '=IFERROR(INDEX(\'會員主檔\'!$B:$B,MATCH($F' + n + ',\'會員主檔\'!$A:$A,0)),"")';
+    r[6] = '=IFERROR(INDEX(\'會員主檔\'!$' + 欄字母_(2 + mOff) + ':$' + 欄字母_(2 + mOff) + ',MATCH($F' + n + ',\'會員主檔\'!$' + 欄字母_(1 + mOff) + ':$' + 欄字母_(1 + mOff) + ',0)),"")';
     r[12] = '=IF($H' + n + '="","",IF($H' + n + '="僅常年會費",$K' + n + '*' + 月費_ + ',IF($I' + n + '="9折",' + 入會費9折_ + ',' + 入會費_ + ')+(13-$J' + n + ')*' + 月費_ + '+IF($H' + n + '="新會員含明年",' + 12 * 月費_ + ',0)))';
     r[13] = '=IF($M' + n + '="","",$B' + n + '-$M' + n + ')';
   });
@@ -519,7 +532,7 @@ function 入帳對應套用() {
   if (!T || !P || !M) { ui.alert("找不到「入帳對應」「繳費明細」或「會員主檔」分頁。"); return; }
   var tl = T.getLastRow(); if (tl < 2) { ui.alert("「入帳對應」是空的。"); return; }
   var tv = T.getRange(2, 1, tl - 1, 15).getValues();
-  var ml = M.getLastRow(), mv = ml >= 2 ? M.getRange(2, 1, ml - 1, 6).getValues() : [], mem = {};
+  var mOff = 會員偏移_(M), ml = M.getLastRow(), mv = ml >= 2 ? M.getRange(2, 1 + mOff, ml - 1, 6).getValues() : [], mem = {};
   mv.forEach(function (r, i) { var id = String(r[0]).trim(); if (id) mem[id] = { name: String(r[1]).trim(), unit: String(r[2]).trim(), join: r[5], row: i + 2 }; });
   var pendMap = {}; 讀未入會名單_(ss).forEach(function (p) { pendMap[p.id] = p; });
   var pl = P.getLastRow(), pv = pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [];
@@ -541,11 +554,11 @@ function 入帳對應套用() {
   var newMem = 0;                                                  // 「未入會名單」裡剛繳費的人：先補進會員主檔（狀態「在會」），入會日期由下面依入會月補
   Object.keys(mem).forEach(function (id) {
     var m = mem[id]; if (!m.isNew) return;
-    var colA = M.getRange(1, 1, Math.max(M.getLastRow(), 1), 1).getValues(), last = 1;
+    var colA = M.getRange(1, 1 + mOff, Math.max(M.getLastRow(), 1), 1).getValues(), last = 1;
     for (var q = 0; q < colA.length; q++) if (String(colA[q][0]).trim() !== "") last = q + 1;
     var nr = last + 1;
-    M.getRange(nr, 1, 1, 4).setNumberFormat("@").setValues([[id, m.name, m.unit, m.title]]);
-    M.getRange(nr, 7).setValue("在會"); M.getRange(nr, 11).setValue("由入帳對應自動加入 " + Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd"));
+    M.getRange(nr, 1 + mOff, 1, 4).setNumberFormat("@").setValues([[id, m.name, m.unit, m.title]]);
+    M.getRange(nr, 7 + mOff).setValue("在會"); M.getRange(nr, 11 + mOff).setValue("由入帳對應自動加入 " + Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd"));
     m.row = nr; newMem++;
   });
   var add = [], upd = 0, skip = [], fillJoin = 0, total = 0;
@@ -561,7 +574,7 @@ function 入帳對應套用() {
       }
       add.push(rowVals); total += p.amt;
     });
-    if (t.type !== "僅常年會費" && !(Object.prototype.toString.call(t.m.join) === "[object Date]") && t.joinMonth) { M.getRange(t.m.row, 6).setValue(new Date(t.y, t.joinMonth - 1, 1)); t.m.join = new Date(); fillJoin++; }
+    if (t.type !== "僅常年會費" && !(Object.prototype.toString.call(t.m.join) === "[object Date]") && t.joinMonth) { M.getRange(t.m.row, 6 + mOff).setValue(new Date(t.y, t.joinMonth - 1, 1)); t.m.join = new Date(); fillJoin++; }
   });
   if (add.length) {
     var pl2 = P.getLastRow(), r0 = pl2 + 1;
@@ -574,7 +587,7 @@ function 入帳對應套用() {
   todo.forEach(function (t) { var k = t.a5 + "|" + t.id; if (/^\d{5}$/.test(t.a5) && !seen[k]) { seen[k] = true; newMap.push([t.a5, t.id, "", "入帳對應確認", today, ""]); } });
   if (newMap.length) {
     var r1 = AC.getLastRow() + 1;
-    newMap.forEach(function (row, i) { row[2] = '=IFERROR(INDEX(\'會員主檔\'!$B:$B,MATCH($B' + (r1 + i) + ',\'會員主檔\'!$A:$A,0)),"")'; });
+    newMap.forEach(function (row, i) { row[2] = '=IFERROR(INDEX(\'會員主檔\'!$' + 欄字母_(2 + mOff) + ':$' + 欄字母_(2 + mOff) + ',MATCH($B' + (r1 + i) + ',\'會員主檔\'!$' + 欄字母_(1 + mOff) + ':$' + 欄字母_(1 + mOff) + ',0)),"")'; });
     AC.getRange(r1, 1, newMap.length, 6).setValues(newMap);
   }
   ui.alert("✅ 已套用 " + todo.length + " 筆入帳（合計 " + total.toLocaleString() + " 元）。\n新增 " + add.length + " 列、更新原本「待核對」的 " + upd + " 列到「繳費明細」。" + (newMem ? "\n新加入會員主檔 " + newMem + " 位（來自未入會名單）。" : "") + (fillJoin ? "\n補上入會日期 " + fillJoin + " 位（填當月 1 日，可自行改）。" : "") + (skip.length ? "\n\n⚠ 略過 " + skip.length + " 項（繳費明細已經記過，避免重複）：\n" + skip.slice(0, 8).join("\n") : "") + "\n\n下一步：到「對帳檢查」看有沒有差額，再補開收據。");
@@ -617,7 +630,7 @@ function 產生待開收據清單() {
   var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), P = ss.getSheetByName("繳費明細"), M = ss.getSheetByName("會員主檔");
   if (!P || !M) { ui.alert("找不到「繳費明細」或「會員主檔」分頁。"); return; }
   var pl = P.getLastRow(), ml = M.getLastRow(), em = {};
-  (ml >= 2 ? M.getRange(2, 1, ml - 1, 5).getValues() : []).forEach(function (r) { var id = String(r[0]).trim(); if (id) em[id] = String(r[4]).trim(); });
+  (ml >= 2 ? M.getRange(2, 1 + 會員偏移_(M), ml - 1, 5).getValues() : []).forEach(function (r) { var id = String(r[0]).trim(); if (id) em[id] = String(r[4]).trim(); });
   var res = 待開收據分組_(pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [], function (id) { return em[id]; });
   var T = ss.getSheetByName("待開收據") || ss.insertSheet("待開收據");
   T.clear();
@@ -738,11 +751,12 @@ function 產生繳費代碼() {
   僅限編輯者_();
   var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), M = ss.getSheetByName("會員主檔");
   if (!M) { ui.alert("找不到「會員主檔」分頁。"); return; }
-  if (String(M.getRange("I1").getValue()).trim() !== "繳費代碼") { ui.alert("「會員主檔」I1 不是「繳費代碼」，欄位順序和我預期的不同，沒有動任何資料。"); return; }
+  var mOff = 會員偏移_(M), codeCol = 9 + mOff;
+  if (String(M.getRange(1, codeCol).getValue()).trim() !== "繳費代碼") { ui.alert("「會員主檔」的「繳費代碼」欄不在我預期的位置（應該在員編往右第 9 欄，抬頭要寫「繳費代碼」），沒有動任何資料。"); return; }
   var ml = M.getLastRow(); if (ml < 2) { ui.alert("會員主檔沒有資料。"); return; }
-  var rows = M.getRange(2, 1, ml - 1, 11).getValues(), give = 配發代碼_(rows);
-  M.getRange(2, 9, ml - 1, 1).setNumberFormat("@");
-  give.forEach(function (g) { M.getRange(g.index + 2, 9).setValue(g.code); rows[g.index][8] = g.code; });
+  var rows = M.getRange(2, 1 + mOff, ml - 1, 11).getValues(), give = 配發代碼_(rows);
+  M.getRange(2, codeCol, ml - 1, 1).setNumberFormat("@");
+  give.forEach(function (g) { M.getRange(g.index + 2, codeCol).setValue(g.code); rows[g.index][8] = g.code; });
   var N = ss.getSheetByName("繳費代碼通知") || ss.insertSheet("繳費代碼通知");
   N.clear(); N.getRange(1, 1, 1, 3).setValues([["姓名", "繳費代碼", "LINE訊息（整格複製，貼給本人）"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
   N.setFrozenRows(1); N.setColumnWidth(1, 90); N.setColumnWidth(2, 90); N.setColumnWidth(3, 520);
