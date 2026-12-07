@@ -121,11 +121,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-07
 
 最近 commits：
+  90bf7a0 姓名比對：轉帳人只寫名字不寫姓（如「濟涵會費」）也列為候選 版本 2026120711
+  2ba9484 自動更新 CLAUDE.md 最近進度（Stop hook）
   064800c 自動更新 CLAUDE.md 最近進度（Stop hook）
   275e47b 自動更新 CLAUDE.md 最近進度（Stop hook）
   7d24455 自動更新 CLAUDE.md 最近進度（Stop hook）
-  e0db76e 自動更新 CLAUDE.md 最近進度（Stop hook）
-  31de061 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
