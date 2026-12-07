@@ -953,6 +953,17 @@ function 姓名比對_(desc, name) {
   return false;
 }
 
+/* 讀「未入會名單」（A員編 B姓名 C單位 D職稱，第5列起）。這些人舊表有名字、但還沒繳費入會；他們第一次轉帳時就會出現在郵局明細裡。 */
+function 讀未入會名單_(ss) {
+  var S = ss.getSheetByName("未入會名單"), out = [];
+  if (!S || S.getLastRow() < 5) return out;
+  S.getRange(5, 1, S.getLastRow() - 4, 4).getValues().forEach(function (r) {
+    var id = String(r[0]).trim(), name = String(r[1]).trim();
+    if (id && name && !/^#/.test(id)) out.push({ id: id, name: name, unit: String(r[2]).trim(), title: String(r[3]).trim() });
+  });
+  return out;
+}
+
 function 入帳對應() {
   僅限編輯者_();
   var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), B = ss.getSheetByName("銀行入帳"), M = ss.getSheetByName("會員主檔");
@@ -978,6 +989,7 @@ function 入帳對應() {
   (al0 >= 2 ? AC0.getRange(2, 1, al0 - 1, 2).getValues() : []).forEach(function (r) { var a = String(r[0]).trim(), i = String(r[1]).trim(); if (a && i) (acctMap[a] = acctMap[a] || {})[i] = true; });
   var ml = M.getLastRow(), mv = ml >= 2 ? M.getRange(2, 1, ml - 1, 9).getValues() : [], mem = [];
   mv.forEach(function (r) { if (String(r[0]).trim() && String(r[1]).trim()) mem.push({ id: String(r[0]).trim(), name: String(r[1]).trim(), join: r[5], code: String(r[8] == null ? "" : r[8]).trim() }); });
+  var 未入會 = 讀未入會名單_(ss).filter(function (p) { return !mem.some(function (m) { return m.id === p.id; }); });
   var 暱稱表 = 取得暱稱對照_(ss);
   function 暱稱ids(d) { var o = []; 暱稱表.forEach(function (x) { if (d.replace(/\s+/g, "").indexOf(x.nick) >= 0 && mem.some(function (m) { return m.id === x.id; })) o.push(x.id); }); return o; }
   var start = tl >= 2 ? tl + 1 : 2, rows = [], added = 0, auto = 0;
@@ -988,6 +1000,11 @@ function 入帳對應() {
     var why = [], hint = 認人_(a5 && acctMap[a5] ? Object.keys(acctMap[a5]) : [],
       mem.filter(function (m) { return m.code && 代碼比對_(desc, m.code); }).map(function (m) { return m.id; }),
       mem.filter(function (m) { return 姓名比對_(desc, m.name); }).map(function (m) { return m.id; }).concat(暱稱ids(desc))), id = hint.id;
+    if (!id && !hint.detail) {                                   // 會員主檔認不出來：看看是不是「未入會名單」裡剛繳費的人
+      var pm = 未入會.filter(function (p) { return 姓名比對_(desc, p.name); });
+      if (pm.length === 1) { id = pm[0].id; hint = { id: id, basis: "未入會名單", detail: "摘要姓名 " + pm[0].name + " 在「未入會名單」（員編 " + id + "），目前還不是會員；確認套用時會自動加進會員主檔" }; }
+      else if (pm.length > 1) hint = { id: "", basis: "", detail: "摘要姓名同時像「未入會名單」的多個人（" + pm.map(function (p) { return p.name; }).join("、") + "），請自己選" };
+    }
     if (hint.basis) why.push("【依據：" + hint.basis + "】" + hint.detail); else why.push(hint.detail || "摘要沒有可辨識的姓名、代碼，後5碼也沒登記過，請自己選員編");
     var payYear = parseInt(date.slice(0, 3), 10) + 1911, jm = "", isNew = null;
     if (id) {
@@ -1025,11 +1042,13 @@ function 入帳對應套用() {
   var tv = T.getRange(2, 1, tl - 1, 15).getValues();
   var ml = M.getLastRow(), mv = ml >= 2 ? M.getRange(2, 1, ml - 1, 6).getValues() : [], mem = {};
   mv.forEach(function (r, i) { var id = String(r[0]).trim(); if (id) mem[id] = { name: String(r[1]).trim(), unit: String(r[2]).trim(), join: r[5], row: i + 2 }; });
+  var pendMap = {}; 讀未入會名單_(ss).forEach(function (p) { pendMap[p.id] = p; });
   var pl = P.getLastRow(), pv = pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [];
   var todo = [], errs = [];
   tv.forEach(function (r, i) {
     if (r[14] !== "確認") return;
     var line = i + 2, id = String(r[5]).trim(), m = mem[id];
+    if (!m && pendMap[id]) { m = mem[id] = { name: pendMap[id].name, unit: pendMap[id].unit, title: pendMap[id].title, join: "", row: 0, isNew: true }; }
     if (!m) { errs.push("第 " + line + " 列：員編「" + id + "」不在會員主檔"); return; }
     var date = String(r[0]).trim(), mo = date.match(/^(\d{2,3})\/(\d{1,2})\/(\d{1,2})/);
     if (!mo) { errs.push("第 " + line + " 列：日期格式看不懂「" + date + "」"); return; }
@@ -1040,6 +1059,16 @@ function 入帳對應套用() {
   });
   if (errs.length) { ui.alert("❌ 有 " + errs.length + " 列不能套用，一筆都沒寫入，請先改好：\n\n" + errs.slice(0, 12).join("\n") + (errs.length > 12 ? "\n…（還有 " + (errs.length - 12) + " 列）" : "")); return; }
   if (!todo.length) { ui.alert("沒有狀態是「確認」的列。請在「入帳對應」把檢查過的列的「狀態」改成「確認」。"); return; }
+  var newMem = 0;                                                  // 「未入會名單」裡剛繳費的人：先補進會員主檔（狀態「在會」），入會日期由下面依入會月補
+  Object.keys(mem).forEach(function (id) {
+    var m = mem[id]; if (!m.isNew) return;
+    var colA = M.getRange(1, 1, Math.max(M.getLastRow(), 1), 1).getValues(), last = 1;
+    for (var q = 0; q < colA.length; q++) if (String(colA[q][0]).trim() !== "") last = q + 1;
+    var nr = last + 1;
+    M.getRange(nr, 1, 1, 4).setNumberFormat("@").setValues([[id, m.name, m.unit, m.title]]);
+    M.getRange(nr, 7).setValue("在會"); M.getRange(nr, 11).setValue("由入帳對應自動加入 " + Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd"));
+    m.row = nr; newMem++;
+  });
   var add = [], upd = 0, skip = [], fillJoin = 0, total = 0;
   todo.forEach(function (t) {
     t.parts.forEach(function (p) {
@@ -1069,7 +1098,7 @@ function 入帳對應套用() {
     newMap.forEach(function (row, i) { row[2] = '=IFERROR(INDEX(\'會員主檔\'!$B:$B,MATCH($B' + (r1 + i) + ',\'會員主檔\'!$A:$A,0)),"")'; });
     AC.getRange(r1, 1, newMap.length, 6).setValues(newMap);
   }
-  ui.alert("✅ 已套用 " + todo.length + " 筆入帳（合計 " + total.toLocaleString() + " 元）。\n新增 " + add.length + " 列、更新原本「待核對」的 " + upd + " 列到「繳費明細」。" + (fillJoin ? "\n補上入會日期 " + fillJoin + " 位（填當月 1 日，可自行改）。" : "") + (skip.length ? "\n\n⚠ 略過 " + skip.length + " 項（繳費明細已經記過，避免重複）：\n" + skip.slice(0, 8).join("\n") : "") + "\n\n下一步：到「對帳檢查」看有沒有差額，再補開收據。");
+  ui.alert("✅ 已套用 " + todo.length + " 筆入帳（合計 " + total.toLocaleString() + " 元）。\n新增 " + add.length + " 列、更新原本「待核對」的 " + upd + " 列到「繳費明細」。" + (newMem ? "\n新加入會員主檔 " + newMem + " 位（來自未入會名單）。" : "") + (fillJoin ? "\n補上入會日期 " + fillJoin + " 位（填當月 1 日，可自行改）。" : "") + (skip.length ? "\n\n⚠ 略過 " + skip.length + " 項（繳費明細已經記過，避免重複）：\n" + skip.slice(0, 8).join("\n") : "") + "\n\n下一步：到「對帳檢查」看有沒有差額，再補開收據。");
 }
 
 /* ═══ 待開收據清單＋收據編號回填 ═══
@@ -1276,7 +1305,7 @@ function 解析檢查() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120714";
+var 程式版本_ = "2026120715";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
