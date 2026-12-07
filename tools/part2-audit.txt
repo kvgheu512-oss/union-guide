@@ -213,7 +213,7 @@ function 套用權限() {
   if (!fin || !sup) { SpreadsheetApp.getUi().alert("請先在「設定」分頁填總務與監事的 Email（B8、B9）。"); return; }
   var owner = Session.getEffectiveUser().getEmail();
   [fin, sup, chair].filter(Boolean).forEach(function (m) { try { ss.addEditor(m); } catch (e) {} });
-  var financeSheets = ["會員主檔", "繳費明細", "銀行入帳", "收支日記簿", "會計月報", "季公開揭示", "年度決算草稿", "設定", "科目表"];
+  var financeSheets = ["會員主檔", "繳費明細", "銀行入帳", "收支日記簿", "會計月報", "季公開揭示", "年度決算草稿", "入帳對應", "帳號對照", "設定", "科目表"];
   function lock(name, allowed) {
     var sh = ss.getSheetByName(name); if (!sh) return;
     sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(function (p) { p.remove(); });
