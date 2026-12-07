@@ -279,7 +279,7 @@ function 解析郵局明細_(rows) {
     }
     var amt = Number(cell(row, ix.dep).replace(/[,\s]/g, ""));
     if (!(amt > 0)) { skipped++; cur = null; continue; }       // 提款或 0 元：略過，後面的「續上一筆」也不歸任何人
-    cur = { date: roc, amt: amt, time: tm, sum: sum, memos: [memo], notes: [note] };
+    cur = { date: roc, amt: amt, time: tm, sum: sum, memos: [memo], notes: [note], row: r + 1 };
     items.push(cur);
   }
   items.forEach(function (it) {
@@ -690,4 +690,27 @@ function 產生繳費代碼() {
   });
   if (msgs.length) N.getRange(2, 1, msgs.length, 3).setNumberFormat("@").setValues(msgs);
   ui.alert("✅ 新配發 " + give.length + " 組繳費代碼（原本就有的不變）。\n\n已在「繳費代碼通知」分頁產生 " + msgs.length + " 則 LINE 訊息，每人一則，內容是請他轉帳時附言填代碼。\n\n注意：如果網站「會員名冊」已經發過代碼給某些人，這裡的代碼要跟它一致，請先對照再通知，不要讓同一個人有兩組不同的代碼。");
+}
+
+
+/* 🔎 解析檢查：把「郵局暫存」每一列原始內容，和程式判讀出的日期／金額／末5碼／摘要並排攤開，方便一眼看出哪裡錯。只讀不改任何資料。 */
+function 解析檢查() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), T = ss.getSheetByName("郵局暫存");
+  if (!T || T.getLastRow() < 2) { ui.alert("「郵局暫存」是空的，請先把明細貼到 A1。"); return; }
+  var lr = T.getLastRow(), lc = Math.max(T.getLastColumn(), 1), raw = T.getRange(1, 1, lr, lc).getValues();
+  var res = 解析郵局明細_(raw);
+  if (res.error) { ui.alert("❌ " + res.error); return; }
+  var byRow = {}; res.items.forEach(function (it) { byRow[it.row] = it; });
+  var C = ss.getSheetByName("解析檢查") || ss.insertSheet("解析檢查"); C.clear();
+  C.getRange(1, 1, 1, 7).setValues([["暫存列號", "原始內容（每格用｜隔開，看欄位有沒有偏）", "判讀日期", "判讀金額", "判讀末5碼", "判讀摘要", "判讀為存款？"]]).setFontWeight("bold");
+  var out = [];
+  for (var r = 1; r < lr; r++) {
+    var cells = raw[r].map(function (c) { return Object.prototype.toString.call(c) === "[object Date]" ? "(日期格式)" + c : String(c == null ? "" : c); });
+    while (cells.length && cells[cells.length - 1] === "") cells.pop();
+    var it = byRow[r + 1];
+    out.push([r + 1, cells.join("｜"), it ? it.date : "", it ? it.amt : "", it ? it.acct : "", it ? it.desc : "", it ? "是" : ""]);
+  }
+  C.getRange(2, 1, out.length, 7).setNumberFormat("@").setValues(out);
+  C.setColumnWidth(2, 520); C.setColumnWidth(6, 320); C.setFrozenRows(1); ss.setActiveSheet(C);
+  ui.alert("已在「解析檢查」分頁攤開每一列。\n共判讀出存款 " + res.items.length + " 筆。\n請截圖前 5 列（帳號可遮一部分）給我。");
 }
