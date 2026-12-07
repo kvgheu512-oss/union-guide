@@ -909,6 +909,16 @@ function 入帳拆分_(type, disc, joinMonth, months, payYear, actual, yearOverr
 
 /* 摘要裡有沒有這個姓名。先去掉所有空白；郵局會把姓名中某一個字遮成 0／○／＊ 之類的符號，
    所以只要「長度一樣、只有一個位置是非中文字元、其餘字都相同」就算吻合（兩個字的名字也適用，例：巫0、0佳）。 */
+/* 暱稱後門：姓很少見（全會員只有一人姓這個字）時，摘要出現「小X」「X姐」「X哥」「X老師」「X護理師」就算候選。
+   姓氏數 = {姓: 會員人數}；常見姓（黃、陳…）有多人，不會觸發，避免認錯人。仍要人確認，不會被一鍵確認通過。 */
+function 暱稱比對_(desc, name, 姓氏數) {
+  desc = String(desc || "").replace(/\s+/g, ""); name = String(name || "").replace(/\s+/g, "");
+  if (name.length < 2) return false;
+  var f = name.charAt(0);
+  if (!姓氏數 || 姓氏數[f] !== 1) return false;
+  return desc.indexOf("小" + f) >= 0 || new RegExp(f + "(姐|哥|老師|護理師|護理長|小姐|先生)").test(desc);
+}
+
 function 姓名比對_(desc, name) {
   desc = String(desc || "").replace(/\s+/g, ""); name = String(name || "").replace(/\s+/g, "");
   if (name.length < 2) return false;
@@ -953,6 +963,7 @@ function 入帳對應() {
   (al0 >= 2 ? AC0.getRange(2, 1, al0 - 1, 2).getValues() : []).forEach(function (r) { var a = String(r[0]).trim(), i = String(r[1]).trim(); if (a && i) (acctMap[a] = acctMap[a] || {})[i] = true; });
   var ml = M.getLastRow(), mv = ml >= 2 ? M.getRange(2, 1, ml - 1, 9).getValues() : [], mem = [];
   mv.forEach(function (r) { if (String(r[0]).trim() && String(r[1]).trim()) mem.push({ id: String(r[0]).trim(), name: String(r[1]).trim(), join: r[5], code: String(r[8] == null ? "" : r[8]).trim() }); });
+  var 姓氏數 = {}; mem.forEach(function (m) { var f = m.name.charAt(0); 姓氏數[f] = (姓氏數[f] || 0) + 1; });
   var start = tl >= 2 ? tl + 1 : 2, rows = [], added = 0, auto = 0;
   bv.forEach(function (b) {
     var date = String(b[0]).trim(), amt = Number(b[1]), a5 = String(b[2]).trim(), desc = String(b[3]).trim(), code = String(b[4]).trim();
@@ -960,7 +971,7 @@ function 入帳對應() {
     var key = [date, amt, a5, desc].join("|"); if (have[key]) return; have[key] = true;
     var why = [], hint = 認人_(a5 && acctMap[a5] ? Object.keys(acctMap[a5]) : [],
       mem.filter(function (m) { return m.code && 代碼比對_(desc, m.code); }).map(function (m) { return m.id; }),
-      mem.filter(function (m) { return 姓名比對_(desc, m.name); }).map(function (m) { return m.id; })), id = hint.id;
+      mem.filter(function (m) { return 姓名比對_(desc, m.name) || 暱稱比對_(desc, m.name, 姓氏數); }).map(function (m) { return m.id; })), id = hint.id;
     if (hint.basis) why.push("【依據：" + hint.basis + "】" + hint.detail); else why.push(hint.detail || "摘要沒有可辨識的姓名、代碼，後5碼也沒登記過，請自己選員編");
     var payYear = parseInt(date.slice(0, 3), 10) + 1911, jm = "", isNew = null;
     if (id) {
@@ -1249,7 +1260,7 @@ function 解析檢查() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120711";
+var 程式版本_ = "2026120712";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
