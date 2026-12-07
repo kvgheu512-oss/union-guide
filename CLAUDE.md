@@ -120,11 +120,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-07
 
 最近 commits：
+  215ce06 自動更新 CLAUDE.md 最近進度（Stop hook）
   314fce1 自動更新 CLAUDE.md 最近進度（Stop hook）
   4b1e00a 自動更新 CLAUDE.md 最近進度（Stop hook）
   3971a78 自動更新 CLAUDE.md 最近進度（Stop hook）
   1921729 自動更新 CLAUDE.md 最近進度（Stop hook）
-  7bd1ed0 郵局明細轉入：「續上一筆」併回上一筆交易、保留附言、排除交易序號與重複文字 版本 2026120702
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
