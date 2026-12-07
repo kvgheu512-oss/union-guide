@@ -751,12 +751,99 @@ function 小幫手_邀請文字() {
   return S.getRange(5, 5, n - 4, 1).getValues().map(function (r) { return String(r[0]); }).filter(function (x) { return x; }).join("\n\n──────\n\n");
 }
 
+/* ═══ 郵局明細轉入銀行入帳 ═══
+   用法：選單「郵局明細轉入銀行入帳」→ 第一次會建立「郵局暫存」分頁 → 把網路郵局下載的明細整份貼在 A1（不用整理）→ 再選一次選單。
+   只挑「存款金額 > 0」的列；備註前面的 5 碼數字當「匯款帳號後5碼」；已轉過的不會重複（用 日期＋金額＋後5碼＋時間 判斷）。 */
+function 半形_(s) { return String(s == null ? "" : s).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); }
+
+function 解析郵局明細_(rows) {
+  var hi = -1, ix = {};
+  for (var i = 0; i < rows.length && hi < 0; i++) {
+    var cells = rows[i].map(function (c) { return String(c == null ? "" : c).replace(/\s/g, ""); });
+    if (cells.some(function (c) { return c.indexOf("存款金額") >= 0; })) {
+      hi = i;
+      cells.forEach(function (c, j) {
+        if (c.indexOf("交易日期") >= 0) ix.date = j; else if (c === "摘要") ix.sum = j; else if (c.indexOf("存款金額") >= 0) ix.dep = j;
+        else if (c === "備註") ix.memo = j; else if (c === "附言") ix.note = j;
+      });
+    }
+  }
+  if (hi < 0 || ix.date == null || ix.dep == null) return { error: "找不到抬頭列（要有「交易日期」「存款金額」）。請確認整份明細從 A1 貼起。" };
+  var items = [], skipped = 0, noAcct = 0;
+  for (var r = hi + 1; r < rows.length; r++) {
+    var row = rows[r], dv = row[ix.date];
+    if (dv == null || String(dv).trim() === "") continue;
+    var roc = "", tm = "", m;
+    if (Object.prototype.toString.call(dv) === "[object Date]") {
+      var y = dv.getFullYear(); if (y > 1911) y -= 1911;
+      roc = y + "/" + ("0" + (dv.getMonth() + 1)).slice(-2) + "/" + ("0" + dv.getDate()).slice(-2);
+      tm = ("0" + dv.getHours()).slice(-2) + ":" + ("0" + dv.getMinutes()).slice(-2) + ":" + ("0" + dv.getSeconds()).slice(-2);
+    } else {
+      var ds = 半形_(dv).trim();
+      if ((m = ds.match(/^(\d{2,4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/))) {
+        var yy = parseInt(m[1], 10); if (yy > 1911) yy -= 1911;
+        roc = yy + "/" + ("0" + m[2]).slice(-2) + "/" + ("0" + m[3]).slice(-2);
+      } else { continue; }
+      if ((m = ds.match(/(\d{1,2}:\d{2}(?::\d{2})?)/))) tm = m[1];
+    }
+    var amt = Number(半形_(row[ix.dep]).replace(/[,\s]/g, ""));
+    if (!(amt > 0)) { skipped++; continue; }
+    var memo = 半形_(ix.memo != null ? row[ix.memo] : "").trim(), acct = "", rest = memo;
+    if ((m = memo.match(/\d{5,}/))) { acct = m[0].slice(-5); rest = memo.replace(m[0], "").trim(); } else { noAcct++; }
+    var sum = ix.sum != null ? String(row[ix.sum] == null ? "" : row[ix.sum]).trim() : "";
+    var note = ix.note != null ? String(row[ix.note] == null ? "" : row[ix.note]).trim() : "";
+    var d = [sum, rest, note].filter(function (x) { return x; }).join(" ") + (tm ? "｜" + tm : "");
+    items.push({ date: roc, amt: amt, acct: acct, desc: d, time: tm });
+  }
+  return { items: items, skipped: skipped, noAcct: noAcct };
+}
+
+function 郵局明細轉入銀行入帳() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), B = ss.getSheetByName("銀行入帳");
+  if (!B) { ui.alert("找不到「銀行入帳」分頁，請先建立收費管理表。"); return; }
+  var T = ss.getSheetByName("郵局暫存");
+  if (!T) {
+    T = ss.insertSheet("郵局暫存"); T.getRange("A1:L2000").setNumberFormat("@");
+    ui.alert("已建立「郵局暫存」分頁。\n\n請把網路郵局下載的明細整份貼到這個分頁的 A1（Ctrl+A 全選明細→複製→到 A1 貼上，不用整理）。\n貼好後，再選一次這個選單。"); ss.setActiveSheet(T); return;
+  }
+  var lr = T.getLastRow(), lc = Math.max(T.getLastColumn(), 1);
+  if (lr < 2) { ui.alert("「郵局暫存」是空的。請把明細整份貼到 A1，再選一次這個選單。"); ss.setActiveSheet(T); return; }
+  var res = 解析郵局明細_(T.getRange(1, 1, lr, lc).getValues());
+  if (res.error) { ui.alert("❌ " + res.error); return; }
+  // 已存在的（日期＋金額＋後5碼＋時間）不重複轉
+  var bl = B.getLastRow(), exist = {}, startRow = 2;
+  if (bl >= 2) {
+    var ev = B.getRange(2, 1, Math.min(bl - 1, 1999), 4).getValues();
+    ev.forEach(function (r, k) {
+      if (String(r[0]).trim() !== "") startRow = k + 3;
+      var t = String(r[3]).match(/｜(\d{1,2}:\d{2}(?::\d{2})?)$/);
+      exist[[String(r[0]).trim(), Number(r[1]), String(r[2]).trim(), t ? t[1] : ""].join("|")] = true;
+    });
+  }
+  var fresh = [], dup = 0, sum = 0;
+  res.items.forEach(function (it) {
+    var key = [it.date, it.amt, it.acct, it.time].join("|");
+    if (exist[key]) { dup++; return; } exist[key] = true; fresh.push(it); sum += it.amt;
+  });
+  if (!fresh.length) { ui.alert("沒有需要新增的入帳。\n（存款共 " + res.items.length + " 筆，其中 " + dup + " 筆之前已轉過；略過非存款列 " + res.skipped + " 筆）"); return; }
+  var msg = "讀到存款 " + res.items.length + " 筆。\n新增 " + fresh.length + " 筆，合計 " + sum.toLocaleString() + " 元。\n已轉過而略過 " + dup + " 筆；非存款列略過 " + res.skipped + " 筆。";
+  if (res.noAcct) msg += "\n⚠ 其中 " + res.noAcct + " 筆備註抓不到帳號後5碼（該列「匯款帳號後5碼」會空白，要手動補）。";
+  msg += "\n\n請對一下合計金額是否合理（和郵局明細加總比對）。要寫入「銀行入帳」嗎？";
+  if (ui.alert(msg, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  var vals = fresh.map(function (it) { return [it.date, it.amt, it.acct, it.desc]; });
+  B.getRange(startRow, 1, vals.length, 4).setNumberFormat("@").setValues(vals);
+  B.getRange(startRow, 2, vals.length, 1).setNumberFormat("#,##0").setValues(vals.map(function (v) { return [v[1]]; }));
+  ss.setActiveSheet(B); B.getRange(startRow, 1).activate();
+  ui.alert("✅ 已寫入 " + vals.length + " 筆到「銀行入帳」。\n下一步：到「繳費明細」把對應那幾列的「入帳核對碼」改成「銀行入帳」E 欄的核對碼，狀態改「已入帳」，並填繳費日期。");
+}
+
 /* ═══════════ 以下是小幫手側邊視窗 ═══════════ */
 
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026120604";
+var 程式版本_ = "2026120701";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -765,6 +852,7 @@ function onOpen() {
     .addItem("📖 開啟小幫手（一步一步教你）", "開啟小幫手")
     .addSeparator()
     .addItem("🆕 啟用欠繳催繳／退會結算", "啟用進階功能")
+    .addItem("🏦 郵局明細轉入銀行入帳", "郵局明細轉入銀行入帳")
     .addItem("📥 從「暫存」匯入繳費（●★8~12）", "匯入舊表繳費")
     .addItem("📋 建立「未入會名單」（招募用）", "建立未入會名單")
     .addItem("📑 建立年度決算草稿（五張報表底稿）", "建立年度決算草稿")
