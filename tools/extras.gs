@@ -954,7 +954,7 @@ function 對帳解析() {
     var d = 對帳拆解_(p), desc = d.parts.map(function (x) { return x.item + (x.item === "常年會費" ? x.year + "年" + x.months + "月" : "") + x.amt + "（" + x.method + "）"; }).join("＋");
     var pub = /公職|公務/.test(p.title), st = d.ok ? "確認" : "待確認", warn = "";
     if (!d.ok) badN++; else okN++;
-    if (pub) { pubN++; st = "待確認"; warn = "⚠ 公職：依工會法第4條，公務人員不能當一般會員。先不寫入，等你決定怎麼處理（贊助／退款）"; }
+    if (pub) { pubN++; warn = "公職→轉贊助：這筆錢記入收支日記簿「捐贈收入」（贊助金），不計會費收入、不計會員人數；會員主檔狀態改「贊助」"; }
     if (!p.amt && !p.found) { st = "略過"; warn = (warn ? warn + "；" : "") + "對帳金額空白（沒繳）"; }
     rows.push([p.id, p.name, p.unit, p.title, p.amt, p.found ? "v" : "", desc, d.basis, d.total, d.total - d.expect, warn, st]);
   });
@@ -962,12 +962,14 @@ function 對帳解析() {
   T.getRange("L2:L" + (rows.length + 1)).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["待確認", "確認", "略過", "已套用"], true).setAllowInvalid(false).build());
   ss.setActiveSheet(T);
   var sumAll = src.people.reduce(function (a, p) { return a + p.amt + (p.found ? 2000 : 0); }, 0);
-  ui.alert("✅ 已產生「對帳解析」" + rows.length + " 人。\n\n• 拆得出來且合計對得上：" + okN + " 人（狀態已先設「確認」，還沒寫入）\n• 拆不出來／對不上：" + badN + " 人（請看「依據」欄）\n• 公職人員：" + pubN + " 人（一律先設「待確認」，不自動寫入，原因見「類別提醒」）\n\n對帳表這 " + rows.length + " 人合計 " + sumAll.toLocaleString() + " 元（不含開戶100、善心捐款5,000）。\n\n請逐列看「拆解」和「依據」，確認後選「✅ 套用對帳解析」才會寫進「繳費明細」。");
+  ui.alert("✅ 已產生「對帳解析」" + rows.length + " 人。\n\n• 拆得出來且合計對得上：" + okN + " 人（狀態已先設「確認」，還沒寫入）\n• 拆不出來／對不上：" + badN + " 人（請看「依據」欄）\n• 公職人員：" + pubN + " 人（依你的決定轉贊助：記入捐贈收入，不進繳費明細，見「類別提醒」）\n\n對帳表這 " + rows.length + " 人合計 " + sumAll.toLocaleString() + " 元（不含開戶100、善心捐款5,000）。\n\n請逐列看「拆解」和「依據」，確認後選「✅ 套用對帳解析」才會寫進「繳費明細」。");
 }
+
+function 對帳公職_(p) { return /公職|公務/.test(p.title || ""); }
 
 function 套用對帳解析() {
   僅限編輯者_();
-  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), T = ss.getSheetByName("對帳解析"), P = ss.getSheetByName("繳費明細"), M = ss.getSheetByName("會員主檔");
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), T = ss.getSheetByName("對帳解析"), P = ss.getSheetByName("繳費明細"), M = ss.getSheetByName("會員主檔"), J = ss.getSheetByName("收支日記簿");
   if (!T || !P || !M) { ui.alert("找不到「對帳解析」「繳費明細」或「會員主檔」。請先選「🧮 手動對帳→對帳解析」。"); return; }
   var src = 讀手動對帳_(ss); if (src.error) { ui.alert("❌ " + src.error); return; }
   var byId = {}; src.people.forEach(function (p) { byId[p.id] = p; });
@@ -976,16 +978,31 @@ function 套用對帳解析() {
   if (!want.length) { ui.alert("沒有狀態是「確認」的列。"); return; }
   var bad = want.filter(function (w) { return !對帳拆解_(w.p).ok; });
   if (bad.length) { ui.alert("❌ 有 " + bad.length + " 人拆不出來或合計對不上，一筆都沒寫入：\n" + bad.slice(0, 8).map(function (w) { return w.p.name + "（" + w.p.id + "）"; }).join("、") + "\n\n把他們的狀態改成「略過」，或修正對帳表的說明欄後重做「對帳解析」。"); return; }
+  if (want.some(function (w) { return 對帳公職_(w.p); }) && !J) { ui.alert("❌ 有公職人員要轉贊助，但找不到「收支日記簿」分頁，一筆都沒寫入。"); return; }
   var mo = 會員偏移_(M), ml = M.getLastRow(), mem = {};
   (ml >= 2 ? M.getRange(2, 1 + mo, ml - 1, 6).getValues() : []).forEach(function (r, i) { var id = String(r[0]).trim(); if (id) mem[id] = { row: i + 2, join: r[5] }; });
-  var pl = P.getLastRow(), pv = pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [], add = [], upd = 0, skip = [], newMem = 0, total = 0, fillJoin = 0;
+  var pl = P.getLastRow(), pv = pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [], add = [], upd = 0, skip = [], newMem = 0, total = 0, fillJoin = 0, pubN = 0, pubSum = 0, pubOld = 0;
   var colA = M.getRange(1, 1 + mo, Math.max(M.getLastRow(), 1), 1).getValues(), mlast = 1; for (var q = 0; q < colA.length; q++) if (String(colA[q][0]).trim() !== "") mlast = q + 1;
-  var stamp = "手動對帳1207 " + Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd");
+  var jlast = 1, jexist = {};
+  if (J) { var ja = J.getRange(1, 1, 5000, 11).getValues(); for (var z = 0; z < ja.length; z++) { if (String(ja[z][0]).trim() !== "") jlast = z + 1; if (String(ja[z][10]).trim()) jexist[String(ja[z][10]).trim()] = true; } }
+  var jr = jlast + 1, stamp = "手動對帳1207 " + Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd");
   want.forEach(function (w) {
-    var p = w.p, d = 對帳拆解_(p), mths = 0;
+    var p = w.p, d = 對帳拆解_(p), pub = 對帳公職_(p), mths = 0;
     d.parts.forEach(function (x) { if (x.item === "常年會費" && x.year === 2026) mths += Number(x.months) || 0; });
-    if (!mem[p.id]) { mlast++; M.getRange(mlast, 1 + mo, 1, 4).setNumberFormat("@").setValues([[p.id, p.name, p.unit, p.title]]); M.getRange(mlast, 7 + mo).setValue("在會"); M.getRange(mlast, 11 + mo).setValue("由手動對帳加入 " + stamp); mem[p.id] = { row: mlast, join: "" }; newMem++; }
+    if (!mem[p.id]) { mlast++; M.getRange(mlast, 1 + mo, 1, 4).setNumberFormat("@").setValues([[p.id, p.name, p.unit, p.title]]); M.getRange(mlast, 7 + mo).setValue(pub ? "贊助" : "在會"); M.getRange(mlast, 11 + mo).setValue("由手動對帳加入 " + stamp); mem[p.id] = { row: mlast, join: "" }; newMem++; }
     var mm = mem[p.id];
+    if (pub) {                                                    // 公職：轉贊助。錢記進收支日記簿（捐贈收入），不進繳費明細、不算會費、不算會員
+      M.getRange(mm.row, 7 + mo).setValue("贊助");
+      var groups = {}; d.parts.forEach(function (x) { (groups[x.code] = groups[x.code] || { date: x.date, amt: 0, method: x.method }).amt += x.amt; });
+      Object.keys(groups).forEach(function (code) {
+        var g = groups[code], vk = "贊助-" + code;
+        if (jexist[vk]) { skip.push(p.name + " 贊助（日記簿已有）"); return; }
+        J.getRange(jr, 1, 1, 19).setValues([[new Date(g.date[0], g.date[1] - 1, g.date[2]), "收入傳票", "收-" + vk, "贊助金（公職贊助會員，員編 " + p.id + "）", "捐贈收入", "", g.amt, "", "銀行存款", "其他", vk, "", "手動對帳", "", false, false, false, "否", "公職轉贊助，非會費、非會員；" + stamp + (g.method === "郵局轉帳" ? "；日期暫用對帳日" : "；成立大會現金存入")]]);
+        J.getRange(jr, 1).setNumberFormat("yyyy-mm-dd"); J.getRange(jr, 7).setNumberFormat("#,##0"); jr++; jexist[vk] = true; pubSum += g.amt;
+      });
+      for (var k = 0; k < pv.length; k++) if (String(pv[k][2]).trim() === p.id && pv[k][11] === "待核對") { P.getRange(k + 2, 12).setValue("轉贊助"); P.getRange(k + 2, 13).setValue("公職：改列贊助金（見收支日記簿）"); pv[k][11] = "轉贊助"; pubOld++; }
+      pubN++; return;
+    }
     if (mths > 0 && !(Object.prototype.toString.call(mm.join) === "[object Date]") && String(mm.join).trim() === "") { M.getRange(mm.row, 6 + mo).setValue(new Date(2026, 13 - mths - 1, 1)); mm.join = new Date(); fillJoin++; }
     d.parts.forEach(function (x) {
       var when = new Date(x.date[0], x.date[1] - 1, x.date[2]), idx = -1;
@@ -1001,5 +1018,61 @@ function 套用對帳解析() {
   });
   if (add.length) { var r0 = P.getLastRow() + 1; P.getRange(r0, 1, add.length, 13).setValues(add); P.getRange(r0, 2, add.length, 1).setNumberFormat("yyyy-mm-dd"); }
   want.forEach(function (w) { T.getRange(w.line, 12).setValue("已套用"); });
-  ui.alert("✅ 已套用 " + want.length + " 人（合計 " + total.toLocaleString() + " 元）。\n新增 " + add.length + " 列、更新原本「待核對」的 " + upd + " 列到「繳費明細」（狀態「已入帳」）。" + (newMem ? "\n新加入會員主檔 " + newMem + " 位。" : "") + (fillJoin ? "\n補上入會日期 " + fillJoin + " 位。" : "") + (skip.length ? "\n\n⚠ 略過 " + skip.length + " 項（已存在）：\n" + skip.slice(0, 8).join("\n") : "") + "\n\n下一步：選「🧾 產生待開收據清單」。\n⚠ 現金與轉帳的實際入帳日，之後用郵局明細核對再改（目前轉帳暫用 12/7）。");
+  ui.alert("✅ 已套用 " + want.length + " 人。\n\n會費入帳（契約）：合計 " + total.toLocaleString() + " 元；新增 " + add.length + " 列、更新原本「待核對」 " + upd + " 列到「繳費明細」（狀態「已入帳」）。" + (pubN ? "\n公職轉贊助：" + pubN + " 人、" + pubSum.toLocaleString() + " 元，已記入「收支日記簿」捐贈收入；會員主檔狀態改「贊助」；原有待核對繳費列 " + pubOld + " 列改為「轉贊助」。" : "") + (newMem ? "\n新加入會員主檔 " + newMem + " 位。" : "") + (fillJoin ? "\n補上入會日期 " + fillJoin + " 位。" : "") + (skip.length ? "\n\n⚠ 略過 " + skip.length + " 項（已存在）：\n" + skip.slice(0, 8).join("\n") : "") + "\n\n下一步：\n① 選「🔢 建立工會會員編號」\n② 選「🧾 產生待開收據清單」（契約）\n③ 選「🔎 雙重對帳」看手動 vs 自動有沒有差。\n公職的贊助收據要另外開，不要用會費收據。");
+}
+
+/* ═══ 工會會員編號＋會員類別 ═══
+   類別：職稱含「公職」＝贊助會員，其他＝正式會員。編號：正式 A-001…、贊助 S-001…，依會員主檔目前順序配發，已有的不改。
+   加在會員主檔最右邊兩欄（不動你的欄位）。跨表鑰匙仍是「員編」，工會會員編號是給人看、給收據用的。 */
+function 建立工會會員編號() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), M = ss.getSheetByName("會員主檔");
+  if (!M) { ui.alert("找不到「會員主檔」。"); return; }
+  var mo = 會員偏移_(M), lc = Math.max(M.getLastColumn(), 12 + mo), h = M.getRange(1, 1, 1, lc).getValues()[0].map(function (x) { return String(x).trim(); });
+  var cT = h.indexOf("會員類別") + 1, cN = h.indexOf("工會會員編號") + 1;
+  if (!cT) { cT = lc + 1; M.getRange(1, cT).setValue("會員類別"); lc++; }
+  if (!cN) { cN = lc + 1; M.getRange(1, cN).setValue("工會會員編號"); lc++; }
+  M.getRange(1, cT, 1, 2).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  var ml = M.getLastRow(); if (ml < 2) { ui.alert("會員主檔沒有資料。"); return; }
+  var base = M.getRange(2, 1 + mo, ml - 1, 4).getValues(), cur = M.getRange(2, cT, ml - 1, 2).getValues(), maxN = { A: 0, S: 0 }, used = {};
+  cur.forEach(function (r) { var c = String(r[1]).trim(), m = c.match(/^([AS])-(\d+)$/); if (m) { used[c] = true; if (Number(m[2]) > maxN[m[1]]) maxN[m[1]] = Number(m[2]); } });
+  var out = [], nA = 0, nS = 0;
+  base.forEach(function (r, i) {
+    var id = String(r[0]).trim(), name = String(r[1]).trim(), title = String(r[3]).trim(), t = String(cur[i][0]).trim(), c = String(cur[i][1]).trim();
+    if (!id || !name || /^範例/.test(id)) { out.push([cur[i][0], cur[i][1]]); return; }
+    if (!t) t = /公職|公務/.test(title) ? "贊助會員" : "正式會員";
+    if (!c) { var k = t === "贊助會員" ? "S" : "A"; do { maxN[k]++; c = k + "-" + ("000" + maxN[k]).slice(-3); } while (used[c]); used[c] = true; if (k === "S") nS++; else nA++; }
+    out.push([t, c]);
+  });
+  M.getRange(2, cT, out.length, 2).setNumberFormat("@").setValues(out);
+  ui.alert("✅ 已在會員主檔最右邊加上「會員類別」「工會會員編號」。\n新配發：正式會員 " + nA + " 位（A-…）、贊助會員 " + nS + " 位（S-…）；原本有的沒動。\n\n規則：贊助會員（公職）沒有表決、選舉、被選舉權，不計入會員人數；他們繳的錢記捐贈收入（贊助金），不是會費。\n請檢查「會員類別」有沒有判錯（職稱沒寫「公職」的，要手動改）。");
+}
+
+/* ═══ 雙重對帳：手動對帳表 ⇄ 繳費明細（自動對帳的結果） ═══
+   每個人比一次：手動對帳金額（對帳金額＋成立大會現金2,000）vs 繳費明細已入帳合計（公職則比收支日記簿贊助金）。再比總數：對帳表 vs 銀行入帳。 */
+function 雙重對帳() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), P = ss.getSheetByName("繳費明細"), B = ss.getSheetByName("銀行入帳"), J = ss.getSheetByName("收支日記簿");
+  var src = 讀手動對帳_(ss); if (src.error) { ui.alert("❌ " + src.error); return; }
+  if (!P) { ui.alert("找不到「繳費明細」。"); return; }
+  var pl = P.getLastRow(), pv = pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [], sum = {};
+  pv.forEach(function (r) { var st = String(r[11]).trim(); if (st === "已入帳" || st === "已開收據") { var id = String(r[2]).trim(); sum[id] = (sum[id] || 0) + (Number(r[8]) || 0); } });
+  var jsum = {}; if (J) { var jv = J.getRange(2, 1, 4999, 11).getValues(); jv.forEach(function (r) { var k = String(r[10]); var m = k.match(/^贊助-對帳(?:現金|1207)-(.+)$/); if (m) jsum[m[1]] = (jsum[m[1]] || 0) + (Number(r[6]) || 0); }); }
+  var rows = [], okN = 0, diffN = 0, manualTotal = 0, autoTotal = 0;
+  src.people.forEach(function (p) {
+    var man = p.amt + (p.found ? 2000 : 0), pub = 對帳公職_(p), auto = pub ? (jsum[p.id] || 0) : (sum[p.id] || 0);
+    manualTotal += man; autoTotal += auto;
+    var res = man === auto ? (man === 0 ? "（沒繳）" : "✅ 一致") : (auto === 0 ? "⚠ 還沒入帳" : "⚠ 差 " + (man - auto));
+    if (man === auto) okN++; else diffN++;
+    rows.push([p.id, p.name, pub ? "贊助（公職）" : "會員", man, auto, man - auto, res]);
+  });
+  var bank = 0, bn = 0; if (B && B.getLastRow() >= 2) B.getRange(2, 2, B.getLastRow() - 1, 1).getValues().forEach(function (r) { var v = Number(r[0]); if (v > 0) { bank += v; bn++; } });
+  var extraSum = src.extra.reduce(function (a, x) { return a + x.amt; }, 0), extraTxt = src.extra.filter(function (x) { return x.amt || x.note; }).map(function (x) { return (x.note || "（無說明）") + " " + x.amt; }).join("、");
+  var T = ss.getSheetByName("雙重對帳") || ss.insertSheet("雙重對帳"); T.clear();
+  T.getRange(1, 1, 6, 2).setValues([["對帳表（手動）人員合計", manualTotal], ["繳費明細＋贊助金（自動）合計", autoTotal], ["兩邊差額（手動 − 自動）", manualTotal - autoTotal], ["對帳表非會員款項（" + (extraTxt || "無") + "）", extraSum], ["銀行入帳（已轉入 " + bn + " 筆）合計", bank], ["銀行入帳 − 對帳表（人員＋非會員款項）", bank - manualTotal - extraSum]]);
+  T.getRange(1, 1, 6, 1).setFontWeight("bold"); T.getRange(1, 2, 6, 1).setNumberFormat("#,##0");
+  T.getRange(8, 1, 1, 7).setValues([["員編", "姓名", "類別", "手動對帳金額", "自動（繳費明細／贊助金）", "差額", "結果"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  T.setFrozenRows(8); [90, 80, 100, 110, 150, 80, 120].forEach(function (w, i) { T.setColumnWidth(i + 1, w); }); T.setColumnWidth(1, 330);
+  T.getRange(9, 1, rows.length, 7).setNumberFormat("@").setValues(rows); T.getRange(9, 4, rows.length, 3).setNumberFormat("#,##0");
+  ss.setActiveSheet(T);
+  ui.alert("✅ 雙重對帳完成（只讀）。\n\n逐人：一致 " + okN + " 人、有差 " + diffN + " 人。\n手動 " + manualTotal.toLocaleString() + " ／ 自動 " + autoTotal.toLocaleString() + " ／ 差 " + (manualTotal - autoTotal).toLocaleString() + "。\n銀行入帳 " + bank.toLocaleString() + "，和對帳表（含非會員款項 " + extraSum.toLocaleString() + "）差 " + (bank - manualTotal - extraSum).toLocaleString() + "。\n\n沒下載的 11/19 之後入帳會讓銀行這邊偏少或對不上，這個先不管。有差的人看「雙重對帳」分頁。");
 }
