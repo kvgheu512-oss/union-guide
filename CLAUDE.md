@@ -128,11 +128,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-11
 
 最近 commits：
+  b4eacbc 自動更新 CLAUDE.md 最近進度（Stop hook）
   b3fef83 自動更新 CLAUDE.md 最近進度（Stop hook）
   b90b7e4 雙重對帳：手動對帳表的總計／帳戶餘額列不再算進非會員款項 版本 2026121107
   2709e2d 自動更新 CLAUDE.md 最近進度（Stop hook）
   8b14b10 自動更新 CLAUDE.md 最近進度（Stop hook）
-  b18ff35 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
