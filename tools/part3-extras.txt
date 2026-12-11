@@ -1087,3 +1087,44 @@ function 雙重對帳() {
   ss.setActiveSheet(T);
   ui.alert("✅ 雙重對帳完成（只讀）。\n\n逐人：一致 " + okN + " 人、有差 " + diffN + " 人。\n手動 " + manualTotal.toLocaleString() + " ／ 自動 " + autoTotal.toLocaleString() + " ／ 差 " + (manualTotal - autoTotal).toLocaleString() + "。\n銀行入帳 " + bank.toLocaleString() + "，和對帳表（含非會員款項 " + extraSum.toLocaleString() + "）差 " + (bank - manualTotal - extraSum).toLocaleString() + "。\n\n沒下載的 11/19 之後入帳會讓銀行這邊偏少或對不上，這個先不管。有差的人看「雙重對帳」分頁。");
 }
+
+/* ═══ Email 檢查（只讀）═══
+   開收據前檢查會員主檔的 Email：格式不對、前後有空格、全形符號、同一個 Email 出現在兩個人、網域疑似打錯（例 gmial.com）。
+   結果在「Email檢查」分頁，只列有問題的；沒問題的不列。不會改任何資料。 */
+function 編輯距離_(a, b) {
+  var m = a.length, n = b.length, d = [], i, j; for (i = 0; i <= m; i++) { d[i] = [i]; } for (j = 1; j <= n; j++) d[0][j] = j;
+  for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+  return d[m][n];
+}
+function Email檢查() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), M = ss.getSheetByName("會員主檔");
+  if (!M) { ui.alert("找不到「會員主檔」。"); return; }
+  var mo = 會員偏移_(M), ml = M.getLastRow(); if (ml < 2) { ui.alert("會員主檔沒有資料。"); return; }
+  var v = M.getRange(2, 1 + mo, ml - 1, 5).getValues(), known = ["gmail.com", "yahoo.com.tw", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "msn.com", "live.com", "pchome.com.tw", "seed.net.tw", "hinet.net"];
+  var byMail = {}, rows = [], filled = 0, empty = 0;
+  v.forEach(function (r, i) {
+    var id = String(r[0]).trim(), name = String(r[1]).trim(), raw = String(r[4] == null ? "" : r[4]), e = raw.trim();
+    if (!id || !name || /^範例/.test(id)) return;
+    if (!e) { empty++; return; }
+    filled++;
+    var probs = [];
+    if (raw !== e) probs.push("前後有空格");
+    if (/[＠．，；]/.test(e)) probs.push("有全形符號");
+    if (/\s/.test(e)) probs.push("中間有空格");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) probs.push("格式不對（要像 abc@gmail.com）");
+    else {
+      var dom = e.split("@")[1].toLowerCase();
+      if (known.indexOf(dom) < 0) { for (var k = 0; k < known.length; k++) { var dist = 編輯距離_(dom, known[k]); if (dist >= 1 && dist <= 2) { probs.push("網域「" + dom + "」疑似打錯，是不是「" + known[k] + "」？"); break; } } }
+      if (/\.con$|\.cmo$|\.coom$/i.test(dom)) probs.push("結尾疑似打錯（.con／.cmo）");
+    }
+    var key = e.toLowerCase(); (byMail[key] = byMail[key] || []).push(name);
+    rows.push({ line: i + 2, id: id, name: name, mail: e, probs: probs });
+  });
+  var out = [];
+  rows.forEach(function (x) { var p = x.probs.slice(); var same = byMail[x.mail.toLowerCase()]; if (same.length > 1) p.push("同一個 Email 也出現在：" + same.filter(function (n) { return n !== x.name; }).join("、")); if (p.length) out.push([x.id, x.name, x.mail, p.join("；")]); });
+  var T = ss.getSheetByName("Email檢查") || ss.insertSheet("Email檢查"); T.clear();
+  T.getRange(1, 1, 1, 4).setValues([["員編", "姓名", "Email", "問題"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF"); T.setFrozenRows(1); [90, 90, 240, 420].forEach(function (w, i) { T.setColumnWidth(i + 1, w); });
+  if (out.length) T.getRange(2, 1, out.length, 4).setNumberFormat("@").setValues(out);
+  ss.setActiveSheet(T);
+  ui.alert("📧 Email 檢查（只讀，沒改任何資料）\n\n有填 Email：" + filled + " 人；沒填：" + empty + " 人。\n有問題：" + out.length + " 人。" + (out.length ? "\n請看「Email檢查」分頁，逐一到會員主檔更正。" : "\n沒有發現格式、重複、網域打錯的問題。") + "\n\n提醒：程式只能擋明顯打錯，擋不到「格式正確但其實是別人的信箱」。寄出前請再用眼睛核對一次姓名和信箱。");
+}
