@@ -834,7 +834,7 @@ function 讀手動對帳_(ss) {
     var id = String(v[r][ci.id] == null ? "" : v[r][ci.id]).trim(), nm = String(v[r][ci.name] == null ? "" : v[r][ci.name]).trim();
     var amt = ci.amt != null ? Number(String(v[r][ci.amt]).replace(/[,\s]/g, "")) : NaN, note = ci.note != null ? String(v[r][ci.note] == null ? "" : v[r][ci.note]) : "";
     if (id && nm) people.push({ id: id, name: nm, amt: amt > 0 ? amt : 0, note: note, found: ci.found != null && String(v[r][ci.found]).trim() !== "", title: ci.title != null ? String(v[r][ci.title] == null ? "" : v[r][ci.title]).trim() : "", unit: ci.unit != null ? String(v[r][ci.unit] == null ? "" : v[r][ci.unit]).trim() : "" });
-    else if (amt > 0 || note) extra.push({ amt: amt > 0 ? amt : 0, note: note });
+    else if ((amt > 0 || note) && !/總計|合計|小計|帳戶|餘額/.test(note)) extra.push({ amt: amt > 0 ? amt : 0, note: note });   // 總計列、帳戶餘額列不是款項，不算
   }
   return { people: people, extra: extra };
 }
