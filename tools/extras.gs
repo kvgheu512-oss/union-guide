@@ -656,17 +656,23 @@ function 產生待開收據清單() {
   var res = 待開收據分組_(pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [], function (id) { return em[id]; });
   var T = ss.getSheetByName("待開收據") || ss.insertSheet("待開收據");
   T.clear();
-  var hd = ["姓名", "Email", "入會費", "月數", "繳費方式", "入帳核對碼", "收據備註", "實收金額", "員編", "提醒"];
+  var hd = ["姓名", "Email", "入會費", "月數", "繳費方式", "入帳核對碼", "收據備註", "實收金額", "員編", "提醒", "批次"];
   T.getRange(1, 1, 1, hd.length).setValues([hd]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
-  T.setFrozenRows(1); [90, 200, 70, 60, 90, 140, 220, 90, 90, 360].forEach(function (w, i) { T.setColumnWidth(i + 1, w); });
+  T.setFrozenRows(1); [90, 200, 70, 60, 90, 140, 220, 90, 90, 360, 50].forEach(function (w, i) { T.setColumnWidth(i + 1, w); });
   if (!res.list.length) { ui.alert("沒有待開收據的入帳。\n（要先在「繳費明細」把狀態改成「已入帳」，且收據編號是空白。）" + (res.skipped ? "\n另有 " + res.skipped + " 列沒有入帳核對碼，已略過。" : "")); return; }
-  var vals = res.list.map(function (x) { return [x.name, x.email, x.fee, x.months, x.method, x.code, x.note, x.paid, x.id, x.warn]; });
+  // 批次收據頁「同一個人一次只能放一列」：同一人有第 2 張（例：現金一張、轉帳一張）要分批。這裡把每人的第 1 張排前面、第 2 張排後面，並標「批次」。
+  var cnt = {}; res.list.forEach(function (x) { cnt[x.name] = (cnt[x.name] || 0) + 1; x.batch = cnt[x.name]; });
+  res.list.forEach(function (x, i) { x._i = i; }); res.list.sort(function (a, b) { return a.batch - b.batch || a._i - b._i; });
+  var vals = res.list.map(function (x) { return [x.name, x.email, x.fee, x.months, x.method, x.code, x.note, x.paid, x.id, x.warn, x.batch]; });
   T.getRange(2, 1, vals.length, hd.length).setNumberFormat("@").setValues(vals);
-  T.getRange(2, 4, vals.length, 1).setNumberFormat("0"); T.getRange(2, 8, vals.length, 1).setNumberFormat("#,##0");
+  T.getRange(2, 4, vals.length, 1).setNumberFormat("0"); T.getRange(2, 8, vals.length, 1).setNumberFormat("#,##0"); T.getRange(2, 11, vals.length, 1).setNumberFormat("0");
+  var nB1 = res.list.filter(function (x) { return x.batch === 1; }).length, nB2 = vals.length - nB1, sB1 = 0, sB2 = 0; res.list.forEach(function (x) { if (x.batch === 1) sB1 += x.paid; else sB2 += x.paid; });
+  T.getRange("M1:O3").setValues([["", "張數", "合計"], ["第1批", nB1, sB1], ["第2批", nB2, sB2]]).setFontWeight("bold"); T.getRange("N2:O3").setNumberFormat("#,##0"); T.setColumnWidth(13, 70);
   var bad = res.list.filter(function (x) { return x.warn; }).length, noMail = res.list.filter(function (x) { return !x.email; }).length;
   ss.setActiveSheet(T);
   ui.alert("✅ 「待開收據」已產生 " + vals.length + " 張。\n" + (bad ? "⚠ 有 " + bad + " 張有「提醒」（看 J 欄），這幾張先不要批次開，請單獨處理。\n" : "") + (noMail ? "⚠ 有 " + noMail + " 張沒有 Email（到「會員主檔」E 欄補，再重新產生）。\n" : "") +
-    "\n下一步：\n1. 選取 A1 到 G 欄最後一列（含抬頭那列）→ 複製\n2. 到網站「批次收據」頁，貼進綠色框\n3. 檢查後按「批次開立」\n4. 開完按頁面的「📋 複製姓名→收據編號」，再回來選「📝 收據編號回填」。");
+    "\n【第 1 批】" + nB1 + " 張、合計 " + sB1.toLocaleString() + " 元：複製 A1 到 G" + (nB1 + 1) + "（含抬頭列）" + (nB2 ? "\n【第 2 批】" + nB2 + " 張、合計 " + sB2.toLocaleString() + " 元（同一人的第 2 張）：第 1 批開完後再做，複製 A" + (nB1 + 2) + " 到 G" + (vals.length + 1) + "（不用抬頭列）" : "") +
+    "\n\n下一步：\n1. 複製上面的範圍\n2. 到網站「批次收據」頁，貼進綠色框，按「① 轉成下方表格」\n3. 看頁面上方藍色框的「共 N 列、應收合計」，對上面的張數、合計就好\n4. 沒問題再按「批次產生收據」\n5. 開完按「📋 複製姓名→收據編號」，回來選「📝 收據編號回填」，再做第 2 批。");
 }
 
 function 收據編號回填() {

@@ -171,7 +171,11 @@
       .brow .qs{grid-column:1/3;display:flex;gap:5px;flex-wrap:wrap}
       .brow .qb{background:#e6f0ff;border:1px solid #9bc;border-radius:14px;padding:3px 9px;font-size:13px}
       .brow .del{background:#eee;border:0;border-radius:6px;padding:7px 10px;font-size:15px}
+      #bRows{counter-reset:rn}
+      .brow::before{counter-increment:rn;content:"第 " counter(rn) " 列";grid-column:1/3;font-weight:700;color:#1A3A6B;font-size:13px}
+      #bSum{position:sticky;top:0;z-index:5;margin:6px 0;padding:9px 11px;border:2px solid #1A3A6B;border-radius:10px;background:#EAF1FF;color:#1A3A6B;font-size:14px;line-height:1.6}
     </style>
+    <div id="bSum">📊 還沒有資料</div>
     <div id="bRows"></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">
       <button type="button" class="btn" id="bAdd">＋新增一列</button>
@@ -654,6 +658,11 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     return {name:el.querySelector(".n").value.trim(),mail:el.querySelector(".m").value.trim(),
       note:el.querySelector(".rm").value.trim(),ref:el.querySelector(".rf").value.trim(),fee:el.querySelector(".f").value!=="0",disc:(el.querySelector(".f").value==="8"?8:(el.querySelector(".f").value==="9"?9:0)),moS:el.querySelector(".o").value.trim(),method:el.querySelector(".d").value};
   }
+  function updSum(){
+    var el=$("bSum"); if(!el) return; var n=0,t=0;
+    [].forEach.call(document.querySelectorAll("#bRows .brow"),function(r){ var d=rowData(r); if(!d.name&&!d.mail) return; var mo=d.moS===""?12:parseInt(d.moS,10); if(isNaN(mo)||mo<0) return; var fe=d.fee?(d.disc?Math.round(1250*d.disc/10):1250):0; n++; t+=fe+mo*250; });
+    el.innerHTML=n?("📊 共 <b>"+n+"</b> 列，應收合計 <b>NT$ "+t.toLocaleString()+"</b><br><span style=\"font-size:12.5px\">拿這兩個數字對試算表「待開收據」分頁右邊的「張數」「合計」就好，不用一列一列對。</span>"):"📊 還沒有資料";
+  }
   function rowAmt(el){
     var d=rowData(el), mo=d.moS===""?12:parseInt(d.moS,10), a=el.querySelector(".amt");
     if(isNaN(mo)||mo<0){a.textContent="";return;}
@@ -662,8 +671,9 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   function saveDraft(){
     try{ var a=[].map.call(document.querySelectorAll("#bRows .brow"),function(e){return rowData(e);});
       localStorage.setItem(BKEY,JSON.stringify(a)); }catch(e){}
+    updSum();
   }
-  function addRow(d){ var el=rowEl(d); $("bRows").appendChild(el); rowAmt(el); return el; }
+  function addRow(d){ var el=rowEl(d); $("bRows").appendChild(el); rowAmt(el); updSum(); return el; }
   function fillFromText(txt,startEl){
     txt=String(txt).replace(/[０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-65248); });
     var lines=txt.split(/\r?\n/).filter(function(l){return l.trim();}), added=[];
