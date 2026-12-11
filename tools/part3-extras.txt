@@ -365,7 +365,7 @@ function 郵局明細轉入銀行入帳() {
         → 你檢查每列的員編／類型／優惠／入會月，「差額」是 0 才算對 → 把「狀態」改成「確認」
         → 選單「✅ 套用已確認的入帳對應」→ 才會寫進「繳費明細」（狀態「已入帳」，核對碼＝銀行入帳核對碼）。
    所有拆法都只是建議；沒改成「確認」的列，一個字都不會寫進繳費明細。 */
-var 入會費_ = 1250, 入會費9折_ = 1125, 月費_ = 250;
+var 入會費_ = 1250, 入會費9折_ = 1125, 入會費8折_ = 1000, 月費_ = 250;   // 8折＝成立大會當天填單入會者（人工在「入會費優惠」選；程式不會自動猜，免得和一般金額混淆）
 
 /* 依金額與入會月，列出可能的拆法。joinMonth 可為空（不知道入會月）。 */
 function 入帳建議_(amt, joinMonth, isNewThisYear) {
@@ -392,7 +392,7 @@ function 入帳拆分_(type, disc, joinMonth, months, payYear, actual, yearOverr
     parts.push({ item: "常年會費", year: Number(yearOverride) || payYear, months: k, amt: k * 月費_ }); total = k * 月費_;
   } else if (type === "新會員含明年" || type === "新會員只當年") {
     var m = Number(joinMonth); if (!(m >= 1 && m <= 12)) return { error: "入會月沒填" };
-    var fee = disc === "9折" ? 入會費9折_ : 入會費_;
+    var fee = disc === "9折" ? 入會費9折_ : disc === "8折" ? 入會費8折_ : 入會費_;
     parts.push({ item: "入會費", year: payYear, months: "", amt: fee });
     parts.push({ item: "常年會費", year: payYear, months: 13 - m, amt: (13 - m) * 月費_ });
     total = fee + (13 - m) * 月費_;
@@ -468,7 +468,7 @@ function 入帳對應() {
     T.setFrozenRows(1); [95, 80, 90, 260, 130, 100, 80, 120, 90, 70, 90, 110, 90, 90, 80, 340].forEach(function (w, i) { T.setColumnWidth(i + 1, w); });
     T.getRange("A:A").setNumberFormat("@"); T.getRange("C:C").setNumberFormat("@"); T.getRange("F:F").setNumberFormat("@");
     function dd(a1, list) { T.getRange(a1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(false).build()); }
-    dd("H2:H2000", ["新會員含明年", "新會員只當年", "僅常年會費"]); dd("I2:I2000", ["無", "9折"]); dd("O2:O2000", ["待確認", "確認", "已套用", "略過"]);
+    dd("H2:H2000", ["新會員含明年", "新會員只當年", "僅常年會費"]); dd("I2:I2000", ["無", "9折", "8折"]); dd("O2:O2000", ["待確認", "確認", "已套用", "略過"]);
   }
   var bl = B.getLastRow(); if (bl < 2) { ui.alert("「銀行入帳」是空的，請先用「郵局明細轉入銀行入帳」。"); return; }
   var bv = B.getRange(2, 1, Math.min(bl - 1, 1999), 5).getValues();
@@ -517,7 +517,7 @@ function 入帳對應() {
   rows.forEach(function (r, i) {
     var n = start + i;
     r[6] = '=IFERROR(INDEX(\'會員主檔\'!$' + 欄字母_(2 + mOff) + ':$' + 欄字母_(2 + mOff) + ',MATCH($F' + n + ',\'會員主檔\'!$' + 欄字母_(1 + mOff) + ':$' + 欄字母_(1 + mOff) + ',0)),"")';
-    r[12] = '=IF($H' + n + '="","",IF($H' + n + '="僅常年會費",$K' + n + '*' + 月費_ + ',IF($I' + n + '="9折",' + 入會費9折_ + ',' + 入會費_ + ')+(13-$J' + n + ')*' + 月費_ + '+IF($H' + n + '="新會員含明年",' + 12 * 月費_ + ',0)))';
+    r[12] = '=IF($H' + n + '="","",IF($H' + n + '="僅常年會費",$K' + n + '*' + 月費_ + ',IF($I' + n + '="9折",' + 入會費9折_ + ',IF($I' + n + '="8折",' + 入會費8折_ + ',' + 入會費_ + '))+(13-$J' + n + ')*' + 月費_ + '+IF($H' + n + '="新會員含明年",' + 12 * 月費_ + ',0)))';
     r[13] = '=IF($M' + n + '="","",$B' + n + '-$M' + n + ')';
   });
   T.getRange(start, 1, rows.length, 16).setValues(rows);
