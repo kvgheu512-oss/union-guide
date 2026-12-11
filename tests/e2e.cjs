@@ -591,8 +591,8 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     await p.click('#pu-toggle'); await p.fill('#pu-raw', '甲甲，，含，14，115-001，2026-11-06\n老會員，，不含，4，115-002，2026-11-08'); await p.click('#pu-read'); await p.waitForTimeout(200); await p.click('#pu-go'); await p.waitForTimeout(300);
     const st = await p.evaluate(() => JSON.parse(localStorage.getItem('roster_members_v1')).map(m => m.name + ':' + m.status + ':' + (m.feeTo || '—')));
     const ap = await p.evaluate(() => JSON.parse(localStorage.getItem('roster_approvals_v1') || '[]').length);
-    (chk[0] === 'a1:true' && chk[1] === 'a2:false' && st[0] === '甲甲:active:2027-12' && st[1] === '乙乙:applicant:—' && st[2] === '老會員:active:2026-12' && ap === 1)
-      ? ok('只核准勾選者、留下審查紀錄、入會費+14個月=到2027-12、老會員補4個月=2026-12') : bad('roster-approve-pay', JSON.stringify([chk, st, ap])); });
+    (chk[0] === 'a1:true' && chk[1] === 'a2:false' && st[0] === '甲甲:active:' + (() => { const d = new Date(); let y = d.getFullYear(), m = d.getMonth() + 1 + 13; y += Math.floor((m - 1) / 12); m = ((m - 1) % 12) + 1; return y + '-' + String(m).padStart(2, '0'); })() && st[1] === '乙乙:applicant:—' && st[2] === '老會員:active:2026-12' && ap === 1)
+      ? ok('只核准勾選者、留下審查紀錄、入會費+14個月（含當月，核准當月起算，與執行月份無關）、老會員補4個月=2026-12') : bad('roster-approve-pay', JSON.stringify([chk, st, ap])); });
 
   await T('收款匯入：小數金額、同名兩列各配各的入帳、無帳號不產生空核對碼、只記住手選帳號', async p => { await p.addInitScript(() => { try { localStorage.setItem('union_panel_unlocked', '1'); localStorage.setItem('ebn_acctmap_v1', '{}'); localStorage.setItem('ebn_rcpt_log_v1', '[]'); localStorage.setItem('roster_members_v1', '[]'); } catch (e) {} });
     p.on('dialog', d => { try { d.accept(); } catch (e) {} });
