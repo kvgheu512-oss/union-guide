@@ -128,11 +128,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-11
 
 最近 commits：
+  d60c727 自動更新 CLAUDE.md 最近進度（Stop hook）
   482e53b 印章上傳：不再因超過1.5MB拒絕，改為自動縮到最長邊700像素（上限25MB） 版本 2026121110
   c2b7ed9 自動更新 CLAUDE.md 最近進度（Stop hook）
   807cbec 自動更新 CLAUDE.md 最近進度（Stop hook）
   3a1f172 自動更新 CLAUDE.md 最近進度（Stop hook）
-  d71af30 新增「檢查會員 Email」（格式、空格、重複、網域打錯，只讀） 版本 2026121109
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
