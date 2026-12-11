@@ -826,14 +826,14 @@ function 讀手動對帳_(ss) {
   for (var i = 0; i < Math.min(v.length, 8) && hr < 0; i++) {
     var h = v[i].map(function (c) { return String(c == null ? "" : c).replace(/\s/g, ""); });
     var idc = -1; h.forEach(function (c, j) { if (idc < 0 && (c.indexOf("員工編號") >= 0 || c === "員編")) idc = j; });
-    if (idc >= 0) { hr = i; ci.id = idc; h.forEach(function (c, j) { if (c === "名字" || c === "姓名") ci.name = j; else if (c.indexOf("對帳") >= 0) ci.amt = j; else if (c === "說明") ci.note = j; else if (c.indexOf("成立大會") >= 0) ci.found = j; }); }
+    if (idc >= 0) { hr = i; ci.id = idc; h.forEach(function (c, j) { if (c === "名字" || c === "姓名") ci.name = j; else if (c.indexOf("對帳") >= 0) ci.amt = j; else if (c === "說明") ci.note = j; else if (c.indexOf("成立大會") >= 0) ci.found = j; else if (c === "職稱") ci.title = j; else if (c === "單位") ci.unit = j; }); }
   }
   if (hr < 0 || ci.name == null) return { error: "「手動對帳」找不到抬頭（要有「員工編號」「名字」）。" };
   var people = [], extra = [];
   for (var r = hr + 1; r < v.length; r++) {
     var id = String(v[r][ci.id] == null ? "" : v[r][ci.id]).trim(), nm = String(v[r][ci.name] == null ? "" : v[r][ci.name]).trim();
     var amt = ci.amt != null ? Number(String(v[r][ci.amt]).replace(/[,\s]/g, "")) : NaN, note = ci.note != null ? String(v[r][ci.note] == null ? "" : v[r][ci.note]) : "";
-    if (id && nm) people.push({ id: id, name: nm, amt: amt > 0 ? amt : 0, note: note, found: ci.found != null && String(v[r][ci.found]).trim() !== "" });
+    if (id && nm) people.push({ id: id, name: nm, amt: amt > 0 ? amt : 0, note: note, found: ci.found != null && String(v[r][ci.found]).trim() !== "", title: ci.title != null ? String(v[r][ci.title] == null ? "" : v[r][ci.title]).trim() : "", unit: ci.unit != null ? String(v[r][ci.unit] == null ? "" : v[r][ci.unit]).trim() : "" });
     else if (amt > 0 || note) extra.push({ amt: amt > 0 ? amt : 0, note: note });
   }
   return { people: people, extra: extra };
@@ -898,4 +898,108 @@ function 套用帳號對照建議() {
     AC.getRange(r1, 1, add.length, 6).setValues(add);
   }
   ui.alert("✅ 已把 " + n + " 筆寫進「帳號對照」（新增 " + add.length + " 列；已存在的不重複）。\n\n同一位會員有第二個轉帳帳號時，直接再多一列就行，認人會把兩個帳號都算他的。\n下一步：選「🔗 入帳對應」，這些入帳就會自動帶出員編。");
+}
+
+
+/* ═══ 手動對帳 → 繳費明細（趕著開收據用）═══
+   把 12/7 手動對帳表每個人的金額，拆成入會費／常年會費，先給你預覽（「對帳解析」分頁），確認後才寫進「繳費明細」（狀態「已入帳」），
+   然後就能「產生待開收據清單」。拆法依據：①說明欄的算式（例 1000+250*3+3000）②標「v」＝成立大會現金 2,000＝入會費8折1,000＋9~12月1,000
+   ③沒算式的 2,000／5,000／3,000 依成立大會同價推（8折＋9~12月、＋2027整年）。不確定的不猜，列在預覽讓你處理。 */
+var 對帳日_ = [2026, 12, 7], 成立大會現金日_ = [2026, 11, 2];
+
+function 對帳拆解_(p) {
+  var parts = [], basis = [], total = 0;
+  function add(item, year, months, amt, method, code, d, tag) { parts.push({ item: item, year: year, months: months, amt: amt, method: method, code: code, date: d, tag: tag }); }
+  if (p.found) {
+    add("入會費", 2026, "", 1000, "現金", "對帳現金-" + p.id, 成立大會現金日_, "入會費8折"); add("常年會費", 2026, 4, 1000, "現金", "對帳現金-" + p.id, 成立大會現金日_, "9~12月");
+    basis.push("成立大會現金2,000（8折1,000＋9~12月1,000）");
+  }
+  var rem = p.amt, code = "對帳1207-" + p.id, ok = true;
+  if (rem > 0) {
+    var note = String(p.note || "").replace(/[,，\s]/g, ""), m = note.split("=")[0];
+    if (/^\d+\+250\*\d+/.test(m)) {                              // 說明欄有算式
+      var fee = 0, mo = 0, nxt = false, bad = false;
+      m.split("+").forEach(function (t, i) {
+        var mm;
+        if (/^\d+$/.test(t)) { var n = Number(t); if (i === 0) fee = n; else if (n === 3000) nxt = true; else if (n === 125 && fee === 1125) fee = 1250; else bad = true; }
+        else if ((mm = t.match(/^250\*(\d+)$/))) mo += Number(mm[1]); else bad = true;
+      });
+      var sum = fee + mo * 250 + (nxt ? 3000 : 0);
+      if (bad || [1000, 1125, 1250].indexOf(fee) < 0 || sum !== rem) { ok = false; basis.push("說明欄算式 " + note + " 算出 " + sum + "，和對帳金額 " + rem + " 對不上"); }
+      else {
+        add("入會費", 2026, "", fee, "郵局轉帳", code, 對帳日_, fee === 1000 ? "入會費8折" : fee === 1125 ? "入會費9折" : "入會費");
+        if (mo) add("常年會費", 2026, mo, mo * 250, "郵局轉帳", code, 對帳日_, "當年" + mo + "個月");
+        if (nxt) add("常年會費", 2027, 12, 3000, "郵局轉帳", code, 對帳日_, "2027整年");
+        basis.push("依說明欄算式 " + m);
+      }
+    } else if (rem === 3000) { add("常年會費", 2027, 12, 3000, "郵局轉帳", code, 對帳日_, "2027整年"); basis.push("3,000＝2027整年"); }
+    else if (rem === 2000 && !p.found) { add("入會費", 2026, "", 1000, "郵局轉帳", code, 對帳日_, "入會費8折"); add("常年會費", 2026, 4, 1000, "郵局轉帳", code, 對帳日_, "9~12月"); basis.push("2,000＝成立大會同價（8折＋9~12月）【推定，沒有說明欄算式】"); }
+    else if (rem === 5000 && !p.found) { add("入會費", 2026, "", 1000, "郵局轉帳", code, 對帳日_, "入會費8折"); add("常年會費", 2026, 4, 1000, "郵局轉帳", code, 對帳日_, "9~12月"); add("常年會費", 2027, 12, 3000, "郵局轉帳", code, 對帳日_, "2027整年"); basis.push("5,000＝成立大會同價＋2027整年【推定，沒有說明欄算式】"); }
+    else { ok = false; basis.push("金額 " + rem + " 看不出拆法，請手動處理"); }
+  }
+  parts.forEach(function (x) { total += x.amt; });
+  var expect = p.amt + (p.found ? 2000 : 0);
+  return { parts: parts, basis: basis.join("；"), ok: ok && total === expect, total: total, expect: expect };
+}
+
+function 對帳解析() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), src = 讀手動對帳_(ss);
+  if (src.error) { ui.alert("❌ " + src.error); return; }
+  var T = ss.getSheetByName("對帳解析") || ss.insertSheet("對帳解析"); T.clear();
+  T.getRange(1, 1, 1, 12).setValues([["員編", "姓名", "單位", "職稱", "對帳金額", "成立大會v", "拆解", "依據", "拆出合計", "差額", "類別提醒", "狀態"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  T.setFrozenRows(1); [90, 80, 80, 90, 80, 70, 320, 360, 80, 70, 260, 80].forEach(function (w, i) { T.setColumnWidth(i + 1, w); });
+  var rows = [], okN = 0, badN = 0, pubN = 0;
+  src.people.forEach(function (p) {
+    var d = 對帳拆解_(p), desc = d.parts.map(function (x) { return x.item + (x.item === "常年會費" ? x.year + "年" + x.months + "月" : "") + x.amt + "（" + x.method + "）"; }).join("＋");
+    var pub = /公職|公務/.test(p.title), st = d.ok ? "確認" : "待確認", warn = "";
+    if (!d.ok) badN++; else okN++;
+    if (pub) { pubN++; st = "待確認"; warn = "⚠ 公職：依工會法第4條，公務人員不能當一般會員。先不寫入，等你決定怎麼處理（贊助／退款）"; }
+    if (!p.amt && !p.found) { st = "略過"; warn = (warn ? warn + "；" : "") + "對帳金額空白（沒繳）"; }
+    rows.push([p.id, p.name, p.unit, p.title, p.amt, p.found ? "v" : "", desc, d.basis, d.total, d.total - d.expect, warn, st]);
+  });
+  T.getRange(2, 1, rows.length, 12).setNumberFormat("@").setValues(rows); T.getRange(2, 5, rows.length, 1).setNumberFormat("#,##0"); T.getRange(2, 9, rows.length, 2).setNumberFormat("#,##0");
+  T.getRange("L2:L" + (rows.length + 1)).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["待確認", "確認", "略過", "已套用"], true).setAllowInvalid(false).build());
+  ss.setActiveSheet(T);
+  var sumAll = src.people.reduce(function (a, p) { return a + p.amt + (p.found ? 2000 : 0); }, 0);
+  ui.alert("✅ 已產生「對帳解析」" + rows.length + " 人。\n\n• 拆得出來且合計對得上：" + okN + " 人（狀態已先設「確認」，還沒寫入）\n• 拆不出來／對不上：" + badN + " 人（請看「依據」欄）\n• 公職人員：" + pubN + " 人（一律先設「待確認」，不自動寫入，原因見「類別提醒」）\n\n對帳表這 " + rows.length + " 人合計 " + sumAll.toLocaleString() + " 元（不含開戶100、善心捐款5,000）。\n\n請逐列看「拆解」和「依據」，確認後選「✅ 套用對帳解析」才會寫進「繳費明細」。");
+}
+
+function 套用對帳解析() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), T = ss.getSheetByName("對帳解析"), P = ss.getSheetByName("繳費明細"), M = ss.getSheetByName("會員主檔");
+  if (!T || !P || !M) { ui.alert("找不到「對帳解析」「繳費明細」或「會員主檔」。請先選「🧮 手動對帳→對帳解析」。"); return; }
+  var src = 讀手動對帳_(ss); if (src.error) { ui.alert("❌ " + src.error); return; }
+  var byId = {}; src.people.forEach(function (p) { byId[p.id] = p; });
+  var tv = T.getRange(2, 1, T.getLastRow() - 1, 12).getValues(), want = [];
+  tv.forEach(function (r, i) { if (r[11] === "確認" && byId[String(r[0]).trim()]) want.push({ line: i + 2, p: byId[String(r[0]).trim()] }); });
+  if (!want.length) { ui.alert("沒有狀態是「確認」的列。"); return; }
+  var bad = want.filter(function (w) { return !對帳拆解_(w.p).ok; });
+  if (bad.length) { ui.alert("❌ 有 " + bad.length + " 人拆不出來或合計對不上，一筆都沒寫入：\n" + bad.slice(0, 8).map(function (w) { return w.p.name + "（" + w.p.id + "）"; }).join("、") + "\n\n把他們的狀態改成「略過」，或修正對帳表的說明欄後重做「對帳解析」。"); return; }
+  var mo = 會員偏移_(M), ml = M.getLastRow(), mem = {};
+  (ml >= 2 ? M.getRange(2, 1 + mo, ml - 1, 6).getValues() : []).forEach(function (r, i) { var id = String(r[0]).trim(); if (id) mem[id] = { row: i + 2, join: r[5] }; });
+  var pl = P.getLastRow(), pv = pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [], add = [], upd = 0, skip = [], newMem = 0, total = 0, fillJoin = 0;
+  var colA = M.getRange(1, 1 + mo, Math.max(M.getLastRow(), 1), 1).getValues(), mlast = 1; for (var q = 0; q < colA.length; q++) if (String(colA[q][0]).trim() !== "") mlast = q + 1;
+  var stamp = "手動對帳1207 " + Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd");
+  want.forEach(function (w) {
+    var p = w.p, d = 對帳拆解_(p), mths = 0;
+    d.parts.forEach(function (x) { if (x.item === "常年會費" && x.year === 2026) mths += Number(x.months) || 0; });
+    if (!mem[p.id]) { mlast++; M.getRange(mlast, 1 + mo, 1, 4).setNumberFormat("@").setValues([[p.id, p.name, p.unit, p.title]]); M.getRange(mlast, 7 + mo).setValue("在會"); M.getRange(mlast, 11 + mo).setValue("由手動對帳加入 " + stamp); mem[p.id] = { row: mlast, join: "" }; newMem++; }
+    var mm = mem[p.id];
+    if (mths > 0 && !(Object.prototype.toString.call(mm.join) === "[object Date]") && String(mm.join).trim() === "") { M.getRange(mm.row, 6 + mo).setValue(new Date(2026, 13 - mths - 1, 1)); mm.join = new Date(); fillJoin++; }
+    d.parts.forEach(function (x) {
+      var when = new Date(x.date[0], x.date[1] - 1, x.date[2]), idx = -1;
+      for (var k = 0; k < pv.length; k++) { if (String(pv[k][2]).trim() === p.id && pv[k][5] === x.item && Number(pv[k][6]) === x.year) { idx = k; break; } }
+      var rowVals = [x.code, when, p.id, p.name, p.unit, x.item, x.year, x.months, x.amt, x.method, "", "已入帳", stamp + "；" + x.tag + (x.date === 對帳日_ ? "；日期暫用對帳日，實際入帳日待郵局明細核對" : "")];
+      if (idx >= 0) {
+        var st = pv[idx][11];
+        if (st === "已入帳" || st === "已開收據") { skip.push(p.name + " " + x.year + x.item + "（已有「" + st + "」）"); return; }
+        if (st === "待核對") { rowVals[10] = pv[idx][10]; P.getRange(idx + 2, 1, 1, 13).setValues([rowVals]); pv[idx] = rowVals; upd++; total += x.amt; return; }
+      }
+      add.push(rowVals); pv.push(rowVals); total += x.amt;
+    });
+  });
+  if (add.length) { var r0 = P.getLastRow() + 1; P.getRange(r0, 1, add.length, 13).setValues(add); P.getRange(r0, 2, add.length, 1).setNumberFormat("yyyy-mm-dd"); }
+  want.forEach(function (w) { T.getRange(w.line, 12).setValue("已套用"); });
+  ui.alert("✅ 已套用 " + want.length + " 人（合計 " + total.toLocaleString() + " 元）。\n新增 " + add.length + " 列、更新原本「待核對」的 " + upd + " 列到「繳費明細」（狀態「已入帳」）。" + (newMem ? "\n新加入會員主檔 " + newMem + " 位。" : "") + (fillJoin ? "\n補上入會日期 " + fillJoin + " 位。" : "") + (skip.length ? "\n\n⚠ 略過 " + skip.length + " 項（已存在）：\n" + skip.slice(0, 8).join("\n") : "") + "\n\n下一步：選「🧾 產生待開收據清單」。\n⚠ 現金與轉帳的實際入帳日，之後用郵局明細核對再改（目前轉帳暫用 12/7）。");
 }
