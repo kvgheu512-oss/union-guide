@@ -1493,6 +1493,10 @@ function 對帳解析() {
   ui.alert("✅ 已產生「對帳解析」" + rows.length + " 人。\n\n• 拆得出來且合計對得上：" + okN + " 人（狀態已先設「確認」，還沒寫入）\n• 拆不出來／對不上：" + badN + " 人（請看「依據」欄）\n• 公職人員：" + pubN + " 人（依你的決定轉贊助：記入捐贈收入，不進繳費明細，見「類別提醒」）\n\n對帳表這 " + rows.length + " 人合計 " + sumAll.toLocaleString() + " 元（不含開戶100、善心捐款5,000）。\n\n請逐列看「拆解」和「依據」，確認後選「✅ 套用對帳解析」才會寫進「繳費明細」。");
 }
 
+function 允許贊助狀態_(M, mo) {
+  var rng = M.getRange(2, 7 + mo, 1999, 1);
+  rng.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["在會", "申請中", "停權", "出會", "贊助"], true).setAllowInvalid(false).build());
+}
 function 對帳公職_(p) { return /公職|公務/.test(p.title || ""); }
 
 function 套用對帳解析() {
@@ -1508,6 +1512,7 @@ function 套用對帳解析() {
   if (bad.length) { ui.alert("❌ 有 " + bad.length + " 人拆不出來或合計對不上，一筆都沒寫入：\n" + bad.slice(0, 8).map(function (w) { return w.p.name + "（" + w.p.id + "）"; }).join("、") + "\n\n把他們的狀態改成「略過」，或修正對帳表的說明欄後重做「對帳解析」。"); return; }
   if (want.some(function (w) { return 對帳公職_(w.p); }) && !J) { ui.alert("❌ 有公職人員要轉贊助，但找不到「收支日記簿」分頁，一筆都沒寫入。"); return; }
   var mo = 會員偏移_(M), ml = M.getLastRow(), mem = {};
+  if (want.some(function (w) { return 對帳公職_(w.p); })) 允許贊助狀態_(M, mo);     // 會員主檔「狀態」有下拉限制（在會／申請中／停權／出會），要先把「贊助」加進去，否則寫入會被擋
   (ml >= 2 ? M.getRange(2, 1 + mo, ml - 1, 6).getValues() : []).forEach(function (r, i) { var id = String(r[0]).trim(); if (id) mem[id] = { row: i + 2, join: r[5] }; });
   var pl = P.getLastRow(), pv = pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [], add = [], upd = 0, skip = [], newMem = 0, total = 0, fillJoin = 0, pubN = 0, pubSum = 0, pubOld = 0;
   var colA = M.getRange(1, 1 + mo, Math.max(M.getLastRow(), 1), 1).getValues(), mlast = 1; for (var q = 0; q < colA.length; q++) if (String(colA[q][0]).trim() !== "") mlast = q + 1;
@@ -1528,7 +1533,7 @@ function 套用對帳解析() {
         J.getRange(jr, 1, 1, 19).setValues([[new Date(g.date[0], g.date[1] - 1, g.date[2]), "收入傳票", "收-" + vk, "贊助金（公職贊助會員，員編 " + p.id + "）", "捐贈收入", "", g.amt, "", "銀行存款", "其他", vk, "", "手動對帳", "", false, false, false, "否", "公職轉贊助，非會費、非會員；" + stamp + (g.method === "郵局轉帳" ? "；日期暫用對帳日" : "；成立大會現金存入")]]);
         J.getRange(jr, 1).setNumberFormat("yyyy-mm-dd"); J.getRange(jr, 7).setNumberFormat("#,##0"); jr++; jexist[vk] = true; pubSum += g.amt;
       });
-      for (var k = 0; k < pv.length; k++) if (String(pv[k][2]).trim() === p.id && pv[k][11] === "待核對") { P.getRange(k + 2, 12).setValue("轉贊助"); P.getRange(k + 2, 13).setValue("公職：改列贊助金（見收支日記簿）"); pv[k][11] = "轉贊助"; pubOld++; }
+      for (var k = 0; k < pv.length; k++) if (String(pv[k][2]).trim() === p.id && pv[k][11] === "待核對") { P.getRange(k + 2, 12).setValue("作廢"); P.getRange(k + 2, 13).setValue("公職轉贊助：此列作廢，改列贊助金（見收支日記簿）"); pv[k][11] = "作廢"; pubOld++; }
       pubN++; return;
     }
     if (mths > 0 && !(Object.prototype.toString.call(mm.join) === "[object Date]") && String(mm.join).trim() === "") { M.getRange(mm.row, 6 + mo).setValue(new Date(2026, 13 - mths - 1, 1)); mm.join = new Date(); fillJoin++; }
@@ -1546,7 +1551,7 @@ function 套用對帳解析() {
   });
   if (add.length) { var r0 = P.getLastRow() + 1; P.getRange(r0, 1, add.length, 13).setValues(add); P.getRange(r0, 2, add.length, 1).setNumberFormat("yyyy-mm-dd"); }
   want.forEach(function (w) { T.getRange(w.line, 12).setValue("已套用"); });
-  ui.alert("✅ 已套用 " + want.length + " 人。\n\n會費入帳（契約）：合計 " + total.toLocaleString() + " 元；新增 " + add.length + " 列、更新原本「待核對」 " + upd + " 列到「繳費明細」（狀態「已入帳」）。" + (pubN ? "\n公職轉贊助：" + pubN + " 人、" + pubSum.toLocaleString() + " 元，已記入「收支日記簿」捐贈收入；會員主檔狀態改「贊助」；原有待核對繳費列 " + pubOld + " 列改為「轉贊助」。" : "") + (newMem ? "\n新加入會員主檔 " + newMem + " 位。" : "") + (fillJoin ? "\n補上入會日期 " + fillJoin + " 位。" : "") + (skip.length ? "\n\n⚠ 略過 " + skip.length + " 項（已存在）：\n" + skip.slice(0, 8).join("\n") : "") + "\n\n下一步：\n① 選「🔢 建立工會會員編號」\n② 選「🧾 產生待開收據清單」（契約）\n③ 選「🔎 雙重對帳」看手動 vs 自動有沒有差。\n公職的贊助收據要另外開，不要用會費收據。");
+  ui.alert("✅ 已套用 " + want.length + " 人。\n\n會費入帳（契約）：合計 " + total.toLocaleString() + " 元；新增 " + add.length + " 列、更新原本「待核對」 " + upd + " 列到「繳費明細」（狀態「已入帳」）。" + (pubN ? "\n公職轉贊助：" + pubN + " 人、" + pubSum.toLocaleString() + " 元，已記入「收支日記簿」捐贈收入；會員主檔狀態改「贊助」；原有待核對繳費列 " + pubOld + " 列改為「作廢」（備註註明轉贊助）。" : "") + (newMem ? "\n新加入會員主檔 " + newMem + " 位。" : "") + (fillJoin ? "\n補上入會日期 " + fillJoin + " 位。" : "") + (skip.length ? "\n\n⚠ 略過 " + skip.length + " 項（已存在）：\n" + skip.slice(0, 8).join("\n") : "") + "\n\n下一步：\n① 選「🔢 建立工會會員編號」\n② 選「🧾 產生待開收據清單」（契約）\n③ 選「🔎 雙重對帳」看手動 vs 自動有沒有差。\n公職的贊助收據要另外開，不要用會費收據。");
 }
 
 /* ═══ 工會會員編號＋會員類別 ═══
@@ -1610,7 +1615,7 @@ function 雙重對帳() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026121105";
+var 程式版本_ = "2026121106";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
