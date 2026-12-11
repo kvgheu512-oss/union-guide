@@ -362,9 +362,10 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
         '<label style="margin:0;flex:0 0 auto;padding:.45rem .8rem;border:1.5px solid var(--navy);border-radius:9px;color:var(--navy);font-weight:700;cursor:pointer;font-size:13.5px">'+(has?'更換':'上傳')+'<input type="file" accept="image/*" style="display:none"></label></div>'+
         (has?'<div style="display:flex;align-items:center;gap:10px;margin-top:.55rem"><span style="font-size:12.5px;color:var(--ink-mid);flex:0 0 auto">印出大小</span><input type="range" min="40" max="140" step="5" value="'+sc+'" style="flex:1;padding:0"><b style="font-size:13px;width:44px;text-align:right">'+sc+'%</b><button type="button" style="border:0;background:none;color:#C0392B;font-size:13px;cursor:pointer;flex:0 0 auto">清除</button></div>':'');
       var inp=row.querySelector('input[type=file]'), clr=row.querySelector('button'), rng=row.querySelector('input[type=range]');
-      inp.addEventListener("change",function(){ var f=inp.files&&inp.files[0]; if(!f) return; if(f.size>1500000){ alert("圖片太大（超過 1.5MB），請先縮小再上傳。"); return; }
+      inp.addEventListener("change",function(){ var f=inp.files&&inp.files[0]; if(!f) return; if(f.size>25000000){ alert("圖片太大（超過 25MB），請先用小畫家或相簿裁小再上傳。"); return; }
         var r=new FileReader(); r.onload=async function(){ var out=r.result;
-          if($("sealRmBg")&&$("sealRmBg").checked){ var im=await loadImg(r.result); if(im) out=removeWhiteSeal(im,700); }
+          var im=await loadImg(r.result);                       // 圖片再大都先縮到最長邊 700 像素（章不需要那麼高解析度），存進手機才不會太大
+          if(im){ if($("sealRmBg")&&$("sealRmBg").checked) out=removeWhiteSeal(im,700); else if(im.width>700||im.height>700){ var sc2=700/Math.max(im.width,im.height), cc=document.createElement("canvas"); cc.width=Math.round(im.width*sc2); cc.height=Math.round(im.height*sc2); cc.getContext("2d").drawImage(im,0,0,cc.width,cc.height); out=cc.toDataURL("image/png"); } }
           try{ localStorage.setItem(SKEY+k,out); }catch(e){ alert("存不進這支手機，請換較小的圖片。"); } renderSeals(); }; r.readAsDataURL(f); });
       if(clr) clr.addEventListener("click",function(){ try{ localStorage.removeItem(SKEY+k); localStorage.removeItem(ZKEY+k); }catch(e){} renderSeals(); });
       if(rng) rng.addEventListener("input",function(){ try{ localStorage.setItem(ZKEY+k,rng.value); }catch(e){} rng.nextElementSibling.textContent=rng.value+"%"; });
