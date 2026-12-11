@@ -123,11 +123,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-11
 
 最近 commits：
+  2e6a3a3 自動更新 CLAUDE.md 最近進度（Stop hook）
   a7519b4 入帳對應：入會費優惠新增「8折」（成立大會當天填單，1,000元），人工選用 版本 2026121101
   519130d 自動更新 CLAUDE.md 最近進度（Stop hook）
   53a778f 自動更新 CLAUDE.md 最近進度（Stop hook）
   60fa707 自動更新 CLAUDE.md 最近進度（Stop hook）
-  9e56057 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
