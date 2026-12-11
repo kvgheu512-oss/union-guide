@@ -641,23 +641,23 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var el=document.createElement("div"); el.className="brow";
     el.innerHTML='<input class="n" placeholder="姓名" autocomplete="off"><input class="m" type="email" placeholder="Email（沒有就留空）" autocomplete="off"><input class="rf" placeholder="入帳核對碼（必填）例：1128-12345" autocomplete="off">'+
       '<div class="qs">'+["@gmail.com","@yahoo.com.tw","@hotmail.com","@outlook.com"].map(function(s){return '<button type="button" class="qb" data-s="'+s+'">'+s+'</button>';}).join("")+'</div>'+
-      '<div class="r2"><select class="f"><option value="1">入會費：含</option><option value="0">入會費：不含</option></select>'+
+      '<div class="r2"><select class="f"><option value="1">入會費：含</option><option value="8">入會費：含（8折）</option><option value="9">入會費：含（9折）</option><option value="0">入會費：不含</option></select>'+
       '<input class="o" type="number" min="0" max="36" placeholder="月數"><select class="d"><option>郵局轉帳</option><option>無摺存款</option><option>現金</option></select>'+
       '<button type="button" class="del" title="刪除這列">✕</button></div><input class="rm" placeholder="收據備註（選填，例：含116年度會費12個月）" autocomplete="off"><div class="amt"></div>';
     el.querySelector(".n").value=d.name||""; el.querySelector(".m").value=d.mail||""; el.querySelector(".rf").value=d.ref||""; el.querySelector(".rm").value=d.note||"";
-    el.querySelector(".f").value=(d.fee===false||d.fee==="0")?"0":"1";
+    el.querySelector(".f").value=(d.fee===false||d.fee==="0")?"0":(d.disc==8||d.disc==="8"?"8":(d.disc==9||d.disc==="9"?"9":"1"));
     el.querySelector(".o").value=(d.mo===undefined||d.mo==="")?12:d.mo;
     el.querySelector(".d").value=d.method||"郵局轉帳";
     return el;
   }
   function rowData(el){
     return {name:el.querySelector(".n").value.trim(),mail:el.querySelector(".m").value.trim(),
-      note:el.querySelector(".rm").value.trim(),ref:el.querySelector(".rf").value.trim(),fee:el.querySelector(".f").value==="1",moS:el.querySelector(".o").value.trim(),method:el.querySelector(".d").value};
+      note:el.querySelector(".rm").value.trim(),ref:el.querySelector(".rf").value.trim(),fee:el.querySelector(".f").value!=="0",disc:(el.querySelector(".f").value==="8"?8:(el.querySelector(".f").value==="9"?9:0)),moS:el.querySelector(".o").value.trim(),method:el.querySelector(".d").value};
   }
   function rowAmt(el){
     var d=rowData(el), mo=d.moS===""?12:parseInt(d.moS,10), a=el.querySelector(".amt");
     if(isNaN(mo)||mo<0){a.textContent="";return;}
-    var s=(d.fee?1250:0)+mo*250; a.textContent="應收 NT$"+s.toLocaleString()+"（"+(d.fee?"入會費1,250＋":"")+mo+"個月×250）";
+    var fe=d.fee?(d.disc?Math.round(1250*d.disc/10):1250):0, s=fe+mo*250; a.textContent="應收 NT$"+s.toLocaleString()+"（"+(d.fee?"入會費"+fe.toLocaleString()+(d.disc?"（"+d.disc+"折）":"")+"＋":"")+mo+"個月×250）";
   }
   function saveDraft(){
     try{ var a=[].map.call(document.querySelectorAll("#bRows .brow"),function(e){return rowData(e);});
@@ -670,13 +670,13 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     lines.forEach(function(line){
       var c=line.split(/\t|,|，/).map(function(x){return x.trim();});
       if(/^姓名/.test(c[0])) return;
-      var fee=!(/^(不含|否|n|no|0)$/i.test(c[2]||""));
+      var fee=!(/^(不含|否|n|no|0)$/i.test(c[2]||"")), dsc=/8\s*折/.test(c[2]||"")?8:(/9\s*折/.test(c[2]||"")?9:0);
       var mo=(c[3]===undefined||c[3]==="")?12:c[3];
-      var d={name:c[0]||"",mail:c[1]||"",fee:fee,mo:mo,method:c[4]||"郵局轉帳",ref:c[5]||"",note:c[6]||""};
+      var d={name:c[0]||"",mail:c[1]||"",fee:fee,disc:fee?dsc:0,mo:mo,method:c[4]||"郵局轉帳",ref:c[5]||"",note:c[6]||""};
       if(["郵局轉帳","無摺存款","現金"].indexOf(d.method)<0) d.method="郵局轉帳";
       var el;
       if(startEl && !added.length){ el=startEl; el.querySelector(".n").value=d.name; el.querySelector(".m").value=d.mail; el.querySelector(".rf").value=d.ref; el.querySelector(".rm").value=d.note||"";
-        el.querySelector(".f").value=d.fee?"1":"0"; el.querySelector(".o").value=d.mo; el.querySelector(".d").value=d.method; rowAmt(el); }
+        el.querySelector(".f").value=d.fee?(d.disc===8?"8":(d.disc===9?"9":"1")):"0"; el.querySelector(".o").value=d.mo; el.querySelector(".d").value=d.method; rowAmt(el); }
       else el=addRow(d);
       added.push(el);
     });
@@ -736,7 +736,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       var mo=d.moS===""?12:parseInt(d.moS,10);
       if(isNaN(mo)||mo<0||mo>36){ bad("月數要是 0～36 的數字"); return; }
       if(!d.fee && mo===0){ bad("入會費不含、月數又是 0，沒有任何收費項目"); return; }
-      rows.push({name:d.name,mail:d.mail,fee:d.fee,mo:mo,method:d.method,ref:d.ref,note:d.note});
+      rows.push({name:d.name,mail:d.mail,fee:d.fee,disc:d.disc||0,mo:mo,method:d.method,ref:d.ref,note:d.note});
     });
     return {rows:rows,errs:errs};
   }
@@ -798,7 +798,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
         BATCH.push({no:rec.no,name:r.name,mail:r.mail||rec.f.mail||"",amt:+rec.f.amt||0,method:rec.f.method,blob:blobr,url:urlr,b64:b64r,sent:"",resend:true});
         addLog({resend:true,no:rec.no,date:rec.f.date||"",name:r.name,amt:+rec.f.amt||0,method:rec.f.method,ts:new Date().toLocaleString("zh-TW")});
         continue; }
-      $("name").value=r.name; $("mail").value=r.mail; $("fee").checked=r.fee; $("dues").checked=r.mo>0; $("months").value=r.mo||12; $("period").value=""; $("method").value=r.method; $("disc").checked=false; $("remark").value=r.note||""; $("agent").value=""; $("ref").value=r.ref; calc();
+      $("name").value=r.name; $("mail").value=r.mail; $("fee").checked=r.fee; $("dues").checked=r.mo>0; $("months").value=r.mo||12; $("period").value=""; $("method").value=r.method; $("disc").checked=!!(r.fee&&r.disc); if(r.fee&&r.disc){ $("discRate").value=r.disc; $("discName").value=(r.disc===8?"成立大會填單入會費優惠":"入會費優惠"); } $("remark").value=r.note||""; $("agent").value=""; $("ref").value=r.ref; calc();
       var no=await batchNo(); if(no===null){ break; }
       if(noUsed(no)){ alert("編號 "+no+" 已經開過了，為避免重號已停止。請到「對帳查詢」檢查。"); break; }
       var vcode="";

@@ -638,11 +638,11 @@ function 待開收據分組_(rows, emailOf) {
   var list = order.map(function (c) {
     var g = map[c], yrs = Object.keys(g.yrs).sort(), warn = [];
     var note = yrs.length ? "含" + yrs.map(function (y) { return (Number(y) - 1911) + "年度會費" + g.yrs[y] + "個月"; }).join("、") : "";
-    var expect = (g.fee ? 1250 : 0) + g.months * 250;
+    var expect = (g.fee ? g.feeAmt : 0) + g.months * 250, feeTxt = !g.fee ? "不含" : g.feeAmt === 1000 ? "含8折" : g.feeAmt === 1125 ? "含9折" : "含";
     if (Object.keys(g.ids).length > 1) warn.push("同一核對碼對到多位會員，請拆開處理");
-    if (g.fee && g.feeAmt < 1250) warn.push("入會費實收 " + g.feeAmt + " 元（有優惠），批次收據算 1,250 元，請改用單張收據");
+    if (g.fee && [1000, 1125, 1250].indexOf(g.feeAmt) < 0) warn.push("入會費實收 " + g.feeAmt + " 元，不是 8折1,000／9折1,125／原價1,250，批次收據算不出來，請改用單張收據");
     else if (expect !== g.paid) warn.push("金額不符：收據會算 " + expect + " 元，實收 " + g.paid + " 元");
-    return { code: c, id: g.id, name: g.name, email: emailOf(g.id) || "", fee: g.fee ? "含" : "不含", months: g.months, method: g.method, note: note, paid: g.paid, warn: warn.join("；") };
+    return { code: c, id: g.id, name: g.name, email: emailOf(g.id) || "", fee: feeTxt, months: g.months, method: g.method, note: note, paid: g.paid, warn: warn.join("；") };
   });
   return { list: list, skipped: noCode };
 }
