@@ -723,6 +723,10 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     $("bConv").onclick=convList;
     $("bConvGen").onclick=function(){ if(convList()) $("bGen").click(); };
   })();
+  // 收據涵蓋的「費用年度」（從收據備註抓，例：含115年度會費4個月、含116年度會費12個月）。同一個人不同費用年度的收據，本來就是各自獨立的收據，不算重複、也不標「同年度第N筆」。
+  function feeYears(note){ var m=String(note||"").match(/(\d{2,3})\s*年度/g)||[]; return m.map(function(x){ return parseInt(x,10); }); }
+  function yrsOverlap(a,b){ if(!a.length||!b.length) return true; return a.some(function(x){ return b.indexOf(x)>=0; }); }   // 看不出年度＝保守當作有重疊
+  function ovlRecs(recs,ys){ return (recs||[]).filter(function(rc){ return yrsOverlap(ys,feeYears(rc.f&&rc.f.remark)); }); }
   function rowErr(el){
     var d=rowData(el); if(!d.name && !d.mail) return "";
     if(!d.name) return "沒有姓名";
@@ -779,21 +783,21 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var miss=SEALS.filter(function(s){return !getSeal(s[0]);}).map(function(s){return s[1];});
     if(!DEMO && miss.length && !confirm("還沒上傳："+miss.join("、")+"。\n沒蓋章的收據不完整，確定要批次產生嗎？")) return;
     var seen={}, dupIn=[], seenRef={}, dupRef=[];
-    ps.rows.forEach(function(x){ var k=nameKey(x.name)+"|"+String(x.mail||"").toLowerCase(); if(seen[k]) dupIn.push(x.name); seen[k]=1; var rk=normRef(x.ref); if(seenRef[rk]) dupRef.push(x.ref); seenRef[rk]=1; });
+    ps.rows.forEach(function(x){ var k=nameKey(x.name)+"|"+String(x.mail||"").toLowerCase(), ys=feeYears(x.note); seen[k]=seen[k]||[]; if(seen[k].some(function(pv){ return yrsOverlap(pv,ys); })) dupIn.push(x.name); seen[k].push(ys); var rk=normRef(x.ref); if(seenRef[rk]) dupRef.push(x.ref); seenRef[rk]=1; });
     function bad(m){ $("bStat").style.cssText="background:#FDECEA;color:#C0392B"; $("bStat").textContent=m; }
-    if(dupIn.length && !confirm("名單裡有同一個人出現 2 次以上：\n"+dupIn.join("、")+"\n\n這代表他這批有 2 筆「不同的入帳」（例如現金一次、轉帳一次），會各開一張，第 2 張會標「同年度第 2 筆」。\n\n這樣對嗎？（不是的話按取消，回去檢查名單）")) return;
+    if(dupIn.length && !confirm("名單裡同一個人出現 2 次以上，而且「費用年度」有重疊（或看不出年度）：\n"+dupIn.join("、")+"\n\n這代表他這批有 2 筆「不同的入帳」，會各開一張，第 2 張標「同年度第 2 筆」。\n（如果是不同年度的費用，例如 115 年度和 116 年度，收據備註要寫清楚年度，程式就不會問。）\n\n這樣對嗎？不是的話按取消，回去檢查名單。")) return;
     if(dupRef.length){ bad("⚠️ 名單裡「入帳核對碼」重複："+dupRef.join("、")+"。同一筆入帳只能開一張收據。"); return; }
     var nNew=0, nRe=0, nNth=0, noSnap=[], blocked=[], inB={};
     for(var q=0;q<ps.rows.length;q++){ var rr=ps.rows[q]; rr.resend=null; rr.nth=1; rr.skip=false;
       var br=refRec(rr.ref);
       if(br){ if(nameKey(br.name)!==nameKey(rr.name)){ blocked.push(rr.name+"（核對碼已用在 "+br.name+" "+br.no+"）"); continue; }
         rr.resend=br; if(!br.f) noSnap.push(rr.name+"（"+br.no+"）"); nRe++; continue; }
-      var ms=findMember(rr.name,rr.mail,rcYear());
-      if(ms && (ms.exact||askSame(rr.name,ms.rec))){
+      var ms=findMember(rr.name,rr.mail,rcYear()), yrs=feeYears(rr.note);
+      if(ms && ovlRecs(ms.recs,yrs).length && (ms.exact||askSame(rr.name,ms.rec))){
         var ramt=(rr.fee?FEE:0)+rr.mo*MONTHLY, sus=suspects(ms.recs,ramt);
         if(!confirm("「"+rr.name+"」今年已開過 "+ms.recs.length+" 張：\n"+recList(ms.recs)+"\n\n"+(sus.length?"⚠️⚠️ 疑似重複繳款：最近 7 天內已有同金額收據 "+sus[0].no+"。如果是匯了兩次，不要開第二張，應該走退費。\n\n":"")+"這一列是「另一筆新的入帳」嗎？\n確定＝另開今年第 "+(ms.recs.length+1)+" 張\n取消＝這一列先不開")){ rr.skip=true; continue; }
-        rr.nth=ms.recs.length+1; }
-      var ky=nameKey(rr.name)+"|"+String(rr.mail||"").toLowerCase(), prior=inB[ky]||0; rr.nth=(rr.nth||1)+prior; inB[ky]=prior+1; }          // 同一批裡同一個人的第 2 筆以後，編號標第 2、3 筆
+        rr.nth=ovlRecs(ms.recs,yrs).length+1; }
+      var ky=nameKey(rr.name)+"|"+String(rr.mail||"").toLowerCase(), arr=(inB[ky]=inB[ky]||[]), prior=arr.filter(function(pv){ return yrsOverlap(pv,yrs); }).length; rr.nth=(rr.nth||1)+prior; arr.push(yrs); }          // 同一批裡同一個人的第 2 筆以後，編號標第 2、3 筆
     nNew=0; nNth=0; ps.rows.forEach(function(x){ if(x.resend||x.skip) return; if(x.nth>1) nNth++; else nNew++; });
     if(blocked.length){ bad("⚠️ 這幾位的入帳核對碼已經用在別人身上，請檢查有沒有填錯："+blocked.join("、")); return; }
     if(noSnap.length){ bad("⚠️ 這幾位的入帳已開過收據，但那是舊紀錄、沒存完整內容，無法補寄："+noSnap.join("、")+"。請先從名單移除，並洽負責幹部。"); return; }
