@@ -813,7 +813,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     Array.prototype.forEach.call($("bOut").querySelectorAll("button[data-i]"),function(b){ b.addEventListener("click",function(){ var r=BATCH[+b.getAttribute("data-i")]; var a=document.createElement("a"); a.href=r.url; a.download="收據_"+r.no+"_"+r.name+".png"; document.body.appendChild(a); a.click(); a.remove(); }); });
   }
   $("bGen").addEventListener("click",async function(){
-    if(SPON()){ alert("目前勾選了「贊助收據」。批次區請先到上方「① 填寫收據內容」把「贊助收據」取消勾選。批次裡的贊助收據，是在每一列的下拉選單選「贊助收據（非會費）」。"); return; }
+    if(SPON()){ $("spon").checked=false; sponUI(); issuedNo=""; $("no").value=""; }   // 上方單張用的勾選框忘了取消：批次不看它（贊助列由每列下拉決定），自動取消
     if(!$("date").value) $("date").value=today();   // 日期欄空白會印出「—」，一律補今天（批次共用上方表單的日期欄）
     var ps=parseBatch();
     if(ps.errs.length){ $("bStat").style.cssText="background:#FDECEA;color:#C0392B"; $("bStat").innerHTML="⚠️ 名單有問題，請修正後再按：<br>"+ps.errs.map(esc).join("<br>"); return; }
