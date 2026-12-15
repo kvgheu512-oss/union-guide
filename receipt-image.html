@@ -295,7 +295,8 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       ctx.fillStyle=LBL; ctx.fillRect(x,yy,150,h); ctx.strokeStyle=LINE; ctx.lineWidth=2; ctx.strokeRect(x,yy,w,h);
       ctx.beginPath(); ctx.moveTo(x+150,yy); ctx.lineTo(x+150,yy+h); ctx.stroke();
       ctx.textAlign="left"; ctx.fillStyle="#666"; ctx.font="400 26px "+SANS; ctx.fillText(label,x+18,yy+h/2+9);
-      ctx.fillStyle=opt.color||"#1A1A1A"; ctx.font=(opt.size?"700 "+opt.size+"px ":"700 31px ")+(/^[\d\-\.,\s]+$/.test(val)?NUM:KAI); ctx.fillText(val,x+170,yy+h/2+11); }
+      ctx.fillStyle=opt.color||"#1A1A1A"; ctx.font=(opt.size?"700 "+opt.size+"px ":"700 31px ")+(/^[\d\-\.,\s]+$/.test(val)?NUM:KAI); var fs=opt.size||31, fam=(/^[\d\-\.,\s]+$/.test(val)?NUM:KAI); ctx.font="700 "+fs+"px "+fam; while(fs>16 && ctx.measureText(val).width>w-170-14){ fs--; ctx.font="700 "+fs+"px "+fam; }   // 字太寬（例：日期兩位數日、字型較寬）會蓋到隔壁格，超出才縮小
+      ctx.fillText(val,x+170,yy+h/2+11); }
     cell(X,y,c1,rh,"統一編號",taxId()||"—"); cell(X+c1,y,TW-c1,rh,"收據編號",no||"—",{color:"#C0392B"}); y+=rh;
     cell(X,y,c1,rh,"收據日期",date||"—",{size:27}); cell(X+c1,y,TW-c1,rh,"繳費方式",method); y+=rh;
     cell(X,y,TW,rh+10,spon?"贊助人":"繳款人",who,{size:38}); 
