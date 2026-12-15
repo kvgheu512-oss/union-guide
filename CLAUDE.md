@@ -130,11 +130,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-15
 
 最近 commits：
+  5ea7bd7 新增交接紀錄（工會3.5→3.6），含待決定的收據編號依費用年度 版本 2026121504
+  954c66c 自動更新 CLAUDE.md 最近進度（Stop hook）
   823bde1 批次收據：依收據備註的費用年度判斷，不同年度視為各自獨立收據，不跳確認、不標同年度第N筆 版本 2026121504
   7a4eefb 自動更新 CLAUDE.md 最近進度（Stop hook）
   03b275f 自動更新 CLAUDE.md 最近進度（Stop hook）
-  ff32adc 批次收據：同一人同批出現2筆（核對碼不同）改為確認後各開一張，自動標同年度第N筆 版本 2026121503
-  bd7f9e8 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
