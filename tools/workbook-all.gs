@@ -1704,12 +1704,28 @@ function Email對照比對() {
   ui.alert("📧 Email 與原始名單比對（只讀）\n\n✅ 一致：" + ok + " 人\n需要看的：" + rows.length + " 筆（不一樣／缺／多／沒 Email）\n\n請看「Email比對結果」分頁，只列有問題的；沒列的就是完全一致。\n\n比完請把「Email原始」分頁清空（含個資）。");
 }
 
+/* ═══ 清掉一次性分頁（含個資的暫時分頁）═══
+   只刪「用完就沒用」的暫時分頁：Email原始、Email比對結果、Email檢查、解析檢查、帳號對照建議、郵局暫存。
+   會員主檔、繳費明細、銀行入帳、入帳對應、帳號對照、暱稱對照、待開收據、收據回填、對帳解析、手動對帳、雙重對帳都不會動。
+   刪錯了可以用「檔案 → 版本記錄」還原。 */
+function 清除一次性分頁() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), names = ["Email原始", "Email比對結果", "Email檢查", "解析檢查", "帳號對照建議", "郵局暫存"];
+  var have = names.filter(function (n) { return !!ss.getSheetByName(n); });
+  if (!have.length) { ui.alert("沒有要清的分頁，已經乾淨了。"); return; }
+  var r = ui.alert("要刪除這 " + have.length + " 個一次性分頁嗎？\n\n" + have.map(function (n) { return "• " + n; }).join("\n") + "\n\n不會動：會員主檔、繳費明細、銀行入帳、入帳對應、帳號對照、暱稱對照、待開收據、收據回填、對帳解析、手動對帳、雙重對帳。\n（「郵局暫存」下次轉入明細時會自動重建。刪錯可用「檔案 → 版本記錄」還原。）", ui.ButtonSet.YES_NO);
+  if (r !== ui.Button.YES) return;
+  var done = [];
+  have.forEach(function (n) { var s = ss.getSheetByName(n); if (s) { if (ss.getSheets().length > 1) { ss.deleteSheet(s); done.push(n); } } });
+  ui.alert("✅ 已刪除 " + done.length + " 個分頁：\n" + done.join("、"));
+}
+
 /* ═══════════ 以下是小幫手側邊視窗 ═══════════ */
 
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026121501";
+var 程式版本_ = "2026121502";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -1737,6 +1753,7 @@ function onOpen() {
     .addItem("📋 建立「未入會名單」（招募用）", "建立未入會名單")
     .addItem("🔢 產生繳費代碼（會員編號）＋LINE通知", "產生繳費代碼")
     .addItem("📑 建立年度決算草稿（五張報表底稿）", "建立年度決算草稿")
+    .addItem("🧹 清掉一次性分頁（Email檢查／比對／解析檢查…）", "清除一次性分頁")
     .addItem("🧹 清掉範例資料", "清除範例資料")
     .addItem("🔍 檢查目前這一頁", "檢查目前分頁")
     .addSeparator()
