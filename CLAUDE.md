@@ -132,11 +132,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-15
 
 最近 commits：
+  0a54402 自動更新 CLAUDE.md 最近進度（Stop hook）
   2ee91e3 CLAUDE.md：新增鐵律7——程式碼／檔案連結一律裸網址單獨一行、不放程式碼區塊，讓使用者直接點 版本 2026121505
   5b535e1 自動更新 CLAUDE.md 最近進度（Stop hook）
   f132100 自動更新 CLAUDE.md 最近進度（Stop hook）
   52414f5 收據編號依費用年度（116 年度用 116-001 起算）；一筆入帳含兩個年度拆成兩張同批開出；待開收據／回填／雲端取號同步改 版本 2026121505
-  5967fda 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
