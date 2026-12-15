@@ -1128,3 +1128,50 @@ function Email檢查() {
   ss.setActiveSheet(T);
   ui.alert("📧 Email 檢查（只讀，沒改任何資料）\n\n有填 Email：" + filled + " 人；沒填：" + empty + " 人。\n有問題：" + out.length + " 人。" + (out.length ? "\n請看「Email檢查」分頁，逐一到會員主檔更正。" : "\n沒有發現格式、重複、網域打錯的問題。") + "\n\n提醒：程式只能擋明顯打錯，擋不到「格式正確但其實是別人的信箱」。寄出前請再用眼睛核對一次姓名和信箱。");
 }
+
+/* ═══ Email 與原始名單比對（只讀，防複製貼上錯位）═══
+   第一次按：建立「Email原始」分頁，把你當初登記 Email 的原始來源（LINE、表單、紙本…）貼進去：A 欄姓名、B 欄 Email。
+   第二次按：逐人比對「會員主檔」的 Email 是否和原始一樣，不一樣、少了、多了、可能貼錯行的，都列在「Email比對結果」。 */
+function Email對照比對() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), M = ss.getSheetByName("會員主檔");
+  if (!M) { ui.alert("找不到「會員主檔」。"); return; }
+  var O = ss.getSheetByName("Email原始");
+  if (!O) {
+    O = ss.insertSheet("Email原始");
+    O.getRange(1, 1, 1, 3).setValues([["姓名（照原始來源）", "Email（照原始來源）", "備註（選填）"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+    O.getRange("A:C").setNumberFormat("@"); O.setFrozenRows(1); O.setColumnWidth(1, 150); O.setColumnWidth(2, 260); O.setColumnWidth(3, 200);
+    ss.setActiveSheet(O);
+    ui.alert("已建立「Email原始」分頁。\n\n請把你當初登記 Email 的『原始來源』（LINE 訊息、表單、紙本抄下來的都可以）整理成兩欄貼進去：\nA 欄＝姓名、B 欄＝Email，從第 2 列開始。\n\n⚠ 請從原始來源貼，不要從會員主檔複製，否則比不出錯。\n貼好後，再按一次這個選單，就會逐人比對。\n（比對完請把這個分頁的內容清掉，裡面有個資。）");
+    return;
+  }
+  var ol = O.getLastRow(); if (ol < 2) { ui.alert("「Email原始」是空的。請把原始來源貼進去（A姓名、B Email），再按一次。"); ss.setActiveSheet(O); return; }
+  var norm = function (x) { return String(x == null ? "" : x).replace(/[\s　]/g, ""); };
+  var mo = 會員偏移_(M), ml = M.getLastRow(), mv = ml >= 2 ? M.getRange(2, 1 + mo, ml - 1, 5).getValues() : [];
+  var orig = {}, origList = O.getRange(2, 1, ol - 1, 2).getValues().filter(function (r) { return norm(r[0]) || norm(r[1]); });
+  origList.forEach(function (r) { var n = norm(r[0]); (orig[n] = orig[n] || []).push(String(r[1]).trim()); });
+  var mail2name = {}; mv.forEach(function (r) { var e = String(r[4] == null ? "" : r[4]).trim().toLowerCase(); if (e) (mail2name[e] = mail2name[e] || []).push(norm(r[1])); });
+  var rows = [], ok = 0, bad = 0, seen = {};
+  mv.forEach(function (r) {
+    var id = String(r[0]).trim(), name = norm(r[1]), mail = String(r[4] == null ? "" : r[4]).trim();
+    if (!id || !name || /^範例/.test(id)) return; seen[name] = true;
+    var o = orig[name], res = "", note = "";
+    if (!mail && (!o || !o.some(function (x) { return x; }))) { res = "兩邊都沒有 Email"; }
+    else if (!o) { res = "⚠ 原始名單裡找不到這個人"; note = "姓名可能不同（別名、錯字）或原始名單漏了"; bad++; }
+    else if (!mail) { res = "⚠ 會員主檔沒填，原始有"; note = "原始：" + o.join(" / "); bad++; }
+    else if (o.some(function (x) { return x.toLowerCase() === mail.toLowerCase(); })) { res = "✅ 一致"; ok++; }
+    else {
+      res = "❌ 不一樣"; bad++;
+      var hit = o.map(function (x) { return x.toLowerCase(); }).map(function (x) { return mail2name[x] ? mail2name[x] : null; }).filter(function (x) { return x; });
+      note = "原始：" + o.join(" / ") + (mail2name[o[0].toLowerCase()] && mail2name[o[0].toLowerCase()].indexOf(name) < 0 ? "；而且原始這個信箱在主檔被填給了「" + mail2name[o[0].toLowerCase()].join("、") + "」→ 很可能貼錯行" : "");
+    }
+    if (res !== "✅ 一致" && res !== "兩邊都沒有 Email") rows.push([id, name, mail, res, note]);
+    if (res === "兩邊都沒有 Email") rows.push([id, name, "", res, "這位收據只能下載、用 LINE 傳，不能寄信"]);
+  });
+  var onlyOrig = Object.keys(orig).filter(function (n) { return !seen[n]; });
+  onlyOrig.forEach(function (n) { rows.push(["", n, orig[n].join(" / "), "⚠ 只在原始名單、不在會員主檔", "這個人不是會員，或姓名寫法不同"]); bad++; });
+  var T = ss.getSheetByName("Email比對結果") || ss.insertSheet("Email比對結果"); T.clear();
+  T.getRange(1, 1, 1, 5).setValues([["員編", "姓名", "會員主檔的 Email", "結果", "說明"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF"); T.setFrozenRows(1); [90, 90, 260, 220, 420].forEach(function (w, i) { T.setColumnWidth(i + 1, w); });
+  if (rows.length) T.getRange(2, 1, rows.length, 5).setNumberFormat("@").setValues(rows);
+  ss.setActiveSheet(T);
+  ui.alert("📧 Email 與原始名單比對（只讀）\n\n✅ 一致：" + ok + " 人\n需要看的：" + rows.length + " 筆（不一樣／缺／多／沒 Email）\n\n請看「Email比對結果」分頁，只列有問題的；沒列的就是完全一致。\n\n比完請把「Email原始」分頁清空（含個資）。");
+}
