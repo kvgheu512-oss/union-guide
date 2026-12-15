@@ -133,11 +133,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-15
 
 最近 commits：
+  ca8df3a 自動更新 CLAUDE.md 最近進度（Stop hook）
   8b821e8 自動更新 CLAUDE.md 最近進度（Stop hook）
   5ba7c44 贊助收據可批次開立；試算表新增「產生待開贊助收據清單」（姓名／Email 自動從會員主檔帶入） 版本 2026121508
   cbe8d90 自動更新 CLAUDE.md 最近進度（Stop hook）
   8b52cc7 自動更新 CLAUDE.md 最近進度（Stop hook）
-  bd698e6 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
