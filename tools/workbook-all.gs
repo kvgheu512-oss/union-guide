@@ -1757,12 +1757,45 @@ function 清除一次性分頁() {
   ui.alert("✅ 已刪除 " + done.length + " 個分頁：\n" + done.join("、"));
 }
 
+/* ═══ 待開贊助收據清單（12/15）═══
+   公職轉贊助的錢記在「收支日記簿」（憑證編號 贊助-對帳現金-員編／贊助-對帳1207-員編），不在「繳費明細」。
+   這個功能把它們整理成「待開贊助收據」分頁（姓名、Email 從會員主檔帶出），
+   複製 A～G 欄（含抬頭）貼到網站收據頁「批次」的綠色框，就會變成「贊助收據」列（編號 贊115-001 起）。 */
+function 產生待開贊助收據清單() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), J = ss.getSheetByName("收支日記簿"), M = ss.getSheetByName("會員主檔");
+  if (!J || !M) { ui.alert("找不到「收支日記簿」或「會員主檔」分頁。"); return; }
+  var ml = M.getLastRow(), mo = 會員偏移_(M), info = {};
+  (ml >= 2 ? M.getRange(2, 1 + mo, ml - 1, 5).getValues() : []).forEach(function (r) { var id = String(r[0]).trim(); if (id) info[id] = { name: String(r[1]).trim(), email: String(r[4]).trim() }; });
+  var jl = J.getLastRow(), jv = jl >= 2 ? J.getRange(2, 1, jl - 1, 19).getValues() : [], out = [], total = 0;
+  jv.forEach(function (r) {
+    var k = String(r[10]).trim(), m = k.match(/^贊助-(.+)-([^-]+)$/); if (!m) return;
+    var amt = Number(r[6]) || 0; if (amt <= 0) return;
+    var id = m[2], who = info[id] || { name: "", email: "" }, code = k.replace(/^贊助-/, "");
+    var method = /現金/.test(code) ? "現金" : "郵局轉帳", warn = [];
+    if (!who.name) warn.push("會員主檔找不到員編 " + id); if (!who.email) warn.push("沒有 Email");
+    out.push([who.name, who.email, "贊助", amt, method, code, "贊助款（非會費）", id, warn.join("；")]);
+    total += amt;
+  });
+  var T = ss.getSheetByName("待開贊助收據") || ss.insertSheet("待開贊助收據"); T.clear();
+  var hd = ["姓名", "Email", "類別", "金額", "繳費方式", "入帳核對碼", "收據備註", "員編", "提醒"];
+  T.getRange(1, 1, 1, hd.length).setValues([hd]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF"); T.setFrozenRows(1);
+  [90, 200, 60, 80, 90, 160, 160, 90, 260].forEach(function (w, i) { T.setColumnWidth(i + 1, w); });
+  if (!out.length) { ui.alert("收支日記簿裡沒有「贊助-…」的入帳（要先套用對帳解析，公職才會轉贊助）。"); return; }
+  T.getRange(2, 1, out.length, hd.length).setNumberFormat("@").setValues(out); T.getRange(2, 4, out.length, 1).setNumberFormat("0");
+  T.getRange("K1:L2").setValues([["", "張數"], ["", out.length]]); T.getRange("K2:L2").setFontWeight("bold"); T.getRange("M1:M2").setValues([["合計"], [total]]).setFontWeight("bold"); T.getRange("M2").setNumberFormat("#,##0");
+  ss.setActiveSheet(T);
+  var noMail = out.filter(function (x) { return !x[1]; }).length, noName = out.filter(function (x) { return !x[0]; }).length;
+  ui.alert("✅ 「待開贊助收據」已產生 " + out.length + " 張，合計 " + total.toLocaleString() + " 元。\n" + (noName ? "⚠ 有 " + noName + " 筆找不到姓名（看 I 欄）。\n" : "") + (noMail ? "⚠ 有 " + noMail + " 筆沒有 Email（到「會員主檔」補，再重新產生；沒有 Email 的用 LINE 傳圖片）。\n" : "") +
+    "\n下一步：\n1. 複製 A1 到 G" + (out.length + 1) + "（含抬頭列）\n2. 到網站收據頁「⑤ 批次開立收據」，貼進綠色框，按「① 轉成下方表格」\n3. 看藍色框的「共 N 列、合計」，要等於上面的張數、合計\n4. 沒問題再按「批次產生收據」\n（贊助收據編號是 贊115-001 起，和會費收據分開）");
+}
+
 /* ═══════════ 以下是小幫手側邊視窗 ═══════════ */
 
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026121506";
+var 程式版本_ = "2026121508";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -1785,6 +1818,7 @@ function onOpen() {
     .addItem("📧 檢查會員 Email（開收據前）", "Email檢查")
     .addItem("📧 Email 與原始名單比對（防貼錯）", "Email對照比對")
     .addItem("🧾 產生待開收據清單", "產生待開收據清單")
+    .addItem("🎗 產生待開贊助收據清單（公職）", "產生待開贊助收據清單")
     .addItem("📝 收據編號回填", "收據編號回填")
     .addItem("📥 從「暫存」匯入繳費（●★8~12）", "匯入舊表繳費")
     .addItem("📋 建立「未入會名單」（招募用）", "建立未入會名單")

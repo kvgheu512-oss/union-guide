@@ -157,7 +157,7 @@
       <div class="note" style="margin:4px 0">範例（每人一行，逗號或 Tab 分開，格式不對會告訴你哪一行錯）：<br>
       <code>姓名，Email，含或不含入會費，月數，繳費方式，入帳核對碼</code><br>
       <code>王小明，wang@gmail.com，含，12，郵局轉帳，1128-12345</code><br>
-      中間三欄可省略（預設：含、12 個月、郵局轉帳），但<b>最後一欄「入帳核對碼」必填</b>。可直接從 Google 試算表複製貼上。</div>
+      中間三欄可省略（預設：含、12 個月、郵局轉帳），但<b>最後一欄「入帳核對碼」必填</b>。<br>🎗 贊助收據：第3欄寫「贊助」、第4欄寫金額，例：<code>某某，a@gmail.com，贊助，2000，郵局轉帳，對帳1207-1234</code>（編號 贊115-001 起，與會費收據分開）。可直接從 Google 試算表複製貼上。</div>
       <textarea id="bList" rows="5" placeholder="在這裡貼上整份名單" style="width:100%;font-size:14px;box-sizing:border-box"></textarea>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
         <button type="button" class="btn" id="bConv">① 轉成下方表格（先檢查）</button>
@@ -641,7 +641,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     return true;
   }
   function mailBody(){ var amt=+$("amt").value||0;
-    return "您好：\n\n感謝您加入"+orgName()+"。附上您的電子收據（收據編號 "+$("no").value.trim()+"，金額 NT$ "+amt.toLocaleString("en-US")+"），請見附件圖片。\n※ 本收據一經寄發，如有遺失，恕不補發，請妥善保存。\n※ 本信由工會官方信箱寄出；工會不會以 Email 要求您另外匯款或提供個資，如有疑問請直接與工會幹部聯絡。\n如有任何疑問，歡迎直接回覆這封信。\n\n"+orgName(); }
+    return "您好：\n\n"+(SPON()?"感謝您對"+orgName()+"的支持與贊助。":"感謝您加入"+orgName()+"。")+"附上您的電子收據（收據編號 "+$("no").value.trim()+"，金額 NT$ "+amt.toLocaleString("en-US")+"），請見附件圖片。\n※ 本收據一經寄發，如有遺失，恕不補發，請妥善保存。\n※ 本信由工會官方信箱寄出；工會不會以 Email 要求您另外匯款或提供個資，如有疑問請直接與工會幹部聯絡。\n如有任何疑問，歡迎直接回覆這封信。\n\n"+orgName(); }
   $("mailbtn").addEventListener("click",function(){
     if(!lastCanvas) return; var to=$("mail").value.trim();
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)){ alert("請先在上面填會員的 Email（格式要正確）。"); $("mail").focus(); return; }
@@ -668,26 +668,27 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     var el=document.createElement("div"); el.className="brow";
     el.innerHTML='<input class="n" placeholder="姓名" autocomplete="off"><input class="m" type="email" placeholder="Email（沒有就留空）" autocomplete="off"><input class="rf" placeholder="入帳核對碼（必填）例：1128-12345" autocomplete="off">'+
       '<div class="qs">'+["@gmail.com","@yahoo.com.tw","@hotmail.com","@outlook.com"].map(function(s){return '<button type="button" class="qb" data-s="'+s+'">'+s+'</button>';}).join("")+'</div>'+
-      '<div class="r2"><select class="f"><option value="1">入會費：含</option><option value="8">入會費：含（8折）</option><option value="9">入會費：含（9折）</option><option value="0">入會費：不含</option></select>'+
+      '<div class="r2"><select class="f"><option value="1">入會費：含</option><option value="8">入會費：含（8折）</option><option value="9">入會費：含（9折）</option><option value="0">入會費：不含</option><option value="S">贊助收據（非會費）：月數欄填金額</option></select>'+
       '<input class="o" type="number" min="0" max="36" placeholder="月數"><select class="d"><option>郵局轉帳</option><option>無摺存款</option><option>現金</option></select>'+
       '<button type="button" class="del" title="刪除這列">✕</button></div><input class="rm" placeholder="收據備註（選填，例：含116年度會費12個月）" autocomplete="off"><div class="amt"></div>';
     el.querySelector(".n").value=d.name||""; el.querySelector(".m").value=d.mail||""; el.querySelector(".rf").value=d.ref||""; el.querySelector(".rm").value=d.note||"";
-    el.querySelector(".f").value=(d.fee===false||d.fee==="0")?"0":(d.disc==8||d.disc==="8"?"8":(d.disc==9||d.disc==="9"?"9":"1"));
-    el.querySelector(".o").value=(d.mo===undefined||d.mo==="")?12:d.mo;
+    el.querySelector(".f").value=d.spon?"S":(d.fee===false||d.fee==="0")?"0":(d.disc==8||d.disc==="8"?"8":(d.disc==9||d.disc==="9"?"9":"1"));
+    el.querySelector(".o").value=(d.mo===undefined||d.mo==="")?(d.spon?"":12):d.mo;
     el.querySelector(".d").value=d.method||"郵局轉帳";
     return el;
   }
   function rowData(el){
     return {name:el.querySelector(".n").value.trim(),mail:el.querySelector(".m").value.trim(),
-      note:el.querySelector(".rm").value.trim(),ref:el.querySelector(".rf").value.trim(),fee:el.querySelector(".f").value!=="0",disc:(el.querySelector(".f").value==="8"?8:(el.querySelector(".f").value==="9"?9:0)),moS:el.querySelector(".o").value.trim(),method:el.querySelector(".d").value};
+      note:el.querySelector(".rm").value.trim(),ref:el.querySelector(".rf").value.trim(),spon:el.querySelector(".f").value==="S",fee:(el.querySelector(".f").value!=="0"&&el.querySelector(".f").value!=="S"),disc:(el.querySelector(".f").value==="8"?8:(el.querySelector(".f").value==="9"?9:0)),moS:el.querySelector(".o").value.trim(),method:el.querySelector(".d").value};
   }
   function updSum(){
     var el=$("bSum"); if(!el) return; var n=0,t=0;
-    [].forEach.call(document.querySelectorAll("#bRows .brow"),function(r){ var d=rowData(r); if(!d.name&&!d.mail) return; var mo=d.moS===""?12:parseInt(d.moS,10); if(isNaN(mo)||mo<0) return; var fe=d.fee?(d.disc?Math.round(1250*d.disc/10):1250):0; n++; t+=fe+mo*250; });
+    [].forEach.call(document.querySelectorAll("#bRows .brow"),function(r){ var d=rowData(r); if(!d.name&&!d.mail) return; if(d.spon){ var sa=parseInt(d.moS,10); if(isNaN(sa)||sa<=0) return; n++; t+=sa; return; } var mo=d.moS===""?12:parseInt(d.moS,10); if(isNaN(mo)||mo<0) return; var fe=d.fee?(d.disc?Math.round(1250*d.disc/10):1250):0; n++; t+=fe+mo*250; });
     el.innerHTML=n?("📊 共 <b>"+n+"</b> 列，應收合計 <b>NT$ "+t.toLocaleString()+"</b><br><span style=\"font-size:12.5px\">拿這兩個數字對試算表「待開收據」分頁右邊的「張數」「合計」就好，不用一列一列對。</span>"):"📊 還沒有資料";
   }
   function rowAmt(el){
     var d=rowData(el), mo=d.moS===""?12:parseInt(d.moS,10), a=el.querySelector(".amt");
+    if(d.spon){ var sa=parseInt(d.moS,10); a.textContent=(isNaN(sa)||sa<=0)?"贊助收據：請在「月數」欄填贊助金額（元）":"贊助收據 NT$"+sa.toLocaleString()+"（非會費，編號贊開頭）"; return; }
     if(isNaN(mo)||mo<0){a.textContent="";return;}
     var fe=d.fee?(d.disc?Math.round(1250*d.disc/10):1250):0, s=fe+mo*250; a.textContent="應收 NT$"+s.toLocaleString()+"（"+(d.fee?"入會費"+fe.toLocaleString()+(d.disc?"（"+d.disc+"折）":"")+"＋":"")+mo+"個月×250）";
   }
@@ -703,13 +704,14 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     lines.forEach(function(line){
       var c=line.split(/\t|,|，/).map(function(x){return x.trim();});
       if(/^姓名/.test(c[0])) return;
-      var fee=!(/^(不含|否|n|no|0)$/i.test(c[2]||"")), dsc=/8\s*折/.test(c[2]||"")?8:(/9\s*折/.test(c[2]||"")?9:0);
-      var mo=(c[3]===undefined||c[3]==="")?12:c[3];
-      var d={name:c[0]||"",mail:c[1]||"",fee:fee,disc:fee?dsc:0,mo:mo,method:c[4]||"郵局轉帳",ref:c[5]||"",note:c[6]||""};
+      var isS=/贊助/.test(c[2]||"");
+      var fee=!isS&&!(/^(不含|否|n|no|0)$/i.test(c[2]||"")), dsc=/8\s*折/.test(c[2]||"")?8:(/9\s*折/.test(c[2]||"")?9:0);
+      var mo=(c[3]===undefined||c[3]==="")?(isS?"":12):String(c[3]).replace(/[,，元]/g,"");
+      var d={spon:isS,name:c[0]||"",mail:c[1]||"",fee:fee,disc:fee?dsc:0,mo:mo,method:c[4]||"郵局轉帳",ref:c[5]||"",note:c[6]||""};
       if(["郵局轉帳","無摺存款","現金"].indexOf(d.method)<0) d.method="郵局轉帳";
       var el;
       if(startEl && !added.length){ el=startEl; el.querySelector(".n").value=d.name; el.querySelector(".m").value=d.mail; el.querySelector(".rf").value=d.ref; el.querySelector(".rm").value=d.note||"";
-        el.querySelector(".f").value=d.fee?(d.disc===8?"8":(d.disc===9?"9":"1")):"0"; el.querySelector(".o").value=d.mo; el.querySelector(".d").value=d.method; rowAmt(el); }
+        el.querySelector(".f").value=d.spon?"S":(d.fee?(d.disc===8?"8":(d.disc===9?"9":"1")):"0"); el.querySelector(".o").value=d.mo; el.querySelector(".d").value=d.method; rowAmt(el); }
       else el=addRow(d);
       added.push(el);
     });
@@ -754,6 +756,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(!d.name) return "沒有姓名";
     if(!d.ref) return "沒有入帳核對碼";
     if(d.mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.mail)) return "Email 格式不對「"+d.mail+"」";
+    if(d.spon){ var sa0=parseInt(d.moS,10); if(isNaN(sa0)||sa0<=0) return "贊助收據的金額要大於 0（填在「月數」欄）"; return ""; }
     var mo=d.moS===""?12:parseInt(d.moS,10);
     if(isNaN(mo)||mo<0||mo>36) return "月數要是 0～36 的數字";
     if(!d.fee && mo===0) return "入會費不含、月數又是 0，沒有任何收費項目";
@@ -770,6 +773,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       if(!d.name){ bad("沒有姓名"); return; }
       if(!d.ref){ bad("沒有入帳核對碼"); return; }
       if(d.mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.mail)){ bad("Email 格式不對「"+d.mail+"」"); return; }
+      if(d.spon){ var sa=parseInt(d.moS,10); if(isNaN(sa)||sa<=0){ bad("贊助收據的金額要大於 0（填在「月數」欄）"); return; } rows.push({name:d.name,mail:d.mail,spon:true,amt:sa,fee:false,disc:0,mo:0,method:d.method,ref:d.ref,note:d.note}); return; }
       var mo=d.moS===""?12:parseInt(d.moS,10);
       if(isNaN(mo)||mo<0||mo>36){ bad("月數要是 0～36 的數字"); return; }
       if(!d.fee && mo===0){ bad("入會費不含、月數又是 0，沒有任何收費項目"); return; }
@@ -801,7 +805,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     Array.prototype.forEach.call($("bOut").querySelectorAll("button[data-i]"),function(b){ b.addEventListener("click",function(){ var r=BATCH[+b.getAttribute("data-i")]; var a=document.createElement("a"); a.href=r.url; a.download="收據_"+r.no+"_"+r.name+".png"; document.body.appendChild(a); a.click(); a.remove(); }); });
   }
   $("bGen").addEventListener("click",async function(){
-    if(SPON()){ alert("目前勾選了「贊助收據」。批次區是開『會費收據』用的，請先到上方「① 填寫收據內容」把「贊助收據」取消勾選，再用批次。"); return; }
+    if(SPON()){ alert("目前勾選了「贊助收據」。批次區請先到上方「① 填寫收據內容」把「贊助收據」取消勾選。批次裡的贊助收據，是在每一列的下拉選單選「贊助收據（非會費）」。"); return; }
     if(!$("date").value) $("date").value=today();   // 日期欄空白會印出「—」，一律補今天（批次共用上方表單的日期欄）
     var ps=parseBatch();
     if(ps.errs.length){ $("bStat").style.cssText="background:#FDECEA;color:#C0392B"; $("bStat").innerHTML="⚠️ 名單有問題，請修正後再按：<br>"+ps.errs.map(esc).join("<br>"); return; }
@@ -819,6 +823,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       var br=refRec(rr.ref);
       if(br){ if(nameKey(br.name)!==nameKey(rr.name)){ blocked.push(rr.name+"（核對碼已用在 "+br.name+" "+br.no+"）"); continue; }
         rr.resend=br; if(!br.f) noSnap.push(rr.name+"（"+br.no+"）"); nRe++; continue; }
+      if(rr.spon){ rr.nth=1; continue; }
       var ms=findMember(rr.name,rr.mail,rcYear()), yrs=feeYears(rr.note);
       if(ms && ovlRecs(ms.recs,yrs).length && (ms.exact||askSame(rr.name,ms.rec))){
         var ramt=(rr.fee?FEE:0)+rr.mo*MONTHLY, sus=suspects(ms.recs,ramt);
@@ -835,12 +840,21 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     try{
     for(var i=0;i<todoRows.length;i++){
       var r=todoRows[i]; $("bStat").textContent="產生中… "+(i+1)+" / "+todoRows.length+"（"+r.name+"）";
+      $("spon").checked=false; sponUI();
       if(r.resend){
         var rec=r.resend, _d0=$("date").value; setForm(rec.f); if(r.mail) $("mail").value=r.mail; $("no").value=rec.no; issuedNo=rec.no; RESEND=rocDate(todayIso()); NTH=rec.nth||1; CODE=rec.code||"";
         var cvr=await draw(); RESEND=""; NTH=1; CODE=""; $("date").value=_d0; var blobr=await toBlob(cvr), urlr=URL.createObjectURL(blobr), b64r=cvr.toDataURL("image/png").split(",")[1];
         BATCH.push({no:rec.no,name:r.name,mail:r.mail||rec.f.mail||"",amt:+rec.f.amt||0,method:rec.f.method,blob:blobr,url:urlr,b64:b64r,sent:"",resend:true});
         addLog({resend:true,no:rec.no,date:rec.f.date||"",name:r.name,amt:+rec.f.amt||0,method:rec.f.method,ts:new Date().toLocaleString("zh-TW")});
-        continue; }
+        $("spon").checked=false; sponUI(); continue; }
+      if(r.spon){
+        $("spon").checked=true; sponUI(); $("name").value=r.name; $("mail").value=r.mail; $("method").value=r.method; $("remark").value=r.note||""; $("agent").value=""; $("ref").value=r.ref; $("amt").value=r.amt;
+        issuedNo=""; var sno=sponsorNo(); $("no").value=sno; issuedNo=sno;
+        if(noUsed(sno)){ alert("編號 "+sno+" 已經開過了，為避免重號已停止。請到「對帳查詢」檢查。"); $("spon").checked=false; sponUI(); break; }
+        NTH=1; CODE=""; var cvs=await draw(); var blobs=await toBlob(cvs), urls=URL.createObjectURL(blobs), b64s=cvs.toDataURL("image/png").split(",")[1];
+        BATCH.push({no:sno,name:r.name,mail:r.mail,amt:r.amt,method:r.method,blob:blobs,url:urls,b64:b64s,sent:"",spon:true});
+        addLog({no:sno,date:$("date").value,name:r.name,mail:r.mail,ref:r.ref,nth:1,code:"",f:snap(),amt:r.amt,method:r.method,ts:new Date().toLocaleString("zh-TW")});
+        $("spon").checked=false; sponUI(); issuedNo=""; continue; }
       $("name").value=r.name; $("mail").value=r.mail; $("fee").checked=r.fee; $("dues").checked=r.mo>0; $("months").value=r.mo||12; $("period").value=""; $("method").value=r.method; $("disc").checked=!!(r.fee&&r.disc); if(r.fee&&r.disc){ $("discRate").value=r.disc; $("discName").value=(r.disc===8?"成立大會填單入會費優惠":"入會費優惠"); } $("remark").value=r.note||""; $("agent").value=""; $("ref").value=r.ref; calc();
       var no=await batchNo(noYear(r.note)); if(no===null){ break; }
       if(noUsed(no)){ alert("編號 "+no+" 已經開過了，為避免重號已停止。請到「對帳查詢」檢查。"); break; }
@@ -887,7 +901,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     for(var i=0;i<todo.length;i++){
       var r=todo[i]; $("bStat").style.cssText=""; $("bStat").textContent="寄信中… "+(i+1)+" / "+todo.length+"（"+r.name+"）";
       var payload={token:tok,to:r.mail,subject:"【"+orgName()+"】電子收據 "+r.no+(r.resend?"（補寄）":""),
-        body:"您好：\n\n感謝您加入"+orgName()+"。附上您的電子收據（收據編號 "+r.no+"，金額 NT$ "+r.amt.toLocaleString("en-US")+"），請見附件圖片。\n※ 本收據一經寄發，如有遺失，恕不補發，請妥善保存。\n※ 本信由工會官方信箱寄出；工會不會以 Email 要求您另外匯款或提供個資，如有疑問請直接與工會幹部聯絡。\n如有任何疑問，歡迎直接回覆這封信。\n\n"+orgName(),
+        body:"您好：\n\n"+(r.spon?"感謝您對"+orgName()+"的支持與贊助。":"感謝您加入"+orgName()+"。")+"附上您的電子收據（收據編號 "+r.no+"，金額 NT$ "+r.amt.toLocaleString("en-US")+"），請見附件圖片。\n※ 本收據一經寄發，如有遺失，恕不補發，請妥善保存。\n※ 本信由工會官方信箱寄出；工會不會以 Email 要求您另外匯款或提供個資，如有疑問請直接與工會幹部聯絡。\n如有任何疑問，歡迎直接回覆這封信。\n\n"+orgName(),
         filename:"收據_"+r.no+"_"+r.name+".png",png:r.b64,no:r.no,name:r.name};
       r.t0=hms(); r.t1=""; r.sent="pending"; renderBatch();
       var resp=null, txt="", t0=Date.now(), ac=new AbortController(), base="寄信中… "+(i+1)+" / "+todo.length+"（"+r.name+"）";
