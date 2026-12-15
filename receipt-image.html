@@ -124,7 +124,8 @@
     <h2>④ 已開收據紀錄（只存在這支手機）</h2>
     <div id="logList" style="font-size:13.5px;line-height:1.8"></div>
     <div class="btns"><button class="btn o" id="logCsv" type="button" style="margin-top:.6rem">⬇ 匯出紀錄（CSV）</button>
-      <button class="btn o" id="logReset" type="button" style="margin-top:.6rem;color:#C0392B;border-color:#C0392B">🧹 清除測試紀錄，編號從 001 重來</button></div>
+      <button class="btn o" id="logReset" type="button" style="margin-top:.6rem;color:#C0392B;border-color:#C0392B">🧹 清除測試紀錄，編號從 001 重來</button>
+      <button class="btn o" id="logResetSpon" type="button" style="margin-top:.6rem;color:#7A3FB0;border-color:#7A3FB0">🎗 只刪「贊助收據」紀錄（會費收據不動）</button></div>
     <div class="note">斷網時照常可以開收據、存圖；紀錄會留在這裡，方便事後對帳、補寄。</div>
   </div>
 
@@ -566,6 +567,12 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(!confirm("再確認一次：真的要清空並從 001 重來？")) return;
     try{ localStorage.removeItem(LKEY); localStorage.removeItem(NOKEY); localStorage.removeItem(BKEY); }catch(e){}
     alert("已清除。頁面會重新載入，下一張收據編號會是 "+ystr(new Date().getFullYear()-1911)+"-001。"); location.reload(); });
+  $("logResetSpon").addEventListener("click",function(){
+    var a=getLog(), sp=a.filter(function(r){ return /^贊/.test(r.no||""); });
+    if(!sp.length){ alert("目前沒有贊助收據紀錄。"); return; }
+    if(!confirm("要刪除 "+sp.length+" 筆「贊助收據」紀錄（"+sp.map(function(r){return r.no;}).join("、")+"）嗎？\n\n✅ 會費收據（115-、116-…）完全不動。\n✅ 贊助收據編號會從「贊"+ystr(DEMO?0:rcYear())+"-001」重新開始。\n⚠️ 只適合『這幾張還沒寄出、要重做』時用；已寄給對方的不要刪。\n\n（建議先按「匯出紀錄（CSV）」留底。）")) return;
+    saveLogSafe(a.filter(function(r){ return !/^贊/.test(r.no||""); })); renderLog(); renderRec();
+    alert("已刪除 "+sp.length+" 筆贊助收據紀錄。現在可以重新批次產生。"); });
   renderLog();
 
   function showNext(){ var el=$("bNext"); if(!el) return; if(cloudOn()){ el.value="雲端自動編號"; el.disabled=true; $("bNextSet").disabled=true; return; } var x=nextNo(); el.value=ystr(x.y)+"-"+pad(x.n,3); }
