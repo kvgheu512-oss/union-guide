@@ -404,6 +404,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   var GENBUSY=false, RSBUSY=false;
   $("gen").addEventListener("click",async function(){ if(GENBUSY) return; GENBUSY=true; try{ await genOne(); } finally{ GENBUSY=false; } });
   async function genOne(){
+    if(!$("date").value) $("date").value=today();   // 日期欄空白會印出「—」，一律補今天
     var nm=$("name").value.trim();
     if(!nm){ alert("請先填繳款人姓名"); $("name").focus(); return; }
     var ref=$("ref").value.trim();
@@ -786,6 +787,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     Array.prototype.forEach.call($("bOut").querySelectorAll("button[data-i]"),function(b){ b.addEventListener("click",function(){ var r=BATCH[+b.getAttribute("data-i")]; var a=document.createElement("a"); a.href=r.url; a.download="收據_"+r.no+"_"+r.name+".png"; document.body.appendChild(a); a.click(); a.remove(); }); });
   }
   $("bGen").addEventListener("click",async function(){
+    if(!$("date").value) $("date").value=today();   // 日期欄空白會印出「—」，一律補今天（批次共用上方表單的日期欄）
     var ps=parseBatch();
     if(ps.errs.length){ $("bStat").style.cssText="background:#FDECEA;color:#C0392B"; $("bStat").innerHTML="⚠️ 名單有問題，請修正後再按：<br>"+ps.errs.map(esc).join("<br>"); return; }
     if(!ps.rows.length){ alert("請先填入至少一位會員（姓名）。"); return; }
