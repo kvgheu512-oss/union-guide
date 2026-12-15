@@ -64,22 +64,31 @@ function getSheet() {
   return sh;
 }
 
-// 依序列（prep/main）算「下一個」序號：試算表裡該序列已有幾筆紀錄＋起始值 SEED
-function computeSeq(props, series) {
+// 依序列（prep/main/rcpt）算「下一個」序號：試算表裡該序列已有幾筆紀錄＋起始值 SEED
+// 收據（rcpt）有給 year 時「每個年度各自一條」：只算編號以「年度-」開頭的紀錄（116 年度從 116-001 起算）
+function computeSeq(props, series, year) {
   var sh = getSheet();
   var last = sh.getLastRow();
-  var count = 0;
+  var count = 0, perYear = (series === "rcpt" && year);
   if (last > 1) {
-    var vals = sh.getRange(2, 4, last - 1, 1).getValues(); // D欄=序列
-    for (var i = 0; i < vals.length; i++) if (vals[i][0] === series) count++;
+    var vals = sh.getRange(2, 1, last - 1, 4).getValues(); // A欄=文號、D欄=序列
+    for (var i = 0; i < vals.length; i++) {
+      if (vals[i][3] !== series) continue;
+      if (perYear && String(vals[i][0]).indexOf(year + "-") !== 0) continue;
+      count++;
+    }
   }
   var seedKey = series === "prep" ? "SEED_PREP" : (series === "rcpt" ? "SEED_RCPT" : "SEED_MAIN");
   var seed = parseInt(props.getProperty(seedKey), 10) || 1;
+  if (perYear) {   // 起始值：該年度有自己的 SEED_RCPT_年度 就用；否則只有「該年度已經有紀錄」才沿用 SEED_RCPT（新年度從 1 起算）
+    var ys = parseInt(props.getProperty("SEED_RCPT_" + year), 10);
+    seed = ys || (count > 0 ? seed : 1);
+  }
   return seed + count;
 }
 
 function doPeek(props) {
-  return { ok: true, seqPrep: computeSeq(props, "prep"), seqMain: computeSeq(props, "main"), seqRcpt: computeSeq(props, "rcpt") };
+  return { ok: true, seqPrep: computeSeq(props, "prep"), seqMain: computeSeq(props, "main"), seqRcpt: computeSeq(props, "rcpt"), perYear: true };
 }
 
 function doNext(props, p) {
@@ -91,7 +100,7 @@ function doNext(props, p) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000); // 最多等10秒，避免兩人同時取號時算錯
   try {
-    var seq = computeSeq(props, series);
+    var seq = computeSeq(props, series, year);
     var n = String(seq); while (n.length < 3) n = "0" + n;
     var no = (series === "rcpt") ? (year + "-" + n) : (word + "字第" + year + n + "號");   // 收據編號：115-001
     var date = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd");

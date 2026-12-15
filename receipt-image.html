@@ -146,7 +146,7 @@
 
   <div class="card" id="batchCard">
     <h2>⑤ 批次開立收據＋批次寄信</h2>
-    <div class="note" style="margin-top:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap">下一張新收據編號：<input id="bNext" style="width:9em;padding:6px"> <button type="button" class="btn o" id="bNextSet" style="width:auto;padding:6px 12px;margin:0">修改</button></div>
+    <div class="note" style="margin-top:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap">下一張新收據編號：<input id="bNext" style="width:9em;padding:6px"> <button type="button" class="btn o" id="bNextSet" style="width:auto;padding:6px 12px;margin:0">修改</button> <span style="font-size:12.5px;color:#556">（編號依「費用年度」：備註寫 116 年度的收據用 116-001 起算，115 年度用 115-，各自一條號碼）</span></div>
     <div class="note" style="margin-top:0">一次貼上整份名單，自動幫每個人開一張收據（編號自動往下排、蓋上你這支手機的印章），再一次寄給大家。收據圖片與名單只在這支手機和你自己的 Gmail 之間傳送。</div>
     <div style="border:2px solid #2a6;border-radius:10px;padding:10px;margin:8px 0;background:#f3fff7">
       <b>🚀 一次貼上整份名單（最快）</b>
@@ -229,9 +229,15 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(o.fullName||o.taxId){ try{ localStorage.setItem(OKEY,JSON.stringify(r)); }catch(e){} }
     return r; }
   function orgName(){ return orgInfo().fullName; }
-  function nextNo(){ var y=DEMO?0:new Date().getFullYear()-1911, n=0; try{ var s=JSON.parse(localStorage.getItem(NOKEY)||"{}"); if(s.y===y) n=s.n||0; }catch(e){} var m=n+1; while(noUsed(y+"-"+pad(m,3))) m++; return {y:y,n:m}; }
-  function fillNo(){ var x=nextNo(); $("no").value=ystr(x.y)+"-"+pad(x.n,3); }
-  function bumpNo(){ var m=/^(\d+)-(\d+)$/.exec($("no").value.trim()); if(!m) return; try{ localStorage.setItem(NOKEY,JSON.stringify({y:+m[1],n:+m[2]})); }catch(e){} }
+  // 收據編號依「費用年度」排：116 年度的收據用 116-001、116-002…；115 年度的用 115-xxx。每個年度各自一條計數（存成 {"115":n,"116":n}；舊格式 {y,n} 自動相容）
+  function noMap(){ var o={}; try{ var s=JSON.parse(localStorage.getItem(NOKEY)||"{}"); if(s&&s.y!==undefined&&s.n!==undefined) o[String(s.y)]=s.n; else if(s&&s.m) o=s.m; }catch(e){} return o; }
+  function noSave(o){ try{ localStorage.setItem(NOKEY,JSON.stringify({m:o})); }catch(e){} }
+  function curRoc(){ return DEMO?0:new Date().getFullYear()-1911; }
+  function nextNo(yy){ var y=(yy===undefined||yy===null)?curRoc():(DEMO?0:yy), n=noMap()[String(y)]||0, m=n+1; while(noUsed(y+"-"+pad(m,3))) m++; return {y:y,n:m}; }
+  function fillNo(yy){ var x=nextNo(yy); $("no").value=ystr(x.y)+"-"+pad(x.n,3); }
+  function bumpNo(){ var m=/^(\d+)-(\d+)$/.exec($("no").value.trim()); if(!m) return; var o=noMap(); o[String(+m[1])]=Math.max(o[String(+m[1])]||0,+m[2]); noSave(o); }
+  // 這張收據該用哪一年的編號：備註只有一個費用年度＝用那一年；沒寫年度＝用今年
+  function noYear(note){ if(DEMO) return 0; var ys=feeYears(note).filter(function(v,i,a){ return a.indexOf(v)===i; }); return ys.length===1?ys[0]:curRoc(); }
   function discount(){   // 優惠只能打在入會費上；回傳 {disc, name}，沒套用時 disc=0
     if(!$("disc").checked || !$("fee").checked) return {disc:0,name:""};
     var v=+$("discRate").value||10, r=v<=10?v/10:v/100; if(r<=0||r>1) r=1;
@@ -458,7 +464,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   var issuedNo="", DKEY="ebn_rcpt_dev_v1", OFFKEY="ebn_rcpt_off_v1";
   function cloudOn(){ if(DEMO) return false; try{ return !!(window.EBNOrg&&EBNOrg.quhao&&EBNOrg.quhao.rcptEnabled()); }catch(e){ return false; } }
   function devTag(){ var d=""; try{ d=localStorage.getItem(DKEY)||""; if(!d){ d=Math.random().toString(36).slice(2,5).toUpperCase(); localStorage.setItem(DKEY,d); } }catch(e){ d="X"+Math.floor(Math.random()*9); } return d; }
-  function offNo(){ var y=new Date().getFullYear()-1911, n=0; try{ var s=JSON.parse(localStorage.getItem(OFFKEY)||"{}"); if(s.y===y) n=s.n||0; n++; localStorage.setItem(OFFKEY,JSON.stringify({y:y,n:n})); }catch(e){ n=Math.floor(Math.random()*900)+100; } return y+"-OFF-"+devTag()+"-"+pad(n,3); }
+  function offNo(yy){ var y=(yy===undefined||yy===null)?new Date().getFullYear()-1911:yy, n=0; try{ var s=JSON.parse(localStorage.getItem(OFFKEY)||"{}"); n=s.n||0; n++; localStorage.setItem(OFFKEY,JSON.stringify({y:y,n:n})); }catch(e){ n=Math.floor(Math.random()*900)+100; } return y+"-OFF-"+devTag()+"-"+pad(n,3); }
   function noStatus(){ var el=$("noStat"); if(!el) return;
     if(DEMO){ el.style.background="#EAF1FF"; el.style.color="#1A3A6B"; el.innerHTML="🧪 <b>示範模式</b>：編號是「000-001」開頭的練習號碼，不會用掉正式編號。"; return; }
     if(cloudOn()){ el.style.background="#EAF6EE"; el.style.color="#0F5C36"; el.innerHTML="☁️ <b>雲端共用編號已啟用</b>：手機和電腦都在同一組號碼上累加，不會撞號。編號在按「產生收據圖片」時自動取得。"; }
@@ -466,13 +472,14 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
     if(cloudOn() && !issuedNo){ $("no").value=""; $("no").placeholder="按「產生」時自動取號"; } }
   async function ensureNo(){
     if(issuedNo && $("no").value.trim()===issuedNo) return true;      // 同一張收據重新產生，沿用原編號，不重複取號
-    if(!cloudOn()){ if(!$("no").value.trim()) fillNo(); issuedNo=$("no").value.trim(); return true; }
-    var y=new Date().getFullYear()-1911, amt=+$("amt").value||0;
-    try{ var pk=await EBNOrg.quhao.rcptPeek(); if(!pk||pk.seqRcpt==null) throw new Error("雲端取號程式還沒更新到收據版本，為避免佔用公文文號，已停止取號");   // 舊版程式不認得收據序列，會誤拿公文號
+    if(!cloudOn()){ var m0=/^(\d+)-/.exec($("no").value.trim()), y0=noYear($("remark").value); if(!$("no").value.trim() || (m0 && !DEMO && +m0[1]!==y0)) fillNo(y0); issuedNo=$("no").value.trim(); return true; }
+    var y=noYear($("remark").value), amt=+$("amt").value||0;
+    try{ var pk=await EBNOrg.quhao.rcptPeek(); if(!pk||pk.seqRcpt==null) throw new Error("雲端取號程式還沒更新到收據版本，為避免佔用公文文號，已停止取號");
+      if(y!==curRoc() && !pk.perYear) throw new Error("雲端取號程式還是舊版（不會依年度分別從 001 起算）");   // 舊版程式不認得收據序列，會誤拿公文號
       var j=await EBNOrg.quhao.receipt(y,"NT$"+amt+" "+$("method").value); if(!/^\d+-\d{3,}$/.test(j.no||"")) throw new Error("取到的編號格式不對（"+j.no+"）"); $("no").value=j.no; issuedNo=j.no; return true; }
     catch(e){
       if(!confirm("連不上雲端取號（"+(e&&e.message||"網路問題")+"）。\n\n要先用「離線暫號」開這張收據嗎？\n暫號長得像 115-OFF-XXX-001，保證不會跟別人撞號；連上網路後請跟總務對帳補登。")) return false;
-      var n=offNo(); $("no").value=n; issuedNo=n; return true; } }
+      var n=offNo(y); $("no").value=n; issuedNo=n; return true; } }
   $("name").addEventListener("input",function(){ if(issuedNo){ issuedNo=""; if(!cloudOn()) fillNo(); noStatus(); } });   // 換繳款人＝新的一張，下次要取新號
   window.addEventListener("load",noStatus); document.addEventListener("ebnorg:public",noStatus);
 
@@ -548,11 +555,11 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
   function showNext(){ var el=$("bNext"); if(!el) return; if(cloudOn()){ el.value="雲端自動編號"; el.disabled=true; $("bNextSet").disabled=true; return; } var x=nextNo(); el.value=ystr(x.y)+"-"+pad(x.n,3); }
   $("bNextSet").addEventListener("click",function(){
     var v=$("bNext").value.trim(), m=/^(\d+)-(\d{3,})$/.exec(v);
-    if(!m){ alert("編號格式要像 115-001（年度-三位以上數字）。"); showNext(); return; }
+    if(!m){ alert("編號格式要像 115-001 或 116-001（費用年度-三位以上數字）。每個年度各自一條號碼，設哪一年就只動那一年。"); showNext(); return; }
     if(noUsed(v)){ alert("編號 "+v+" 已經開過了，不能使用。"); showNext(); return; }
     var mx=0; firstRecs().forEach(function(r){ var k=/^(\d+)-(\d+)$/.exec(r.no); if(k&&+k[1]===+m[1]) mx=Math.max(mx,+k[2]); });
     if(+m[2]<mx && !confirm("你設的號碼比已經開出的最大號 "+m[1]+"-"+pad(mx,3)+" 還小。\n這樣編號順序會亂，確定要這樣設嗎？")) { showNext(); return; }
-    try{ localStorage.setItem(NOKEY,JSON.stringify({y:+m[1],n:+m[2]-1})); }catch(e){}
+    var om=noMap(); om[String(+m[1])]=+m[2]-1; noSave(om);
     alert("已設定：下一張新收據編號是 "+v); showNext(); });
   function rqMatch(r){
     var k=($("rqKey").value||"").trim(), f=$("rqFrom").value, to=$("rqTo").value, a=$("rqAmt").value;
@@ -751,20 +758,23 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
       var mo=d.moS===""?12:parseInt(d.moS,10);
       if(isNaN(mo)||mo<0||mo>36){ bad("月數要是 0～36 的數字"); return; }
       if(!d.fee && mo===0){ bad("入會費不含、月數又是 0，沒有任何收費項目"); return; }
+      var ysU=feeYears(d.note).filter(function(v,i,a){ return a.indexOf(v)===i; });
+      if(ysU.length>1){ bad("收據備註含多個費用年度（"+ysU.join("、")+"）。每個年度要拆成各自一列（各用不同的入帳核對碼），編號才會依年度排。"); return; }
       rows.push({name:d.name,mail:d.mail,fee:d.fee,disc:d.disc||0,mo:mo,method:d.method,ref:d.ref,note:d.note});
     });
     return {rows:rows,errs:errs};
   }
-  async function batchNo(){
-    if(!cloudOn()){ fillNo(); var v=$("no").value; bumpNo(); issuedNo=v; return v; }
-    var y=new Date().getFullYear()-1911, amt=+$("amt").value||0;
+  async function batchNo(y){
+    if(!cloudOn()){ fillNo(y); var v=$("no").value; bumpNo(); issuedNo=v; return v; }
+    var amt=+$("amt").value||0;
     if(!BATCH_OFF){
       try{ var pk=await EBNOrg.quhao.rcptPeek(); if(!pk||pk.seqRcpt==null) throw new Error("雲端取號程式還沒更新到收據版本");
+        if(y!==curRoc() && !pk.perYear) throw new Error("雲端取號程式還是舊版（不會依年度分別從 001 起算）");
         var j=await EBNOrg.quhao.receipt(y,"NT$"+amt+" "+$("method").value); if(!/^\d+-\d{3,}$/.test(j.no||"")) throw new Error("編號格式不對（"+j.no+"）");
         $("no").value=j.no; issuedNo=j.no; return j.no; }
       catch(e){ if(!confirm("連不上雲端取號（"+(e&&e.message||"網路問題")+"）。\n\n這一批要全部改用「離線暫號」嗎？（像 115-OFF-XXX-001，不會跟別人撞號，連上網路後請跟總務對帳補登）")) return null; BATCH_OFF=true; }
     }
-    var n=offNo(); $("no").value=n; issuedNo=n; return n;
+    var n=offNo(y); $("no").value=n; issuedNo=n; return n;
   }
   function toBlob(cv){ return new Promise(function(res){ cv.toBlob(function(b){ res(b); },"image/png"); }); }
   function hms(d){ d=d||new Date(); function z(n){return (n<10?'0':'')+n;} return z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds()); }
@@ -815,7 +825,7 @@ try{ if(localStorage.getItem(UNLOCK_KEY)==='1') showApp(); else showGate(); }cat
         addLog({resend:true,no:rec.no,date:rec.f.date||"",name:r.name,amt:+rec.f.amt||0,method:rec.f.method,ts:new Date().toLocaleString("zh-TW")});
         continue; }
       $("name").value=r.name; $("mail").value=r.mail; $("fee").checked=r.fee; $("dues").checked=r.mo>0; $("months").value=r.mo||12; $("period").value=""; $("method").value=r.method; $("disc").checked=!!(r.fee&&r.disc); if(r.fee&&r.disc){ $("discRate").value=r.disc; $("discName").value=(r.disc===8?"成立大會填單入會費優惠":"入會費優惠"); } $("remark").value=r.note||""; $("agent").value=""; $("ref").value=r.ref; calc();
-      var no=await batchNo(); if(no===null){ break; }
+      var no=await batchNo(noYear(r.note)); if(no===null){ break; }
       if(noUsed(no)){ alert("編號 "+no+" 已經開過了，為避免重號已停止。請到「對帳查詢」檢查。"); break; }
       var vcode="";
       if(remoteOn()){ var rr=await remoteRegister(no,$("date").value,+$("amt").value||0,r.name,r.ref,rcYear());

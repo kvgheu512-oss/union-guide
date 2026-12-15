@@ -621,28 +621,52 @@ function 入帳對應套用() {
    ② 選單「📝 收據編號回填」：把批次收據頁「📋 複製姓名→收據編號」的結果貼到「收據回填」分頁，
       程式依姓名把編號填回「繳費明細」並把狀態改成「已開收據」。同名或一人有多筆待開時不會亂填，會列出來讓你手動處理。 */
 
-/* 純函式：rows＝繳費明細 A～M 的值，emailOf＝員編→Email。回傳 {list:[…], skipped:n}（一個入帳核對碼一張收據） */
-function 待開收據分組_(rows, emailOf) {
-  var order = [], map = {}, noCode = 0;
+/* 收據編號依「費用年度」排（使用者 12/15 決定）：一筆入帳若含不同年度（例：5,000＝115 年度 2,000＋116 年度 3,000），拆成各自一張收據，
+   115 年度的用 115-xxx、116 年度的用 116-xxx。這個函式算「每一列是哪個民國年度」：
+   常年會費列＝自己的年度（G 欄，西元）；入會費列＝自己的年度與同一核對碼最早的常年會費年度，取較小者；都沒有年度就用今年。 */
+function 收據年度_(items, curRoc) {
+  var dues = [];
+  items.forEach(function (x) { if (x.item === "常年會費" && x.yr > 1911) dues.push(x.yr - 1911); });
+  var minDue = dues.length ? Math.min.apply(null, dues) : 0;
+  return items.map(function (x) {
+    var own = x.yr > 1911 ? x.yr - 1911 : 0;
+    if (x.item === "入會費") return own && minDue ? Math.min(own, minDue) : (own || minDue || curRoc);
+    return own || minDue || curRoc;
+  });
+}
+
+/* 純函式：rows＝繳費明細 A～M 的值，emailOf＝員編→Email。回傳 {list:[…], skipped:n}（一個「入帳核對碼＋費用年度」一張收據）。
+   同一核對碼有 2 個以上年度時，輸出的入帳核對碼會加「/年度」（例：對帳1207-A106/115、對帳1207-A106/116），因為網站規定同一核對碼只能開一張。 */
+function 待開收據分組_(rows, emailOf, curRoc) {
+  curRoc = curRoc || (new Date().getFullYear() - 1911);
+  var byCode = {}, codeOrder = [], noCode = 0;
   rows.forEach(function (r) {
     var code = String(r[0]).trim(), st = String(r[11]).trim(), no = String(r[10]).trim();
     if (st !== "已入帳" || no) return;
     if (!code) { noCode++; return; }
-    if (!map[code]) { map[code] = { code: code, id: String(r[2]).trim(), name: String(r[3]).trim(), method: String(r[9]).trim() || "郵局轉帳", fee: false, feeAmt: 0, months: 0, paid: 0, yrs: {}, ids: {}, n: 0 }; order.push(code); }
-    var g = map[code]; g.ids[String(r[2]).trim()] = true; g.n++;
-    var item = String(r[5]).trim(), amt = Number(r[8]) || 0, mo = Number(r[7]) || 0, yr = Number(r[6]) || 0;
-    g.paid += amt;
-    if (item === "入會費") { g.fee = true; g.feeAmt += amt; }
-    else if (item === "常年會費") { g.months += mo; if (yr) g.yrs[yr] = (g.yrs[yr] || 0) + mo; }
+    if (!byCode[code]) { byCode[code] = []; codeOrder.push(code); }
+    byCode[code].push({ id: String(r[2]).trim(), name: String(r[3]).trim(), item: String(r[5]).trim(), yr: Number(r[6]) || 0, mo: Number(r[7]) || 0, amt: Number(r[8]) || 0, method: String(r[9]).trim() });
   });
-  var list = order.map(function (c) {
-    var g = map[c], yrs = Object.keys(g.yrs).sort(), warn = [];
-    var note = yrs.length ? "含" + yrs.map(function (y) { return (Number(y) - 1911) + "年度會費" + g.yrs[y] + "個月"; }).join("、") : "";
-    var expect = (g.fee ? g.feeAmt : 0) + g.months * 250, feeTxt = !g.fee ? "不含" : g.feeAmt === 1000 ? "含8折" : g.feeAmt === 1125 ? "含9折" : "含";
-    if (Object.keys(g.ids).length > 1) warn.push("同一核對碼對到多位會員，請拆開處理");
-    if (g.fee && [1000, 1125, 1250].indexOf(g.feeAmt) < 0) warn.push("入會費實收 " + g.feeAmt + " 元，不是 8折1,000／9折1,125／原價1,250，批次收據算不出來，請改用單張收據");
-    else if (expect !== g.paid) warn.push("金額不符：收據會算 " + expect + " 元，實收 " + g.paid + " 元");
-    return { code: c, id: g.id, name: g.name, email: emailOf(g.id) || "", fee: feeTxt, months: g.months, method: g.method, note: note, paid: g.paid, warn: warn.join("；") };
+  var list = [];
+  codeOrder.forEach(function (code) {
+    var items = byCode[code], yrOf = 收據年度_(items, curRoc), gs = {}, gOrder = [];
+    items.forEach(function (x, k) {
+      var y = yrOf[k];
+      if (!gs[y]) { gs[y] = { y: y, id: x.id, name: x.name, method: x.method || "郵局轉帳", fee: false, feeAmt: 0, months: 0, paid: 0, ids: {} }; gOrder.push(y); }
+      var g = gs[y]; g.ids[x.id] = true; g.paid += x.amt;
+      if (x.item === "入會費") { g.fee = true; g.feeAmt += x.amt; }
+      else if (x.item === "常年會費") { g.months += x.mo; }
+    });
+    gOrder.sort(function (a, b) { return a - b; });
+    gOrder.forEach(function (y) {
+      var g = gs[y], warn = [];
+      var note = g.months ? "含" + y + "年度會費" + g.months + "個月" : (g.fee && y !== curRoc ? "含" + y + "年度入會費" : "");
+      var expect = (g.fee ? g.feeAmt : 0) + g.months * 250, feeTxt = !g.fee ? "不含" : g.feeAmt === 1000 ? "含8折" : g.feeAmt === 1125 ? "含9折" : "含";
+      if (Object.keys(g.ids).length > 1) warn.push("同一核對碼對到多位會員，請拆開處理");
+      if (g.fee && [1000, 1125, 1250].indexOf(g.feeAmt) < 0) warn.push("入會費實收 " + g.feeAmt + " 元，不是 8折1,000／9折1,125／原價1,250，批次收據算不出來，請改用單張收據");
+      else if (expect !== g.paid) warn.push("金額不符：收據會算 " + expect + " 元，實收 " + g.paid + " 元");
+      list.push({ code: gOrder.length > 1 ? code + "/" + y : code, baseCode: code, year: y, id: g.id, name: g.name, email: emailOf(g.id) || "", fee: feeTxt, months: g.months, method: g.method, note: note, paid: g.paid, warn: warn.join("；") });
+    });
   });
   return { list: list, skipped: noCode };
 }
@@ -661,7 +685,8 @@ function 產生待開收據清單() {
   T.setFrozenRows(1); [90, 200, 70, 60, 90, 140, 220, 90, 90, 360, 50].forEach(function (w, i) { T.setColumnWidth(i + 1, w); });
   if (!res.list.length) { ui.alert("沒有待開收據的入帳。\n（要先在「繳費明細」把狀態改成「已入帳」，且收據編號是空白。）" + (res.skipped ? "\n另有 " + res.skipped + " 列沒有入帳核對碼，已略過。" : "")); return; }
   // 批次收據頁「同一個人一次只能放一列」：同一人有第 2 張（例：現金一張、轉帳一張）要分批。這裡把每人的第 1 張排前面、第 2 張排後面，並標「批次」。
-  var cnt = {}; res.list.forEach(function (x) { cnt[x.name] = (cnt[x.name] || 0) + 1; x.batch = cnt[x.name]; });
+  // （12/15 起：同一人不同費用年度＝各自獨立收據，可在同一批；只有「同一人同年度」的第 2 張才分到第 2 批）
+  var cnt = {}; res.list.forEach(function (x) { var k = x.name + "|" + x.year; cnt[k] = (cnt[k] || 0) + 1; x.batch = cnt[k]; });
   res.list.forEach(function (x, i) { x._i = i; }); res.list.sort(function (a, b) { return a.batch - b.batch || a._i - b._i; });
   var vals = res.list.map(function (x) { return [x.name, x.email, x.fee, x.months, x.method, x.code, x.note, x.paid, x.id, x.warn, x.batch]; });
   T.getRange(2, 1, vals.length, hd.length).setNumberFormat("@").setValues(vals);
@@ -686,10 +711,22 @@ function 收據編號回填() {
   var done = 0, amb = [], none = [], filled = 0;
   tv.forEach(function (r) {
     var name = String(r[0]).trim(), no = String(r[1]).trim(); if (!name || !no || /^姓名/.test(name)) return;
-    var groups = {}, ids = {};
-    pv.forEach(function (p, i) {
-      if (String(p[3]).trim() === name && String(p[11]).trim() === "已入帳" && !String(p[10]).trim()) { var c = String(p[0]).trim() || ("#" + i); (groups[c] = groups[c] || []).push(i); ids[String(p[2]).trim()] = true; }
-    });
+    var groups = {}, ids = {}, cand = [];
+    pv.forEach(function (p, i) { if (String(p[3]).trim() === name && String(p[11]).trim() === "已入帳" && !String(p[10]).trim()) cand.push(i); });
+    // 收據編號的年度（115-xxx／116-xxx）要對上繳費明細列的「費用年度」：一筆入帳拆成 115、116 兩張時，各張只回填自己年度的列
+    var ny = /^(\d{3})-/.exec(no);
+    if (ny && cand.length) {
+      var sameCode = {}; cand.forEach(function (i) { var c = String(pv[i][0]).trim(); if (c) sameCode[c] = true; });
+      var yearOf = {};
+      Object.keys(sameCode).forEach(function (c) {
+        var idxs = []; pv.forEach(function (p, i) { if (String(p[0]).trim() === c && String(p[11]).trim() === "已入帳" && !String(p[10]).trim()) idxs.push(i); });
+        var ys = 收據年度_(idxs.map(function (i) { return { item: String(pv[i][5]).trim(), yr: Number(pv[i][6]) || 0 }; }), new Date().getFullYear() - 1911);
+        idxs.forEach(function (i, k) { yearOf[i] = ys[k]; });
+      });
+      var hit = cand.filter(function (i) { return yearOf[i] === Number(ny[1]); });
+      if (hit.length) cand = hit;
+    }
+    cand.forEach(function (i) { var c = String(pv[i][0]).trim() || ("#" + i); (groups[c] = groups[c] || []).push(i); ids[String(pv[i][2]).trim()] = true; });
     var keys = Object.keys(groups);
     if (!keys.length) { none.push(name + " " + no); return; }
     if (keys.length > 1 || Object.keys(ids).length > 1) { amb.push(name + " " + no + (Object.keys(ids).length > 1 ? "（同名多位會員）" : "（有 " + keys.length + " 筆待開，不知道是哪一筆）")); return; }

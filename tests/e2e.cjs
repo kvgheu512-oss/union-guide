@@ -494,6 +494,15 @@ const bad = (n, d) => { fail++; fails.push(n + ' — ' + d); console.log('  ❌ 
     await p.fill('#bList', '王小明,d1@example.com,含,12,郵局轉帳,D-1'); await p.click('#bConv'); await p.click('#bGen'); await p.waitForTimeout(3500);
     const r = await p.evaluate(() => ({ demo: !!localStorage.getItem('ebn_rcpt_log_demo'), real: !!localStorage.getItem('ebn_rcpt_log_v1'), no: (document.querySelector('#bOut b') || {}).textContent }));
     (r.demo && !r.real && r.no === '000-001') ? ok('示範=000-001 且不寫入正式紀錄') : bad('rcpt-demo', JSON.stringify(r)); });
+  await T('收據：編號依費用年度（116 年度用 116-001 起算、同人兩年度各一張同批開出）', async p => { await rcpt(p);
+    await p.fill('#bList', '王甲,a@x.com,不含,4,郵局轉帳,K1/115,含115年度會費4個月\n王甲,a@x.com,不含,12,郵局轉帳,K1/116,含116年度會費12個月\n李乙,b@x.com,不含,12,郵局轉帳,K2,含116年度會費12個月');
+    await p.click('#bConv'); await p.click('#bGen'); await p.waitForTimeout(500);
+    await p.waitForTimeout(4500);
+    const r = await p.evaluate(() => [].map.call(document.querySelectorAll('#bOut b'), b => b.textContent).join(','));
+    r === '115-001,116-001,116-002' ? ok('115-001、116-001、116-002') : bad('rcpt-peryear', r); });
+  await T('收據：備註含兩個費用年度要擋（要拆成兩列）', async p => { await rcpt(p);
+    await p.fill('#bList', '王甲,a@x.com,不含,16,郵局轉帳,K9,含115年度會費4個月、含116年度會費12個月'); await p.click('#bConv'); await p.click('#bGen'); await p.waitForTimeout(500);
+    const t = await p.textContent('#bStat'); const l = await rlog(p); (/多個費用年度/.test(t) && l.length === 0) ? ok('擋下且沒開出任何收據') : bad('rcpt-multiyr', t + JSON.stringify(l)); });
   await T('取號隔離：收據取號網址不啟用公文取號', async p => { await go(p, 'org.html'); await p.waitForTimeout(500);
     const r = await p.evaluate(() => { const o = EBNOrg.get(); o.rcptQuhaoUrl = 'https://script.google.com/macros/s/x/exec?key=k'; EBNOrg.set(o); return [EBNOrg.quhao.rcptEnabled(), EBNOrg.quhao.enabled()]; });
     (r[0] === true && r[1] === false) ? ok('收據啟用、公文維持關閉') : bad('quhao-split', JSON.stringify(r)); });
