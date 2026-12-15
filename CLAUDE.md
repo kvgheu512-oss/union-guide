@@ -128,11 +128,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-15
 
 最近 commits：
+  de46abb 自動更新 CLAUDE.md 最近進度（Stop hook）
   9e8ffd2 新增「Email 與原始名單比對」：逐人比對會員主檔 Email 與原始來源，找出貼錯行／漏填 版本 2026121501
   21c8f6c 自動更新 CLAUDE.md 最近進度（Stop hook）
   9fcf0c3 自動更新 CLAUDE.md 最近進度（Stop hook）
   f07397a 自動更新 CLAUDE.md 最近進度（Stop hook）
-  44151e2 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
