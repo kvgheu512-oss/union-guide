@@ -132,11 +132,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-15
 
 最近 commits：
+  4185642 自動更新 CLAUDE.md 最近進度（Stop hook）
   2640b4c 自動更新 CLAUDE.md 最近進度（Stop hook）
   720fcde 自動更新 CLAUDE.md 最近進度（Stop hook）
   95f23f4 自動更新 CLAUDE.md 最近進度（Stop hook）
   fe5cafa 自動更新 CLAUDE.md 最近進度（Stop hook）
-  b099d80 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
