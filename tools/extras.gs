@@ -1261,3 +1261,50 @@ function 產生待開贊助收據清單() {
   ui.alert("✅ 「待開贊助收據」已產生 " + out.length + " 張，合計 " + total.toLocaleString() + " 元。\n" + (noName ? "⚠ 有 " + noName + " 筆找不到姓名（看 I 欄）。\n" : "") + (noMail ? "⚠ 有 " + noMail + " 筆沒有 Email（到「會員主檔」補，再重新產生；沒有 Email 的用 LINE 傳圖片）。\n" : "") +
     "\n下一步：\n1. 複製 A1 到 G" + (out.length + 1) + "（含抬頭列）\n2. 到網站收據頁「⑤ 批次開立收據」，貼進綠色框，按「① 轉成下方表格」\n3. 看藍色框的「共 N 列、合計」，要等於上面的張數、合計\n4. 沒問題再按「批次產生收據」\n（贊助收據編號是 贊115-001 起，和會費收據分開）");
 }
+
+/* ═══ 對帳表 ⇄ 銀行（逐人）（12/16）═══
+   檢查 12/7 手動對帳表「每個人的金額」對不對得上「銀行入帳」（這是對外的真正檢查，不是對自己的檔）。
+   銀行入帳怎麼認人：用「帳號對照」分頁（後5碼→員編）。成立大會現金 2,000 沒有轉帳，不在逐人比對內，另外合計。
+   結果在「對帳表vs銀行」分頁：①每人一列（對帳表金額、銀行對應合計、差額、結果）②銀行有入帳但認不出是誰的清單。只讀，不改任何資料。 */
+function 對帳表對銀行逐人() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), B = ss.getSheetByName("銀行入帳");
+  if (!B || B.getLastRow() < 2) { ui.alert("「銀行入帳」是空的或不存在。"); return; }
+  var src = 讀手動對帳_(ss); if (src.error) { ui.alert("❌ " + src.error); return; }
+  var AC = ss.getSheetByName("帳號對照"), map = {};
+  (AC && AC.getLastRow() >= 2 ? AC.getRange(2, 1, AC.getLastRow() - 1, 2).getValues() : []).forEach(function (r) { var a = String(r[0]).trim(), id = String(r[1]).trim(); if (a && id) map[a] = id; });
+  var bv = B.getRange(2, 1, B.getLastRow() - 1, 5).getValues(), byId = {}, loose = [], looseSum = 0, bankSum = 0, bankN = 0;
+  bv.forEach(function (b) {
+    var amt = Number(b[1]); if (!(amt > 0)) return;
+    bankSum += amt; bankN++;
+    var a5 = String(b[2]).trim(), id = map[a5];
+    if (id) { (byId[id] = byId[id] || []).push({ date: String(b[0]).trim(), amt: amt }); }
+    else { loose.push([String(b[0]).trim(), amt, a5, String(b[3]).trim()]); looseSum += amt; }
+  });
+  var rows = [], okN = 0, diffN = 0, noN = 0, manualSum = 0, matchedSum = 0, cashN = 0, notInBankSum = 0;
+  src.people.forEach(function (p) {
+    var want = p.amt, got = (byId[p.id] || []).reduce(function (a, x) { return a + x.amt; }, 0), n = (byId[p.id] || []).length;
+    if (p.found) cashN++;
+    manualSum += want; matchedSum += got;
+    var res;
+    if (want === 0 && got === 0) res = p.found ? "（只有成立大會現金）" : "（沒繳）";
+    else if (want === got) { res = "✅ 銀行有 " + n + " 筆，合計一致"; okN++; }
+    else if (got === 0) { res = "⚠ 銀行沒有這個人的入帳（可能是 11/19 之後、或還沒設帳號對照）"; noN++; notInBankSum += want; }
+    else { res = "⚠ 銀行 " + n + " 筆合計 " + got.toLocaleString() + "，差 " + (want - got).toLocaleString(); diffN++; }
+    rows.push([p.id, p.name, want, got, want - got, res]);
+  });
+  var cash = cashN * 2000, extraSum = src.extra.reduce(function (a, x) { return a + x.amt; }, 0);
+  var T = ss.getSheetByName("對帳表vs銀行") || ss.insertSheet("對帳表vs銀行"); T.clear();
+  var sum = [["對帳表「轉帳／現金」人員合計（不含成立大會現金）", manualSum], ["其中銀行已對到人的合計", matchedSum], ["銀行還沒對到的人員金額（多半是 11/19 後入帳）", notInBankSum],
+    ["成立大會現金（" + cashN + " 人 × 2,000）", cash], ["對帳表非會員款項", extraSum], ["銀行入帳總額（" + bankN + " 筆）", bankSum], ["銀行有入帳但認不出是誰的合計（" + loose.length + " 筆）", looseSum]];
+  T.getRange(1, 1, sum.length, 2).setValues(sum).setFontWeight("bold"); T.getRange(1, 2, sum.length, 1).setNumberFormat("#,##0"); T.setColumnWidth(1, 430);
+  var r0 = sum.length + 2;
+  T.getRange(r0, 1, 1, 6).setValues([["員編", "姓名", "對帳表金額", "銀行對應合計", "差額", "結果"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  if (rows.length) { T.getRange(r0 + 1, 1, rows.length, 6).setNumberFormat("@").setValues(rows); T.getRange(r0 + 1, 3, rows.length, 3).setNumberFormat("#,##0"); }
+  var r1 = r0 + rows.length + 3;
+  T.getRange(r1 - 1, 1).setValue("▼ 銀行有入帳、但「帳號對照」認不出是誰的（現金存入、開戶、善心捐款、或還沒設對照的人）").setFontWeight("bold");
+  T.getRange(r1, 1, 1, 4).setValues([["日期", "金額", "帳號後5碼", "摘要／附言"]]).setFontWeight("bold").setBackground("#B7860B").setFontColor("#FFFFFF");
+  if (loose.length) { T.getRange(r1 + 1, 1, loose.length, 4).setNumberFormat("@").setValues(loose); T.getRange(r1 + 1, 2, loose.length, 1).setNumberFormat("#,##0"); }
+  [70, 90, 110, 110, 90, 380].forEach(function (w, i) { if (i > 0) T.setColumnWidth(i + 1, w); });
+  ss.setActiveSheet(T);
+  ui.alert("✅ 對帳表 ⇄ 銀行（逐人，只讀）\n\n• 銀行合計一致：" + okN + " 人\n• 銀行有入帳但金額不同：" + diffN + " 人\n• 銀行找不到這個人的入帳：" + noN + " 人（合計 " + notInBankSum.toLocaleString() + " 元）\n\n對帳表人員合計 " + manualSum.toLocaleString() + "，銀行已對到人 " + matchedSum.toLocaleString() + "。\n銀行認不出是誰的 " + loose.length + " 筆、合計 " + looseSum.toLocaleString() + "（成立大會現金應為 " + cash.toLocaleString() + "，另有開戶／捐款等）。\n\n細節看「對帳表vs銀行」分頁。");
+}
