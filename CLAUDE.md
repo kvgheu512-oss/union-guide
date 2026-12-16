@@ -133,11 +133,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-16
 
 最近 commits：
+  924eb42 銀行對帳：分頁名稱含「手搓」（例：總務手搓帳）也能讀；找不到金額欄時給明確提示 版本 2026121605
+  393ad53 自動更新 CLAUDE.md 最近進度（Stop hook）
   2d6bd22 自動更新 CLAUDE.md 最近進度（Stop hook）
   5588557 新增「銀行入帳 vs 手動對帳（一次對完）」，手動對帳分頁名稱含「手動對帳」即可（例：12/7手動對帳） 版本 2026121604
   fd13661 自動更新 CLAUDE.md 最近進度（Stop hook）
-  837184e 自動更新 CLAUDE.md 最近進度（Stop hook）
-  ec879be 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
