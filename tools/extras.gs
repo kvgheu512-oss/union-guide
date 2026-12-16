@@ -1403,6 +1403,9 @@ function 銀行對手動對帳() {
     else { res = "⚠ 銀行合計 " + g.toLocaleString() + "，差 " + (p.amt - g).toLocaleString(); diffN++; }
     rows.push([p.id, p.name, p.amt, g, p.amt - g, how, res]);
   });
+  var bad = rows.filter(function (r) { return String(r[6]).indexOf("⚠") === 0; });   // 有問題的（銀行沒入帳／金額不同）
+  var pri = function (r) { var t = String(r[6]); return t.indexOf("⚠") === 0 ? 0 : (t.indexOf("✅") === 0 ? 2 : 1); };
+  rows = rows.map(function (r, i) { return { r: r, i: i }; }).sort(function (a, b) { return pri(a.r) - pri(b.r) || a.i - b.i; }).map(function (x) { return x.r; });   // 有問題的排最上面
   var cash = cashN * 2000, extraSum = src.extra.reduce(function (a, x) { return a + x.amt; }, 0);
   var T = ss.getSheetByName("銀行vs手動對帳") || ss.insertSheet("銀行vs手動對帳"); T.clear();
   var sum = [["使用的手動對帳分頁", src.sheetName], ["手動對帳表：轉帳人員合計（不含成立大會現金）", manualSum], ["銀行入帳總額（" + bankN + " 筆）", bankSum], ["銀行對得上人的合計", matchedSum], ["手動對帳表有、銀行沒有的人員合計", missSum],
@@ -1410,12 +1413,13 @@ function 銀行對手動對帳() {
   T.getRange(1, 1, sum.length, 2).setValues(sum).setFontWeight("bold"); T.getRange(2, 2, sum.length - 1, 1).setNumberFormat("#,##0"); T.setColumnWidth(1, 430);
   var r0 = sum.length + 2;
   T.getRange(r0, 1, 1, 7).setValues([["員編", "姓名", "手動對帳金額", "銀行對到合計", "差額", "認人依據", "結果"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
-  if (rows.length) { T.getRange(r0 + 1, 1, rows.length, 7).setNumberFormat("@").setValues(rows); T.getRange(r0 + 1, 3, rows.length, 3).setNumberFormat("#,##0"); }
+  if (rows.length) { T.getRange(r0 + 1, 1, rows.length, 7).setNumberFormat("@").setValues(rows); T.getRange(r0 + 1, 3, rows.length, 3).setNumberFormat("#,##0");
+    rows.forEach(function (r, i) { var t = String(r[6]); if (t.indexOf("⚠") === 0) T.getRange(r0 + 1 + i, 1, 1, 7).setBackground("#FDE2E2"); else if (t.indexOf("✅") === 0) T.getRange(r0 + 1 + i, 7).setBackground("#DFF3E3"); }); }   // 紅底＝有問題，綠＝一致
   var r1 = r0 + rows.length + 3;
   T.getRange(r1 - 1, 1).setValue("▼ 銀行有入帳、但認不出是對帳表上哪個人（現金存入、開戶、善心捐款，或名字／金額都對不上的）").setFontWeight("bold");
   T.getRange(r1, 1, 1, 4).setValues([["日期", "金額", "帳號後5碼", "摘要／附言"]]).setFontWeight("bold").setBackground("#B7860B").setFontColor("#FFFFFF");
   if (loose.length) { T.getRange(r1 + 1, 1, loose.length, 4).setNumberFormat("@").setValues(loose); T.getRange(r1 + 1, 2, loose.length, 1).setNumberFormat("#,##0"); }
   [90, 90, 110, 110, 90, 170, 300].forEach(function (w, i) { if (i > 0) T.setColumnWidth(i + 1, w); });
   ss.setActiveSheet(T);
-  ui.alert("✅ 銀行入帳 ⇄ 手動對帳表（只讀）\n使用的分頁：「" + src.sheetName + "」\n\n• 一致：" + okN + " 人（其中 " + weak + " 人只靠「姓名」或「金額唯一」認出，建議看一眼）\n• 金額不同：" + diffN + " 人\n• 銀行沒有入帳：" + missN + " 人（合計 " + missSum.toLocaleString() + " 元）\n\n手動對帳表轉帳合計 " + manualSum.toLocaleString() + "，銀行對得上 " + matchedSum.toLocaleString() + "。\n銀行總額 " + bankSum.toLocaleString() + "，其中認不出是誰的 " + loose.length + " 筆、" + looseSum.toLocaleString() + "（成立大會現金應為 " + cash.toLocaleString() + "，另有開戶／捐款）。\n\n細節看「銀行vs手動對帳」分頁。");
+  ui.alert("✅ 銀行入帳 ⇄ 手動對帳表（只讀）\n使用的分頁：「" + src.sheetName + "」\n\n• 一致：" + okN + " 人（其中 " + weak + " 人只靠「姓名」或「金額唯一」認出，建議看一眼）\n• 金額不同：" + diffN + " 人\n• 銀行沒有入帳：" + missN + " 人（合計 " + missSum.toLocaleString() + " 元）\n\n手動對帳表轉帳合計 " + manualSum.toLocaleString() + "，銀行對得上 " + matchedSum.toLocaleString() + "。\n銀行總額 " + bankSum.toLocaleString() + "，其中認不出是誰的 " + loose.length + " 筆、" + looseSum.toLocaleString() + "（成立大會現金應為 " + cash.toLocaleString() + "，另有開戶／捐款）。\n\n" + (bad.length ? "\n\n▼ 沒對上的人（紅底，在分頁最上面）：\n" + bad.map(function (r) { return "• " + r[1] + "｜總務手搓帳 " + Number(r[2]).toLocaleString() + "｜銀行 " + Number(r[3]).toLocaleString() + "｜" + String(r[6]).replace("⚠ ", ""); }).join("\n") : "\n\n全部都對上了。") + "\n\n細節看「銀行vs手動對帳」分頁。");
 }
