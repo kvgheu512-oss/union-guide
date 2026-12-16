@@ -1391,8 +1391,10 @@ function 解析檢查() {
    這裡拿它和「銀行入帳」比：姓名＋金額都對上＝很有把握；只有金額唯一＝參考。確認後寫進「帳號對照」，
    之後同一個末5碼出現就會自動認人。同一位會員有兩個轉帳帳號也沒問題：帳號對照一人可有多列。 */
 function 讀手動對帳_(ss) {
-  var S = ss.getSheetByName("手動對帳");
-  if (!S) return { error: "找不到「手動對帳」分頁。請先建立（A1 貼 IMPORTRANGE 公式）。" };
+  var S = null, cand = ss.getSheets().filter(function (x) { return x.getName().indexOf("手動對帳") >= 0; });   // 名稱含「手動對帳」都算（例：手動對帳、12/7手動對帳）
+  if (cand.length === 1) S = cand[0];
+  else if (cand.length > 1) { S = cand.filter(function (x) { return /^12\/7/.test(x.getName()); })[0] || cand.filter(function (x) { return x.getName() === "手動對帳"; })[0] || cand[0]; }
+  if (!S) return { error: "找不到名稱含「手動對帳」的分頁（例：手動對帳、12/7手動對帳）。請先建立（A1 貼 IMPORTRANGE 公式）。" };
   var v = S.getDataRange().getValues(), hr = -1, ci = {};
   for (var i = 0; i < Math.min(v.length, 8) && hr < 0; i++) {
     var h = v[i].map(function (c) { return String(c == null ? "" : c).replace(/\s/g, ""); });
@@ -1407,7 +1409,7 @@ function 讀手動對帳_(ss) {
     if (id && nm) people.push({ id: id, name: nm, amt: amt > 0 ? amt : 0, note: note, found: ci.found != null && String(v[r][ci.found]).trim() !== "", title: ci.title != null ? String(v[r][ci.title] == null ? "" : v[r][ci.title]).trim() : "", unit: ci.unit != null ? String(v[r][ci.unit] == null ? "" : v[r][ci.unit]).trim() : "" });
     else if ((amt > 0 || note) && !/總計|合計|小計|帳戶|餘額/.test(note)) extra.push({ amt: amt > 0 ? amt : 0, note: note });   // 總計列、帳戶餘額列不是款項，不算
   }
-  return { people: people, extra: extra };
+  return { people: people, extra: extra, sheetName: S.getName() };
 }
 
 function 帳號對照建議() {
@@ -1887,12 +1889,68 @@ function 三重校對() {
   對帳表對有效會員();
 }
 
+
+/* ═══ 銀行入帳 ⇄ 手動對帳表（一次對完）（12/16）═══
+   不需要先設「帳號對照」：每一筆銀行入帳直接認人（①帳號對照 ②摘要姓名＋金額 ③金額唯一），再逐人比「手動對帳表金額」vs「銀行對到的合計」。
+   結果在「銀行vs手動對帳」分頁。只讀。成立大會現金 2,000 不在轉帳裡，另外列。 */
+function 銀行對手動對帳() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), B = ss.getSheetByName("銀行入帳");
+  if (!B || B.getLastRow() < 2) { ui.alert("「銀行入帳」是空的或不存在。"); return; }
+  var src = 讀手動對帳_(ss); if (src.error) { ui.alert("❌ " + src.error); return; }
+  var people = src.people, AC = ss.getSheetByName("帳號對照"), map = {};
+  (AC && AC.getLastRow() >= 2 ? AC.getRange(2, 1, AC.getLastRow() - 1, 2).getValues() : []).forEach(function (r) { var a = String(r[0]).trim(), id = String(r[1]).trim(); if (a && id) map[a] = id; });
+  var byId = {}; people.forEach(function (p) { byId[p.id] = p; });
+  var nick = 取得暱稱對照_(ss), bv = B.getRange(2, 1, B.getLastRow() - 1, 5).getValues(), got = {}, loose = [], bankSum = 0, bankN = 0, looseSum = 0;
+  bv.forEach(function (b) {
+    var amt = Number(b[1]); if (!(amt > 0)) return; bankSum += amt; bankN++;
+    var date = String(b[0]).trim(), a5 = String(b[2]).trim(), desc = String(b[3]).trim(), id = "", how = "";
+    if (map[a5] && byId[map[a5]]) { id = map[a5]; how = "帳號對照"; }
+    if (!id) {
+      var hits = 嚴格優先(people, desc);
+      nick.forEach(function (x) { if (desc.replace(/\s+/g, "").indexOf(x.nick) >= 0 && byId[x.id] && hits.indexOf(byId[x.id]) < 0) hits.push(byId[x.id]); });
+      var both = hits.filter(function (p) { return p.amt === amt; });
+      if (both.length === 1) { id = both[0].id; how = "姓名＋金額"; }
+      else if (hits.length === 1) { id = hits[0].id; how = "只有姓名（金額不同）"; }
+    }
+    if (!id) { var am = people.filter(function (p) { return p.amt === amt; }); if (am.length === 1) { id = am[0].id; how = "金額唯一（沒名字）"; } }
+    if (id) { (got[id] = got[id] || []).push({ date: date, amt: amt, how: how, a5: a5 }); }
+    else { loose.push([date, amt, a5, desc]); looseSum += amt; }
+  });
+  var rows = [], okN = 0, diffN = 0, missN = 0, manualSum = 0, matchedSum = 0, missSum = 0, cashN = 0, weak = 0;
+  people.forEach(function (p) {
+    var arr = got[p.id] || [], g = arr.reduce(function (a, x) { return a + x.amt; }, 0), how = arr.map(function (x) { return x.how; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join("、");
+    if (p.found) cashN++;
+    manualSum += p.amt; matchedSum += g;
+    var res;
+    if (p.amt === 0 && g === 0) res = p.found ? "（只有成立大會現金）" : "（沒繳）";
+    else if (p.amt === g) { res = "✅ 一致"; okN++; if (/只有姓名|金額唯一/.test(how)) weak++; }
+    else if (g === 0) { res = "⚠ 銀行沒有入帳"; missN++; missSum += p.amt; }
+    else { res = "⚠ 銀行合計 " + g.toLocaleString() + "，差 " + (p.amt - g).toLocaleString(); diffN++; }
+    rows.push([p.id, p.name, p.amt, g, p.amt - g, how, res]);
+  });
+  var cash = cashN * 2000, extraSum = src.extra.reduce(function (a, x) { return a + x.amt; }, 0);
+  var T = ss.getSheetByName("銀行vs手動對帳") || ss.insertSheet("銀行vs手動對帳"); T.clear();
+  var sum = [["使用的手動對帳分頁", src.sheetName], ["手動對帳表：轉帳人員合計（不含成立大會現金）", manualSum], ["銀行入帳總額（" + bankN + " 筆）", bankSum], ["銀行對得上人的合計", matchedSum], ["手動對帳表有、銀行沒有的人員合計", missSum],
+    ["銀行有、但認不出是誰的合計（" + loose.length + " 筆）", looseSum], ["成立大會現金（" + cashN + " 人 × 2,000，應是現金存入，不在轉帳）", cash], ["對帳表非會員款項（開戶、捐款…）", extraSum]];
+  T.getRange(1, 1, sum.length, 2).setValues(sum).setFontWeight("bold"); T.getRange(2, 2, sum.length - 1, 1).setNumberFormat("#,##0"); T.setColumnWidth(1, 430);
+  var r0 = sum.length + 2;
+  T.getRange(r0, 1, 1, 7).setValues([["員編", "姓名", "手動對帳金額", "銀行對到合計", "差額", "認人依據", "結果"]]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  if (rows.length) { T.getRange(r0 + 1, 1, rows.length, 7).setNumberFormat("@").setValues(rows); T.getRange(r0 + 1, 3, rows.length, 3).setNumberFormat("#,##0"); }
+  var r1 = r0 + rows.length + 3;
+  T.getRange(r1 - 1, 1).setValue("▼ 銀行有入帳、但認不出是對帳表上哪個人（現金存入、開戶、善心捐款，或名字／金額都對不上的）").setFontWeight("bold");
+  T.getRange(r1, 1, 1, 4).setValues([["日期", "金額", "帳號後5碼", "摘要／附言"]]).setFontWeight("bold").setBackground("#B7860B").setFontColor("#FFFFFF");
+  if (loose.length) { T.getRange(r1 + 1, 1, loose.length, 4).setNumberFormat("@").setValues(loose); T.getRange(r1 + 1, 2, loose.length, 1).setNumberFormat("#,##0"); }
+  [90, 90, 110, 110, 90, 170, 300].forEach(function (w, i) { if (i > 0) T.setColumnWidth(i + 1, w); });
+  ss.setActiveSheet(T);
+  ui.alert("✅ 銀行入帳 ⇄ 手動對帳表（只讀）\n使用的分頁：「" + src.sheetName + "」\n\n• 一致：" + okN + " 人（其中 " + weak + " 人只靠「姓名」或「金額唯一」認出，建議看一眼）\n• 金額不同：" + diffN + " 人\n• 銀行沒有入帳：" + missN + " 人（合計 " + missSum.toLocaleString() + " 元）\n\n手動對帳表轉帳合計 " + manualSum.toLocaleString() + "，銀行對得上 " + matchedSum.toLocaleString() + "。\n銀行總額 " + bankSum.toLocaleString() + "，其中認不出是誰的 " + loose.length + " 筆、" + looseSum.toLocaleString() + "（成立大會現金應為 " + cash.toLocaleString() + "，另有開戶／捐款）。\n\n細節看「銀行vs手動對帳」分頁。");
+}
+
 /* ═══════════ 以下是小幫手側邊視窗 ═══════════ */
 
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026121603";
+var 程式版本_ = "2026121604";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -1906,6 +1964,7 @@ function onOpen() {
     .addItem("🧮 手動對帳→對帳解析（趕開收據用）", "對帳解析")
     .addItem("✅ 套用對帳解析（寫進繳費明細）", "套用對帳解析")
     .addItem("🔢 建立工會會員編號＋會員類別", "建立工會會員編號")
+    .addItem("⚡ 銀行入帳 vs 手動對帳（一次對完）", "銀行對手動對帳")
     .addItem("✅ 三重校對（一鍵：自動紀錄＋銀行＋有效會員）", "三重校對")
     .addItem("🔎 雙重對帳（手動 vs 自動）", "雙重對帳")
     .addItem("🏦 對帳表 vs 銀行（逐人）", "對帳表對銀行逐人")
