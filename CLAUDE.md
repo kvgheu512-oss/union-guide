@@ -133,11 +133,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-16
 
 最近 commits：
+  fc4e506 試算表新增「三重校對」一鍵（自動紀錄＋銀行＋有效會員） 版本 2026121603
+  de5dbf8 試算表新增「對帳表 vs 有效會員名單」（第二步：對帳表有繳費的人 vs 會員主檔在會／贊助） 版本 2026121602
+  f641004 自動更新 CLAUDE.md 最近進度（Stop hook）
   7eb7d41 試算表新增「對帳表 vs 銀行（逐人）」：12/7 對帳表每人金額對銀行入帳 版本 2026121601
   7d5aa89 自動更新 CLAUDE.md 最近進度（Stop hook）
-  94bc469 自動更新 CLAUDE.md 最近進度（Stop hook）
-  8e43422 自動更新 CLAUDE.md 最近進度（Stop hook）
-  877b47f 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
