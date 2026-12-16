@@ -1391,17 +1391,20 @@ function 解析檢查() {
    這裡拿它和「銀行入帳」比：姓名＋金額都對上＝很有把握；只有金額唯一＝參考。確認後寫進「帳號對照」，
    之後同一個末5碼出現就會自動認人。同一位會員有兩個轉帳帳號也沒問題：帳號對照一人可有多列。 */
 function 讀手動對帳_(ss) {
-  var S = null, cand = ss.getSheets().filter(function (x) { return x.getName().indexOf("手動對帳") >= 0; });   // 名稱含「手動對帳」都算（例：手動對帳、12/7手動對帳）
+  var S = null, ok = function (n) { return n.indexOf("手動對帳") >= 0 || n.indexOf("手搓") >= 0; };   // 名稱含「手動對帳」或「手搓」都算（例：12/7手動對帳、總務手搓帳）
+  var cand = ss.getSheets().filter(function (x) { return ok(x.getName()); });
   if (cand.length === 1) S = cand[0];
-  else if (cand.length > 1) { S = cand.filter(function (x) { return /^12\/7/.test(x.getName()); })[0] || cand.filter(function (x) { return x.getName() === "手動對帳"; })[0] || cand[0]; }
-  if (!S) return { error: "找不到名稱含「手動對帳」的分頁（例：手動對帳、12/7手動對帳）。請先建立（A1 貼 IMPORTRANGE 公式）。" };
+  else if (cand.length > 1) { S = cand.filter(function (x) { return x.getName().indexOf("手搓") >= 0; })[0] || cand.filter(function (x) { return /^12\/7/.test(x.getName()); })[0] || cand.filter(function (x) { return x.getName() === "手動對帳"; })[0] || cand[0]; }
+  if (!S) return { error: "找不到名稱含「手動對帳」或「手搓」的分頁（例：12/7手動對帳、總務手搓帳）。" };
   var v = S.getDataRange().getValues(), hr = -1, ci = {};
   for (var i = 0; i < Math.min(v.length, 8) && hr < 0; i++) {
     var h = v[i].map(function (c) { return String(c == null ? "" : c).replace(/\s/g, ""); });
     var idc = -1; h.forEach(function (c, j) { if (idc < 0 && (c.indexOf("員工編號") >= 0 || c === "員編")) idc = j; });
     if (idc >= 0) { hr = i; ci.id = idc; h.forEach(function (c, j) { if (c === "名字" || c === "姓名") ci.name = j; else if (c.indexOf("對帳") >= 0) ci.amt = j; else if (c === "說明") ci.note = j; else if (c.indexOf("成立大會") >= 0) ci.found = j; else if (c === "職稱") ci.title = j; else if (c === "單位") ci.unit = j; }); }
   }
-  if (hr < 0 || ci.name == null) return { error: "「手動對帳」找不到抬頭（要有「員工編號」「名字」）。" };
+  if (hr >= 0 && ci.amt == null) { var h2 = v[hr].map(function (c) { return String(c == null ? "" : c).replace(/\s/g, ""); }); h2.forEach(function (c, j) { if (ci.amt == null && /金額|實收|已繳|繳費/.test(c)) ci.amt = j; }); }   // 沒有「對帳」欄時，退而找「金額／實收／已繳」
+  if (hr < 0 || ci.name == null) return { error: "「" + S.getName() + "」找不到抬頭（要有「員工編號」「名字」）。" };
+  if (ci.amt == null) return { error: "「" + S.getName() + "」找不到金額欄（抬頭要含「對帳」或「金額」「實收」「已繳」）。目前抬頭：" + v[hr].join(" | ") };
   var people = [], extra = [];
   for (var r = hr + 1; r < v.length; r++) {
     var id = String(v[r][ci.id] == null ? "" : v[r][ci.id]).trim(), nm = String(v[r][ci.name] == null ? "" : v[r][ci.name]).trim();
@@ -1950,7 +1953,7 @@ function 銀行對手動對帳() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026121604";
+var 程式版本_ = "2026121605";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
