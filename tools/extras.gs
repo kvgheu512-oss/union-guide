@@ -1308,3 +1308,43 @@ function 對帳表對銀行逐人() {
   ss.setActiveSheet(T);
   ui.alert("✅ 對帳表 ⇄ 銀行（逐人，只讀）\n\n• 銀行合計一致：" + okN + " 人\n• 銀行有入帳但金額不同：" + diffN + " 人\n• 銀行找不到這個人的入帳：" + noN + " 人（合計 " + notInBankSum.toLocaleString() + " 元）\n\n對帳表人員合計 " + manualSum.toLocaleString() + "，銀行已對到人 " + matchedSum.toLocaleString() + "。\n銀行認不出是誰的 " + loose.length + " 筆、合計 " + looseSum.toLocaleString() + "（成立大會現金應為 " + cash.toLocaleString() + "，另有開戶／捐款等）。\n\n細節看「對帳表vs銀行」分頁。");
 }
+
+/* ═══ 對帳表 ⇄ 有效會員名單（12/16）═══
+   第二步：手動對帳表「有繳費的人」和會員主檔「確定的有效會員（狀態＝在會或贊助）」是不是同一批人。
+   ①對帳表有繳費、但會員主檔不是有效會員（找不到／狀態是出會、申請中、停權、空白）
+   ②會員主檔是有效會員、但對帳表沒有他的繳費
+   ③兩邊都有的人，順便列出繳費明細（或贊助金）已入帳的金額 vs 對帳表金額。只讀，不改任何資料。 */
+function 對帳表對有效會員() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), M = ss.getSheetByName("會員主檔"), P = ss.getSheetByName("繳費明細"), J = ss.getSheetByName("收支日記簿");
+  if (!M) { ui.alert("找不到「會員主檔」。"); return; }
+  var src = 讀手動對帳_(ss); if (src.error) { ui.alert("❌ " + src.error); return; }
+  var mo = 會員偏移_(M), ml = M.getLastRow(), mem = {};
+  (ml >= 2 ? M.getRange(2, 1 + mo, ml - 1, 7).getValues() : []).forEach(function (r) { var id = String(r[0]).trim(); if (id) mem[id] = { name: String(r[1]).trim(), status: String(r[6]).trim() }; });
+  var sum = {}; if (P && P.getLastRow() >= 2) P.getRange(2, 1, P.getLastRow() - 1, 13).getValues().forEach(function (r) { var st = String(r[11]).trim(); if (st === "已入帳" || st === "已開收據") { var id = String(r[2]).trim(); sum[id] = (sum[id] || 0) + (Number(r[8]) || 0); } });
+  var jsum = {}; if (J) J.getRange(2, 1, 4999, 11).getValues().forEach(function (r) { var m = String(r[10]).match(/^贊助-對帳(?:現金|1207)-(.+)$/); if (m) jsum[m[1]] = (jsum[m[1]] || 0) + (Number(r[6]) || 0); });
+  var valid = function (s) { return s === "在會" || s === "贊助"; }, inTable = {}, A = [], C = [], okN = 0;
+  src.people.forEach(function (p) {
+    var man = p.amt + (p.found ? 2000 : 0); if (man <= 0) return;
+    inTable[p.id] = true;
+    var m = mem[p.id], pub = 對帳公職_(p), auto = pub ? (jsum[p.id] || 0) : (sum[p.id] || 0);
+    if (!m) A.push([p.id, p.name, man, "會員主檔找不到這個員編"]);
+    else if (!valid(m.status)) A.push([p.id, p.name, man, "會員主檔狀態是「" + (m.status || "空白") + "」，不是在會／贊助"]);
+    else { okN++; C.push([p.id, p.name, m.status, man, auto, man - auto, man === auto ? "✅ 一致" : "⚠ 差 " + (man - auto)]); }
+  });
+  var Bl = []; Object.keys(mem).forEach(function (id) { var m = mem[id]; if (valid(m.status) && !inTable[id]) Bl.push([id, m.name, m.status, "對帳表沒有他的繳費"]); });
+  var T = ss.getSheetByName("對帳表vs有效會員") || ss.insertSheet("對帳表vs有效會員"); T.clear();
+  var r = 1;
+  var put = function (title, head, rows, color) {
+    T.getRange(r, 1).setValue(title).setFontWeight("bold"); r++;
+    T.getRange(r, 1, 1, head.length).setValues([head]).setFontWeight("bold").setBackground(color).setFontColor("#FFFFFF"); r++;
+    if (rows.length) { T.getRange(r, 1, rows.length, head.length).setNumberFormat("@").setValues(rows); r += rows.length; } else { T.getRange(r, 1).setValue("（無）"); r++; }
+    r++;
+  };
+  put("① 對帳表有繳費、但會員主檔不是有效會員（" + A.length + " 人）", ["員編", "姓名", "對帳表金額", "原因"], A, "#C0392B");
+  put("② 會員主檔是有效會員（在會／贊助）、但對帳表沒有繳費（" + Bl.length + " 人）", ["員編", "姓名", "主檔狀態", "原因"], Bl, "#B7860B");
+  put("③ 兩邊都有（" + okN + " 人）：對帳表金額 vs 已入帳金額", ["員編", "姓名", "主檔狀態", "對帳表金額", "已入帳（繳費明細／贊助金）", "差額", "結果"], C, "#1A3A6B");
+  [90, 90, 110, 110, 190, 80, 110].forEach(function (w, i) { T.setColumnWidth(i + 1, w); }); T.setColumnWidth(4, 260);
+  ss.setActiveSheet(T);
+  var nValid = Object.keys(mem).filter(function (id) { return valid(mem[id].status); }).length;
+  ui.alert("✅ 對帳表 ⇄ 有效會員（只讀）\n\n會員主檔有效會員（在會＋贊助）：" + nValid + " 人\n對帳表有繳費的人：" + Object.keys(inTable).length + " 人\n\n① 對帳表有繳費、主檔不是有效會員：" + A.length + " 人\n② 主檔是有效會員、對帳表沒有繳費：" + Bl.length + " 人\n③ 兩邊都有：" + okN + " 人\n\n①和②都是 0 人，代表兩份名單完全是同一批人。細節看「對帳表vs有效會員」分頁。");
+}
