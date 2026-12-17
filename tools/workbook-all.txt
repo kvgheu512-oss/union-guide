@@ -1412,7 +1412,16 @@ function 讀手動對帳_(ss) {
     if (id && nm) people.push({ id: id, name: nm, amt: amt > 0 ? amt : 0, note: note, found: ci.found != null && String(v[r][ci.found]).trim() !== "", title: ci.title != null ? String(v[r][ci.title] == null ? "" : v[r][ci.title]).trim() : "", unit: ci.unit != null ? String(v[r][ci.unit] == null ? "" : v[r][ci.unit]).trim() : "" });
     else if ((amt > 0 || note) && !/總計|合計|小計|帳戶|餘額/.test(note)) extra.push({ amt: amt > 0 ? amt : 0, note: note });   // 總計列、帳戶餘額列不是款項，不算
   }
+  // 贊助會員以「會員主檔」為準（狀態＝贊助，或會員類別含「贊助」）；手搓帳沒有職稱欄也不會把贊助會員當成正式會員
+  var sp = 贊助名單_(ss); people.forEach(function (q) { if (sp[q.id] && !/公職|公務/.test(q.title || "")) q.title = (q.title ? q.title + "／" : "") + "公職（贊助會員）"; });
   return { people: people, extra: extra, sheetName: S.getName() };
+}
+function 贊助名單_(ss) {
+  var out = {}, M = ss.getSheetByName("會員主檔"); if (!M || M.getLastRow() < 2) return out;
+  var mo = 會員偏移_(M), lc = M.getLastColumn(), hd = M.getRange(1, 1, 1, lc).getValues()[0].map(function (c) { return String(c == null ? "" : c).replace(/\s/g, ""); });
+  var ct = hd.indexOf("會員類別"), v = M.getRange(2, 1, M.getLastRow() - 1, lc).getValues();
+  v.forEach(function (r) { var id = String(r[mo] == null ? "" : r[mo]).trim(); if (!id) return; var st = String(r[6 + mo] == null ? "" : r[6 + mo]).trim(), ty = ct >= 0 ? String(r[ct] == null ? "" : r[ct]) : ""; if (st === "贊助" || ty.indexOf("贊助") >= 0) out[id] = true; });
+  return out;
 }
 
 function 帳號對照建議() {
@@ -1957,7 +1966,7 @@ function 銀行對手動對帳() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026121607";
+var 程式版本_ = "2026121701";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
