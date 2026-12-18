@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 if [ -n "$1" ]; then
   V="$1"
 else
-  TODAY="$(date +%Y%m%d)"
+  TODAY="$(TZ=Asia/Taipei date +%Y%m%d)"
   CUR="$(cat ver.txt 2>/dev/null | tr -d '[:space:]')"
   if [ "${CUR:0:8}" = "$TODAY" ]; then
     SEQ=$(( 10#${CUR:8:2} + 1 ))
