@@ -2062,6 +2062,76 @@ function 記住對帳總覽員編() {
   對帳表總覽_();
 }
 
+/* ═══ 預算分頁＋收支日記簿「預算科目」欄（12/19）═══
+   預算期間：115 年 8 月–12 月（準則曆年制，2026 曆年自然涵蓋）。科目結構照理事長的預算表（款／項／目）。
+   ①建立「預算」分頁：預算金額（黃底）由你自己填；小計、本期總收入／總支出／結餘是公式。已經有「預算」分頁就不覆蓋你填的金額。
+   ②在「收支日記簿」最右邊加一欄「預算科目」（下拉選單），每筆支出（或捐款）選一個「目」，之後預算決算才算得到目。 */
+var 預算科目_ = [
+  ["1", "收入", "款"], ["1-A", "會費", "項"],
+  ["1-A-1", "入會費（八折）", "目"], ["1-A-2", "入會費（九折）", "目"],
+  ["1-A-3", "經常性會費（8-12月）", "目"], ["1-A-4", "經常性會費（11-12月）", "目"], ["1-A-5", "經常性會費（12月）", "目"],
+  ["1-B", "捐款", "目"], ["1-C", "郵局成立費", "目"],
+  ["2", "支出", "款"], ["2-A", "人事費用", "項"], ["2-A-1", "顧問費", "目"], ["2-A-2", "秘書費", "目"],
+  ["2-B", "辦公支出", "項"], ["2-B-1", "文具費", "目"], ["2-B-2", "印刷費", "目"], ["2-B-3", "郵電費", "目"], ["2-B-4", "數位費", "目"], ["2-B-5", "差旅費", "目"], ["2-B-6", "辦公室租金", "目"], ["2-B-7", "辦公雜費", "目"],
+  ["2-C", "業務費", "項"], ["2-C-1", "活動費", "目"], ["2-C-2", "會議費", "目"], ["2-C-3", "勞工教育費", "目"]
+];
+function 建立預算分頁() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), J = ss.getSheetByName("收支日記簿"), made = false;
+  var T = ss.getSheetByName("預算");
+  if (!T) {
+    made = true; T = ss.insertSheet("預算");
+    var head = ["編號", "科目", "預算金額（元）", "實際（預算決算自動算）", "差額（預算−實際）", "執行率", "說明", "", "下拉選單用（勿改）"];
+    T.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+    T.getRange("A:A").setNumberFormat("@");
+    var rows = [], list = [], r = 2, firstRow = {}, lastRow = {};
+    預算科目_.forEach(function (x) {
+      rows.push([x[0], (x[2] === "目" ? "　　" : (x[2] === "項" ? "　" : "")) + x[1], "", "", "", "", ""]);
+      if (x[2] === "目") list.push(x[0] + " " + x[1]);
+    });
+    T.getRange(2, 1, rows.length, 7).setValues(rows);
+    // 小計公式：項＝底下各目加總，款＝底下各項加總
+    var rowOf = {}; 預算科目_.forEach(function (x, i) { rowOf[x[0]] = i + 2; });
+    預算科目_.forEach(function (x, i) {
+      var rr = i + 2;
+      if (x[2] === "目") { T.getRange(rr, 3).setBackground("#FFF4CC").setNumberFormat("#,##0"); T.getRange(rr, 5).setFormula('=IF(C' + rr + '="","",C' + rr + '-N(D' + rr + '))'); T.getRange(rr, 6).setFormula('=IF(OR(C' + rr + '="",C' + rr + '=0),"",N(D' + rr + ')/C' + rr + ')'); }
+      else {
+        var kids = 預算科目_.filter(function (y) { return y[0] !== x[0] && y[0].indexOf(x[0] + "-") === 0 && (x[2] === "項" ? y[2] === "目" : y[2] === "項" || (y[2] === "目" && y[0].split("-").length === 2)); });
+        var parts = kids.map(function (y) { return "C" + rowOf[y[0]]; });
+        if (parts.length) T.getRange(rr, 3).setFormula("=SUM(" + parts.join(",") + ")"); 
+        var dparts = kids.map(function (y) { return "N(D" + rowOf[y[0]] + ")"; }); if (dparts.length) T.getRange(rr, 4).setFormula("=" + dparts.join("+"));
+        T.getRange(rr, 5).setFormula('=IF(C' + rr + '="","",C' + rr + '-N(D' + rr + '))'); T.getRange(rr, 6).setFormula('=IF(OR(C' + rr + '="",C' + rr + '=0),"",N(D' + rr + ')/C' + rr + ')');
+        T.getRange(rr, 1, 1, 7).setFontWeight("bold"); T.getRange(rr, 3, 1, 3).setNumberFormat("#,##0");
+        if (x[2] === "款") T.getRange(rr, 1, 1, 7).setBackground("#E6ECF5");
+      }
+      T.getRange(rr, 6).setNumberFormat("0%");
+    });
+    var n = rows.length + 3;
+    T.getRange(n, 2).setValue("本期總收入").setFontWeight("bold"); T.getRange(n, 3).setFormula("=C" + rowOf["1"]); T.getRange(n, 4).setFormula("=D" + rowOf["1"]);
+    T.getRange(n + 1, 2).setValue("本期總支出").setFontWeight("bold"); T.getRange(n + 1, 3).setFormula("=C" + rowOf["2"]); T.getRange(n + 1, 4).setFormula("=D" + rowOf["2"]);
+    T.getRange(n + 2, 2).setValue("本期結餘").setFontWeight("bold"); T.getRange(n + 2, 3).setFormula("=N(C" + n + ")-N(C" + (n + 1) + ")"); T.getRange(n + 2, 4).setFormula("=N(D" + n + ")-N(D" + (n + 1) + ")");
+    T.getRange(n, 3, 3, 2).setNumberFormat("#,##0").setFontWeight("bold");
+    T.getRange(n + 4, 2).setValue("期間：115 年 8 月–12 月（成立日 115/08/30）。黃底格子填預算金額；小計與本期結餘自動算。「實際」等做好預算決算報表再自動填入。").setFontStyle("italic");
+    T.getRange(2, 9, list.length, 1).setValues(list.map(function (x) { return [x]; })).setFontColor("#888888");
+    T.setFrozenRows(1); [70, 200, 130, 170, 140, 80, 260, 20, 220].forEach(function (w, i) { T.setColumnWidth(i + 1, w); });
+  }
+  var jmsg = "（沒有「收支日記簿」分頁，沒加欄）";
+  if (J) {
+    var have = J.getRange(1, 22).getValue();
+    if (String(have).trim() === "預算科目") jmsg = "「收支日記簿」本來就有「預算科目」欄。";
+    else if (String(have).trim() !== "") jmsg = "⚠ 日記簿第 22 欄（V 欄）已經有東西「" + have + "」，沒有動它。";
+    else {
+      J.getRange(1, 22).setValue("預算科目").setFontWeight("bold").setBackground(J.getRange(1, 21).getBackground()).setFontColor(J.getRange(1, 21).getFontColor());
+      J.setColumnWidth(22, 190); jmsg = "已在「收支日記簿」最右邊（V 欄）加「預算科目」欄。";
+    }
+    if (String(J.getRange(1, 22).getValue()).trim() === "預算科目") {
+      try { J.getRange("V2:V5000").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(T.getRange("I2:I40"), true).setAllowInvalid(true).build()); } catch (e) {}
+    }
+  }
+  ss.setActiveSheet(T);
+  ui.alert((made ? "✅ 已建立「預算」分頁。\n\n到黃底的「預算金額」格子，把理事長預算表的金額填進去（小計和結餘自動算）。\n" : "「預算」分頁本來就有，沒有覆蓋你填的金額。\n") + "\n" + jmsg + "\n\n之後記支出時，在日記簿「預算科目」欄選對應的「目」（例：2-B-1 文具費）。");
+}
+
 /* ═══ 校正繳費日期（12/18）═══
    「對帳解析」當初把轉帳的繳費日期暫用 12/7（備註有「日期暫用對帳日」）。會計月報是依繳費日期分月，所以要換成銀行入帳的真正匯款日。
    兩步：①「🗓 校正繳費日期（預覽）」只產生「繳費日期校正」分頁，不改任何資料 ②你看過、把「狀態」留成「確認」，再按「✅ 套用繳費日期校正」才寫入。
@@ -2218,7 +2288,7 @@ function 銀行對手動對帳() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026121901";
+var 程式版本_ = "2026121902";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -2238,6 +2308,7 @@ function onOpen() {
     .addItem("🏦 對帳表 vs 銀行（逐人）", "對帳表對銀行逐人")
     .addItem("👥 對帳表 vs 有效會員名單", "對帳表對有效會員")
     .addItem("📌 記住對帳總覽認不出的入帳（填了員編的）", "記住對帳總覽員編")
+    .addItem("📊 建立預算分頁（並在日記簿加「預算科目」欄）", "建立預算分頁")
     .addItem("🗓 校正繳費日期（預覽，不改資料）", "校正繳費日期預覽")
     .addItem("✅ 套用繳費日期校正", "套用繳費日期校正")
     .addItem("🧩 手動對帳→帳號對照建議", "帳號對照建議")
