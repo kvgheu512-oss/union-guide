@@ -1893,12 +1893,109 @@ function 對帳表對有效會員() {
 
 /* ═══ 三重校對（一鍵）（12/16）═══
    手動對帳表 ⇄ ①自動紀錄（雙重對帳）②銀行入帳（逐人）③有效會員名單，依序各跑一次（每一步跳一個視窗，按確定看下一步）。全部只讀。 */
-function 三重校對() {
-  var ui = SpreadsheetApp.getUi();
-  ui.alert("三重校對（只讀，共 3 步）\n\n第 1 步：手動對帳表 ⇄ 自動紀錄（每人金額有沒有記對）\n第 2 步：手動對帳表 ⇄ 銀行入帳（錢有沒有真的進來）\n第 3 步：手動對帳表 ⇄ 有效會員名單（是不是同一批人）\n\n每一步跳出視窗，看完按「確定」才會做下一步。");
-  雙重對帳();
-  對帳表對銀行逐人();
-  對帳表對有效會員();
+function 三重校對() { 對帳表總覽_(); }
+
+/* ═══ 對帳總覽（三重校對合一）（12/18）═══
+   每月對帳用：一次比 ①總務手搓帳 ②繳費明細／贊助金（也就是開收據的依據）③銀行入帳 ④會員主檔狀態，結果合成一張「對帳總覽」分頁。
+   有問題的人排最上面（紅＝要處理、黃＝待查／等資料），每人一列、寫白話原因。只讀，不會改任何資料。
+   銀行認人：帳號對照 → 摘要姓名（＋金額）→ 金額唯一。成立大會現金 2,000 不在轉帳裡，不拿去比銀行。 */
+function 對帳表總覽_() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi();
+  var B = ss.getSheetByName("銀行入帳"), M = ss.getSheetByName("會員主檔"), P = ss.getSheetByName("繳費明細"), J = ss.getSheetByName("收支日記簿");
+  if (!B || B.getLastRow() < 2) { ui.alert("「銀行入帳」是空的或不存在。"); return; }
+  if (!M) { ui.alert("找不到「會員主檔」。"); return; }
+  var src = 讀手動對帳_(ss); if (src.error) { ui.alert("❌ " + src.error); return; }
+  var people = src.people, byId = {}; people.forEach(function (p) { byId[p.id] = p; });
+  var mo = 會員偏移_(M), ml = M.getLastRow(), mem = {};
+  (ml >= 2 ? M.getRange(2, 1 + mo, ml - 1, 7).getValues() : []).forEach(function (r) { var id = String(r[0]).trim(); if (id && !/^範例/.test(id)) mem[id] = { name: String(r[1]).trim(), status: String(r[6]).trim() }; });
+  var valid = function (s) { return s === "在會" || s === "贊助"; };
+  var sum = {}; if (P && P.getLastRow() >= 2) P.getRange(2, 1, P.getLastRow() - 1, 13).getValues().forEach(function (r) { var st = String(r[11]).trim(); if (st === "已入帳" || st === "已開收據") { var id = String(r[2]).trim(); sum[id] = (sum[id] || 0) + (Number(r[8]) || 0); } });
+  var jsum = {}; if (J) J.getRange(2, 1, 4999, 11).getValues().forEach(function (r) { var mm = String(r[10]).match(/^贊助-對帳(?:現金|1207)-(.+)$/); if (mm) jsum[mm[1]] = (jsum[mm[1]] || 0) + (Number(r[6]) || 0); });
+  // —— 銀行逐筆認人（候選＝手搓帳的人＋會員主檔的有效會員）——
+  var pool = people.slice(); Object.keys(mem).forEach(function (id) { if (valid(mem[id].status) && !byId[id]) pool.push({ id: id, name: mem[id].name, amt: 0, found: false, title: "" }); });
+  var poolById = {}; pool.forEach(function (p) { poolById[p.id] = p; });
+  var AC = ss.getSheetByName("帳號對照"), map = {};
+  (AC && AC.getLastRow() >= 2 ? AC.getRange(2, 1, AC.getLastRow() - 1, 2).getValues() : []).forEach(function (r) { var a = String(r[0]).trim(), id = String(r[1]).trim(); if (a && id) map[a] = id; });
+  var nick = 取得暱稱對照_(ss), bv = B.getRange(2, 1, B.getLastRow() - 1, 5).getValues(), got = {}, loose = [], bankSum = 0, bankN = 0, looseSum = 0;
+  bv.forEach(function (b) {
+    var amt = Number(b[1]); if (!(amt > 0)) return; bankSum += amt; bankN++;
+    var date = String(b[0]).trim(), a5 = String(b[2]).trim(), desc = String(b[3]).trim(), id = "", how = "";
+    if (map[a5] && poolById[map[a5]]) { id = map[a5]; how = "帳號對照"; }
+    if (!id) {
+      var hits = 嚴格優先(pool, desc);
+      nick.forEach(function (x) { if (desc.replace(/\s+/g, "").indexOf(x.nick) >= 0 && poolById[x.id] && hits.indexOf(poolById[x.id]) < 0) hits.push(poolById[x.id]); });
+      var both = hits.filter(function (p) { return p.amt === amt; });
+      if (both.length === 1) { id = both[0].id; how = "姓名＋金額"; }
+      else if (hits.length === 1) { id = hits[0].id; how = "只有姓名"; }
+    }
+    if (!id) { var am = people.filter(function (p) { return p.amt === amt; }); if (am.length === 1) { id = am[0].id; how = "金額唯一（沒名字）"; } }
+    if (id) { (got[id] = got[id] || []).push({ amt: amt, how: how }); } else { loose.push([date, amt, a5, desc]); looseSum += amt; }
+  });
+  // —— 要列出的人 ——
+  var ids = [], seen = {}, add = function (id) { if (id && !seen[id]) { seen[id] = true; ids.push(id); } };
+  people.forEach(function (p) { add(p.id); });
+  Object.keys(mem).forEach(function (id) { if (valid(mem[id].status)) add(id); });
+  Object.keys(sum).forEach(add); Object.keys(jsum).forEach(add); Object.keys(got).forEach(add);
+  var rows = [], nRed = 0, nYel = 0, nOk = 0, manTotal = 0, autoTotal = 0, cashN = 0;
+  ids.forEach(function (id) {
+    var p = byId[id] || poolById[id] || { id: id, name: (mem[id] || {}).name || "", amt: 0, found: false, title: "" };
+    var m = mem[id], pub = 對帳公職_(p), man = p.amt + (p.found ? 2000 : 0), manT = p.amt;
+    var auto = pub ? (jsum[id] || 0) : (sum[id] || 0), arr = got[id] || [], g = arr.reduce(function (a, x) { return a + x.amt; }, 0);
+    var how = arr.map(function (x) { return x.how; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join("、");
+    if (man === 0 && auto === 0 && g === 0 && !(m && valid(m.status))) return;
+    if (p.found) cashN++;
+    manTotal += man; autoTotal += auto;
+    var iss = [], lv = 0, up = function (n, t) { iss.push(t); if (n > lv) lv = n; };
+    // ① 會員主檔狀態
+    if (man > 0 || auto > 0 || g > 0) {
+      if (!m) up(2, "會員主檔找不到這個員編");
+      else if (!valid(m.status)) up(2, "會員主檔狀態是「" + (m.status || "空白") + "」，不是在會／贊助");
+    } else if (m && valid(m.status)) up(1, "有效會員，但三邊都沒有繳費紀錄");
+    // ② 手搓帳 vs 繳費明細（＝收據的依據）
+    var d = man - auto;
+    if (d !== 0) {
+      if (man > 0 && auto === 0) up(2, "手搓帳有 " + man.toLocaleString() + " 元，繳費明細還沒入帳（要先「入帳對應」或「對帳解析」）");
+      else if (man === 0 && auto > 0) up(1, "繳費明細有 " + auto.toLocaleString() + " 元，手搓帳還沒記" + (g > 0 ? "（銀行已有入帳，手搓帳待補記）" : "，銀行也沒對到，請查"));
+      else up(2, "手搓帳 " + man.toLocaleString() + "、繳費明細 " + auto.toLocaleString() + "，差 " + d.toLocaleString());
+    }
+    // ③ 銀行（成立大會現金不在轉帳裡，只比轉帳部分）
+    var expB = (man === 0 && auto > 0) ? auto : manT;
+    if (!(expB === 0 && g === 0)) {
+      if (g === expB) { /* 一致 */ }
+      else if (g === 0) up(1, "銀行還沒看到 " + expB.toLocaleString() + " 元（可能還沒下載，或摘要認不出是他）");
+      else up(2, "銀行對到 " + g.toLocaleString() + "，應為 " + expB.toLocaleString() + "（差 " + (expB - g).toLocaleString() + "）");
+    }
+    var res = lv === 0 ? "✅ 三方一致" : (lv === 1 ? "🟡 待查" : "🔴 要處理");
+    if (lv === 2) nRed++; else if (lv === 1) nYel++; else nOk++;
+    rows.push({ lv: lv, row: [id, p.name || (m ? m.name : ""), pub ? "贊助" : "會員", man, auto, g, res, iss.join("；"), how] });
+  });
+  rows.sort(function (a, b) { return b.lv - a.lv; });
+  var ver = (typeof 程式版本_ !== "undefined") ? 程式版本_ : "";
+  var T = ss.getSheetByName("對帳總覽") || ss.insertSheet("對帳總覽"); T.clear();
+  var concl = nRed + nYel === 0 ? "✅ 全部一致，本期沒有要處理的。" : "本期要處理 " + nRed + " 人（紅），待查 " + nYel + " 人（黃），三方一致 " + nOk + " 人。";
+  var top = [
+    ["對帳總覽（只讀）", ""], ["結論", concl], ["程式版本／手搓帳分頁", ver + "／" + src.sheetName],
+    ["手搓帳合計（含成立大會現金）", manTotal], ["繳費明細＋贊助金合計（收據依據）", autoTotal],
+    ["銀行入帳（" + bankN + " 筆）", bankSum], ["　其中認不出是誰的（" + loose.length + " 筆）", looseSum],
+    ["成立大會現金（" + cashN + " 人 × 2,000，應是現金存入）", cashN * 2000]
+  ];
+  T.getRange(1, 1, top.length, 2).setValues(top).setFontWeight("bold"); T.getRange(4, 2, 5, 1).setNumberFormat("#,##0"); T.getRange(2, 2).setFontSize(12);
+  T.getRange(2, 2).setBackground(nRed ? "#FDE2E2" : (nYel ? "#FFF4CC" : "#DFF3E3"));
+  var r0 = top.length + 2, head = ["員編", "姓名", "類別", "手搓帳", "繳費明細／贊助金", "銀行（轉帳）", "結果", "原因與建議", "銀行認人依據"];
+  T.getRange(r0, 1, 1, head.length).setValues([head]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  if (rows.length) {
+    var vals = rows.map(function (x) { return x.row; });
+    T.getRange(r0 + 1, 1, vals.length, head.length).setNumberFormat("@").setValues(vals); T.getRange(r0 + 1, 4, vals.length, 3).setNumberFormat("#,##0");
+    rows.forEach(function (x, i) { var rg = T.getRange(r0 + 1 + i, 1, 1, head.length); if (x.lv === 2) rg.setBackground("#FDE2E2"); else if (x.lv === 1) rg.setBackground("#FFF4CC"); else T.getRange(r0 + 1 + i, 7).setBackground("#DFF3E3"); });
+  }
+  var r1 = r0 + rows.length + 3;
+  T.getRange(r1 - 1, 1).setValue("▼ 銀行有入帳、但認不出是誰（成立大會現金存入、開戶、善心捐款，或還沒對應的新入帳）").setFontWeight("bold");
+  T.getRange(r1, 1, 1, 4).setValues([["日期", "金額", "帳號後5碼", "摘要／附言"]]).setFontWeight("bold").setBackground("#B7860B").setFontColor("#FFFFFF");
+  if (loose.length) { T.getRange(r1 + 1, 1, loose.length, 4).setNumberFormat("@").setValues(loose); T.getRange(r1 + 1, 2, loose.length, 1).setNumberFormat("#,##0"); }
+  [90, 90, 70, 100, 130, 110, 100, 470, 140].forEach(function (w, i) { T.setColumnWidth(i + 1, w); }); T.setColumnWidth(1, 300);
+  ss.setActiveSheet(T);
+  var worst = rows.filter(function (x) { return x.lv > 0; }).slice(0, 12).map(function (x) { var q = x.row; return (x.lv === 2 ? "🔴 " : "🟡 ") + (q[1] || q[0]) + "｜手搓帳 " + Number(q[3]).toLocaleString() + "｜明細 " + Number(q[4]).toLocaleString() + "｜銀行 " + Number(q[5]).toLocaleString() + "｜" + q[7]; });
+  ui.alert("✅ 對帳總覽完成（只讀）\n使用的手搓帳分頁：「" + src.sheetName + "」\n\n" + concl + (worst.length ? "\n\n" + worst.join("\n") + (nRed + nYel > 12 ? "\n…（其餘請看「對帳總覽」分頁）" : "") : "") + "\n\n銀行入帳 " + bankSum.toLocaleString() + "，其中認不出是誰的 " + loose.length + " 筆、" + looseSum.toLocaleString() + "。\n細節看「對帳總覽」分頁（紅＝要處理、黃＝待查）。");
 }
 
 
@@ -1966,7 +2063,7 @@ function 銀行對手動對帳() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026121701";
+var 程式版本_ = "2026121801";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -1981,7 +2078,7 @@ function onOpen() {
     .addItem("✅ 套用對帳解析（寫進繳費明細）", "套用對帳解析")
     .addItem("🔢 建立工會會員編號＋會員類別", "建立工會會員編號")
     .addItem("⚡ 銀行入帳 vs 手動對帳（一次對完）", "銀行對手動對帳")
-    .addItem("✅ 三重校對（一鍵：自動紀錄＋銀行＋有效會員）", "三重校對")
+    .addItem("✅ 對帳總覽（三重校對：手搓帳＋收據依據＋銀行＋會員，一鍵）", "三重校對")
     .addItem("🔎 雙重對帳（手動 vs 自動）", "雙重對帳")
     .addItem("🏦 對帳表 vs 銀行（逐人）", "對帳表對銀行逐人")
     .addItem("👥 對帳表 vs 有效會員名單", "對帳表對有效會員")
