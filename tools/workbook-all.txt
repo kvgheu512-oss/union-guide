@@ -1895,24 +1895,10 @@ function 對帳表對有效會員() {
    手動對帳表 ⇄ ①自動紀錄（雙重對帳）②銀行入帳（逐人）③有效會員名單，依序各跑一次（每一步跳一個視窗，按確定看下一步）。全部只讀。 */
 function 三重校對() { 對帳表總覽_(); }
 
-/* ═══ 對帳總覽（三重校對合一）（12/18）═══
-   每月對帳用：一次比 ①總務手搓帳 ②繳費明細／贊助金（也就是開收據的依據）③銀行入帳 ④會員主檔狀態，結果合成一張「對帳總覽」分頁。
-   有問題的人排最上面（紅＝要處理、黃＝待查／等資料），每人一列、寫白話原因。只讀，不會改任何資料。
-   銀行認人：帳號對照 → 摘要姓名（＋金額）→ 金額唯一。成立大會現金 2,000 不在轉帳裡，不拿去比銀行。 */
-function 對帳表總覽_() {
-  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi();
-  var B = ss.getSheetByName("銀行入帳"), M = ss.getSheetByName("會員主檔"), P = ss.getSheetByName("繳費明細"), J = ss.getSheetByName("收支日記簿");
-  if (!B || B.getLastRow() < 2) { ui.alert("「銀行入帳」是空的或不存在。"); return; }
-  if (!M) { ui.alert("找不到「會員主檔」。"); return; }
-  var src = 讀手動對帳_(ss); if (src.error) { ui.alert("❌ " + src.error); return; }
-  var people = src.people, byId = {}; people.forEach(function (p) { byId[p.id] = p; });
-  var mo = 會員偏移_(M), ml = M.getLastRow(), mem = {};
-  (ml >= 2 ? M.getRange(2, 1 + mo, ml - 1, 7).getValues() : []).forEach(function (r) { var id = String(r[0]).trim(); if (id && !/^範例/.test(id)) mem[id] = { name: String(r[1]).trim(), status: String(r[6]).trim() }; });
-  var valid = function (s) { return s === "在會" || s === "贊助"; };
-  var sum = {}; if (P && P.getLastRow() >= 2) P.getRange(2, 1, P.getLastRow() - 1, 13).getValues().forEach(function (r) { var st = String(r[11]).trim(); if (st === "已入帳" || st === "已開收據") { var id = String(r[2]).trim(); sum[id] = (sum[id] || 0) + (Number(r[8]) || 0); } });
-  var jsum = {}; if (J) J.getRange(2, 1, 4999, 11).getValues().forEach(function (r) { var mm = String(r[10]).match(/^贊助-對帳(?:現金|1207)-(.+)$/); if (mm) jsum[mm[1]] = (jsum[mm[1]] || 0) + (Number(r[6]) || 0); });
-  // —— 銀行逐筆認人（候選＝手搓帳的人＋會員主檔的有效會員）——
-  var pool = people.slice(); Object.keys(mem).forEach(function (id) { if (valid(mem[id].status) && !byId[id]) pool.push({ id: id, name: mem[id].name, amt: 0, found: false, title: "" }); });
+/* 銀行逐筆認人（對帳總覽、校正繳費日期共用）：帳號對照 → 入帳對應（你填過的員編）→ 姓名＋金額 → （第二輪）只有姓名／金額唯一，且他的金額還沒對滿才算。
+   回傳 got（員編→[{amt,how,date,a5}]）、loose（認不出的列）、bankSum／bankN／looseSum。 */
+function 銀行認人_(ss, B, people, pool) {
+  var byId = {}; people.forEach(function (p) { byId[p.id] = p; });
   var poolById = {}; pool.forEach(function (p) { poolById[p.id] = p; });
   var AC = ss.getSheetByName("帳號對照"), map = {};
   (AC && AC.getLastRow() >= 2 ? AC.getRange(2, 1, AC.getLastRow() - 1, 2).getValues() : []).forEach(function (r) { var a = String(r[0]).trim(), id = String(r[1]).trim(); if (a && id) map[a] = id; });
@@ -1937,7 +1923,7 @@ function 對帳表總覽_() {
       var both = hits.filter(function (p) { return p.amt === amt; });
       if (both.length === 1) { id = both[0].id; how = "姓名＋金額"; }
     }
-    if (id) { (got[id] = got[id] || []).push({ amt: amt, how: how }); } else weakRows.push({ date: date, amt: amt, a5: a5, desc: desc });
+    if (id) { (got[id] = got[id] || []).push({ amt: amt, how: how, date: date, a5: a5 }); } else weakRows.push({ date: date, amt: amt, a5: a5, desc: desc });
   });
   // 第二輪：只靠名字、或只靠金額唯一的——只有「他的金額還沒對滿」才收，否則放進「認不出」並寫出猜測，避免把別人的錢算給他
   weakRows.forEach(function (w) {
@@ -1948,11 +1934,34 @@ function 對帳表總覽_() {
     var hint = "";
     if (cand) {
       var exp = byId[cand.id] ? byId[cand.id].amt : null;   // 手搓帳有他的轉帳金額；只在會員主檔的新會員沒有上限
-      if (exp === null || exp === 0 || gotSum(cand.id) + w.amt <= exp) { (got[cand.id] = got[cand.id] || []).push({ amt: w.amt, how: how }); return; }
+      if (exp === null || exp === 0 || gotSum(cand.id) + w.amt <= exp) { (got[cand.id] = got[cand.id] || []).push({ amt: w.amt, how: how, date: w.date, a5: w.a5 }); return; }
       hint = "可能是「" + cand.name + "」（只靠" + how + "，但他的 " + exp.toLocaleString() + " 元已對滿，所以沒算給他）";
     } else if (hits.length > 1) hint = "名字像好幾個人：" + hits.map(function (p) { return p.name; }).join("、");
     loose.push([w.date, w.amt, w.a5, w.desc, hint, ""]); looseSum += w.amt;
   });
+  return { got: got, loose: loose, bankSum: bankSum, bankN: bankN, looseSum: looseSum };
+}
+
+/* ═══ 對帳總覽（三重校對合一）（12/18）═══
+   每月對帳用：一次比 ①總務手搓帳 ②繳費明細／贊助金（也就是開收據的依據）③銀行入帳 ④會員主檔狀態，結果合成一張「對帳總覽」分頁。
+   有問題的人排最上面（紅＝要處理、黃＝待查／等資料），每人一列、寫白話原因。只讀，不會改任何資料。
+   銀行認人：帳號對照 → 摘要姓名（＋金額）→ 金額唯一。成立大會現金 2,000 不在轉帳裡，不拿去比銀行。 */
+function 對帳表總覽_() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi();
+  var B = ss.getSheetByName("銀行入帳"), M = ss.getSheetByName("會員主檔"), P = ss.getSheetByName("繳費明細"), J = ss.getSheetByName("收支日記簿");
+  if (!B || B.getLastRow() < 2) { ui.alert("「銀行入帳」是空的或不存在。"); return; }
+  if (!M) { ui.alert("找不到「會員主檔」。"); return; }
+  var src = 讀手動對帳_(ss); if (src.error) { ui.alert("❌ " + src.error); return; }
+  var people = src.people, byId = {}; people.forEach(function (p) { byId[p.id] = p; });
+  var mo = 會員偏移_(M), ml = M.getLastRow(), mem = {};
+  (ml >= 2 ? M.getRange(2, 1 + mo, ml - 1, 7).getValues() : []).forEach(function (r) { var id = String(r[0]).trim(); if (id && !/^範例/.test(id)) mem[id] = { name: String(r[1]).trim(), status: String(r[6]).trim() }; });
+  var valid = function (s) { return s === "在會" || s === "贊助"; };
+  var sum = {}; if (P && P.getLastRow() >= 2) P.getRange(2, 1, P.getLastRow() - 1, 13).getValues().forEach(function (r) { var st = String(r[11]).trim(); if (st === "已入帳" || st === "已開收據") { var id = String(r[2]).trim(); sum[id] = (sum[id] || 0) + (Number(r[8]) || 0); } });
+  var jsum = {}; if (J) J.getRange(2, 1, 4999, 11).getValues().forEach(function (r) { var mm = String(r[10]).match(/^贊助-對帳(?:現金|1207)-(.+)$/); if (mm) jsum[mm[1]] = (jsum[mm[1]] || 0) + (Number(r[6]) || 0); });
+  // —— 銀行逐筆認人（候選＝手搓帳的人＋會員主檔的有效會員）——
+  var pool = people.slice(); Object.keys(mem).forEach(function (id) { if (valid(mem[id].status) && !byId[id]) pool.push({ id: id, name: mem[id].name, amt: 0, found: false, title: "" }); });
+  var poolById = {}; pool.forEach(function (p) { poolById[p.id] = p; });
+  var bk = 銀行認人_(ss, B, people, pool), got = bk.got, loose = bk.loose, bankSum = bk.bankSum, bankN = bk.bankN, looseSum = bk.looseSum;
   // —— 要列出的人 ——
   var ids = [], seen = {}, add = function (id) { if (id && !seen[id]) { seen[id] = true; ids.push(id); } };
   people.forEach(function (p) { add(p.id); });
@@ -2053,6 +2062,97 @@ function 記住對帳總覽員編() {
   對帳表總覽_();
 }
 
+/* ═══ 校正繳費日期（12/18）═══
+   「對帳解析」當初把轉帳的繳費日期暫用 12/7（備註有「日期暫用對帳日」）。會計月報是依繳費日期分月，所以要換成銀行入帳的真正匯款日。
+   兩步：①「🗓 校正繳費日期（預覽）」只產生「繳費日期校正」分頁，不改任何資料 ②你看過、把「狀態」留成「確認」，再按「✅ 套用繳費日期校正」才寫入。
+   保守規則：只在「這個人的銀行入帳合計＝他那幾列的金額合計」且「全部同一天」時才建議校正；金額對不上、分多天、認不出的，一律不動，列出原因讓你手動處理。
+   範圍：繳費明細核對碼「對帳1207-員編」的列（日期是 12/7 或備註有暫用對帳日），以及收支日記簿憑證「贊助-對帳1207-員編」的列。成立大會現金（對帳現金-）不動。 */
+function 銀行日期轉換_(v) {
+  if (Object.prototype.toString.call(v) === "[object Date]") return v;
+  var m = String(v).trim().match(/^(\d{2,3})\/(\d{1,2})\/(\d{1,2})/);
+  return m ? new Date(parseInt(m[1], 10) + 1911, parseInt(m[2], 10) - 1, parseInt(m[3], 10)) : null;
+}
+function 日期字串_(d) { return Utilities.formatDate(d, "Asia/Taipei", "yyyy-MM-dd"); }
+function 校正繳費日期預覽() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), P = ss.getSheetByName("繳費明細"), B = ss.getSheetByName("銀行入帳"), J = ss.getSheetByName("收支日記簿");
+  if (!P || !B || B.getLastRow() < 2) { ui.alert("找不到「繳費明細」或「銀行入帳」是空的。"); return; }
+  var src = 讀手動對帳_(ss); if (src.error) { ui.alert("❌ " + src.error); return; }
+  var people = src.people, bk = 銀行認人_(ss, B, people, people), got = bk.got;
+  var pl = P.getLastRow(), pv = pl >= 2 ? P.getRange(2, 1, pl - 1, 13).getValues() : [], items = [];
+  pv.forEach(function (r, i) {
+    var code = String(r[0]).trim(), m = code.match(/^對帳1207-(.+)$/); if (!m) return;
+    var d = r[1], isTmp = String(r[12]).indexOf("日期暫用對帳日") >= 0 || (Object.prototype.toString.call(d) === "[object Date]" && 日期字串_(d) === "2026-12-07");
+    if (!isTmp) return;
+    items.push({ where: "繳費明細", row: i + 2, id: m[1], name: String(r[3]).trim(), what: String(r[5]).trim() + (r[6] ? " " + r[6] : ""), amt: Number(r[8]) || 0, cur: d, code: code });
+  });
+  var jv = []; if (J && J.getLastRow() >= 2) jv = J.getRange(2, 1, Math.min(J.getLastRow() - 1, 4999), 11).getValues();
+  jv.forEach(function (r, i) {
+    var m = String(r[10]).trim().match(/^贊助-對帳1207-(.+)$/); if (!m) return;
+    var d = r[0]; if (!(Object.prototype.toString.call(d) === "[object Date]" && 日期字串_(d) === "2026-12-07")) return;
+    items.push({ where: "收支日記簿", row: i + 2, id: m[1], name: (people.filter(function (p) { return p.id === m[1]; })[0] || {}).name || "", what: "贊助金", amt: Number(r[6]) || 0, cur: d, code: String(r[10]).trim() });
+  });
+  var byPerson = {}; items.forEach(function (x) { (byPerson[x.id] = byPerson[x.id] || []).push(x); });
+  var out = [], okN = 0, skipN = 0;
+  Object.keys(byPerson).forEach(function (id) {
+    var list = byPerson[id], tot = list.reduce(function (a, x) { return a + x.amt; }, 0), bank = got[id] || [], bsum = bank.reduce(function (a, x) { return a + x.amt; }, 0);
+    var dates = {}; bank.forEach(function (x) { var d = 銀行日期轉換_(x.date); if (d) dates[日期字串_(d)] = true; });
+    var dk = Object.keys(dates), weak = bank.some(function (x) { return /只有姓名|金額唯一/.test(x.how); }), judge = "", newD = "", st = "略過";
+    if (!bank.length) judge = "銀行沒對到這個人，不校正（可能還沒下載或認不出）";
+    else if (bsum !== tot) judge = "銀行對到 " + bsum.toLocaleString() + " 元，這個人的明細共 " + tot.toLocaleString() + " 元，金額不符，不校正";
+    else if (dk.length !== 1) judge = "分多天入帳（" + dk.join("、") + "），無法判斷哪一項費用是哪一天，請手動改";
+    else { newD = dk[0]; judge = "可校正" + (weak ? "（認人只靠姓名／金額，請看一眼）" : ""); st = weak ? "待確認" : "確認"; }
+    list.forEach(function (x) {
+      if (judge.indexOf("可校正") === 0) okN++; else skipN++;
+      out.push([id, x.name, x.where, x.what, x.amt, 日期字串_(x.cur), newD, judge, st, x.row, x.code]);
+    });
+  });
+  var T = ss.getSheetByName("繳費日期校正") || ss.insertSheet("繳費日期校正"); T.clear();
+  var head = ["員編", "姓名", "改哪張表", "項目", "金額", "目前日期", "銀行入帳日", "判斷", "狀態", "列號", "核對碼（驗證用）"];
+  T.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight("bold").setBackground("#1A3A6B").setFontColor("#FFFFFF");
+  if (out.length) {
+    T.getRange(2, 1, out.length, head.length).setNumberFormat("@").setValues(out); T.getRange(2, 5, out.length, 1).setNumberFormat("#,##0");
+    try { T.getRange(2, 9, out.length, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["確認", "待確認", "略過"], true).build()); } catch (e) {}
+    out.forEach(function (r, i) { if (String(r[7]).indexOf("可校正") !== 0) T.getRange(2 + i, 1, 1, head.length).setBackground("#FDE2E2"); else if (r[8] === "待確認") T.getRange(2 + i, 1, 1, head.length).setBackground("#FFF4CC"); });
+  }
+  T.setFrozenRows(1); [80, 80, 90, 130, 80, 100, 100, 420, 80, 60, 150].forEach(function (w, i) { T.setColumnWidth(i + 1, w); });
+  ss.setActiveSheet(T);
+  ui.alert("🗓 繳費日期校正預覽（只讀，還沒改任何資料）\n\n共 " + out.length + " 列要看：\n• 可校正：" + okN + " 列\n• 不校正（金額不符／分多天／認不出）：" + skipN + " 列（紅底，原因在「判斷」欄）\n\n到「繳費日期校正」分頁檢查：\n1.「目前日期」和「銀行入帳日」對不對\n2. 黃底（待確認）是認人靠姓名／金額的，看過再把「狀態」改成「確認」\n3. 不想改的列，狀態改「略過」\n\n都看完，再選「✅ 套用繳費日期校正」。");
+}
+function 套用繳費日期校正() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), T = ss.getSheetByName("繳費日期校正"), P = ss.getSheetByName("繳費明細"), J = ss.getSheetByName("收支日記簿");
+  if (!T || T.getLastRow() < 2) { ui.alert("還沒有「繳費日期校正」分頁或是空的，請先選「🗓 校正繳費日期（預覽）」。"); return; }
+  var tv = T.getRange(2, 1, T.getLastRow() - 1, 11).getValues(), done = 0, skip = [], errs = [];
+  tv.forEach(function (r, i) {
+    if (String(r[8]).trim() !== "確認") return;
+    if (String(r[7]).indexOf("可校正") !== 0) return;
+    var line = i + 2, where = String(r[2]).trim(), row = Number(r[9]), nd = String(r[6]).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!nd) { errs.push("第 " + line + " 列：銀行入帳日格式不對"); return; }
+    var d = new Date(Number(nd[1]), Number(nd[2]) - 1, Number(nd[3]));
+    if (where === "繳費明細") {
+      if (!P) { errs.push("第 " + line + " 列：找不到繳費明細"); return; }
+      var cur = P.getRange(row, 1, 1, 13).getValues()[0];
+      if (String(cur[0]).trim() !== String(r[10]).trim() || String(cur[2]).trim() !== String(r[0]).trim() || (Number(cur[8]) || 0) !== Number(r[4])) { skip.push("第 " + line + " 列：繳費明細第 " + row + " 列內容已和預覽時不同，沒改（請重跑預覽）"); return; }
+      P.getRange(row, 2).setValue(d).setNumberFormat("yyyy-mm-dd");
+      var memo = String(cur[12]); P.getRange(row, 13).setValue(memo.indexOf("日期暫用對帳日，實際入帳日待郵局明細核對") >= 0 ? memo.replace("日期暫用對帳日，實際入帳日待郵局明細核對", "繳費日期已依銀行入帳日校正（原 " + 日期字串_(cur[1]) + "）") : memo + "；繳費日期已依銀行入帳日校正（原 " + 日期字串_(cur[1]) + "）");
+    } else if (where === "收支日記簿") {
+      if (!J) { errs.push("第 " + line + " 列：找不到收支日記簿"); return; }
+      var cj = J.getRange(row, 1, 1, 11).getValues()[0];
+      if (String(cj[10]).trim() !== String(r[10]).trim() || (Number(cj[6]) || 0) !== Number(r[4])) { skip.push("第 " + line + " 列：收支日記簿第 " + row + " 列內容已和預覽時不同，沒改（請重跑預覽）"); return; }
+      J.getRange(row, 1).setValue(d).setNumberFormat("yyyy-mm-dd");
+    } else { errs.push("第 " + line + " 列：不認識的分頁「" + where + "」"); return; }
+    T.getRange(line, 9).setValue("已套用"); done++;
+  });
+  ui.alert((errs.length ? "⚠ 有問題：\
+" + errs.slice(0, 8).join("\
+") + "\
+" : "") + "✅ 已校正 " + done + " 列繳費日期。" + (skip.length ? "\
+沒改的：\
+" + skip.slice(0, 8).join("\
+") : "") + "\
+下一步：再跑「🔎 雙重對帳」或「✅ 對帳總覽」確認金額沒變；日期校正只改日期，不動金額。");
+}
+
 
 /* ═══ 銀行入帳 ⇄ 手動對帳表（一次對完）（12/16）═══
    不需要先設「帳號對照」：每一筆銀行入帳直接認人（①帳號對照 ②摘要姓名＋金額 ③金額唯一），再逐人比「手動對帳表金額」vs「銀行對到的合計」。
@@ -2118,7 +2218,7 @@ function 銀行對手動對帳() {
 /* 高榮企業工會 · 「工會小幫手」側邊視窗（把使用者當小白：一步一步、按鈕帶路、不用切來切去）
    會在試算表右邊開一個視窗，隨著你切換分頁，自動提示「現在這一頁要做什麼」。 */
 
-var 程式版本_ = "2026121803";
+var 程式版本_ = "2026121804";
 var 小幫手_網站_ = "https://kvgheu512-oss.github.io/union-guide/";
 
 function onOpen() {
@@ -2138,6 +2238,8 @@ function onOpen() {
     .addItem("🏦 對帳表 vs 銀行（逐人）", "對帳表對銀行逐人")
     .addItem("👥 對帳表 vs 有效會員名單", "對帳表對有效會員")
     .addItem("📌 記住對帳總覽認不出的入帳（填了員編的）", "記住對帳總覽員編")
+    .addItem("🗓 校正繳費日期（預覽，不改資料）", "校正繳費日期預覽")
+    .addItem("✅ 套用繳費日期校正", "套用繳費日期校正")
     .addItem("🧩 手動對帳→帳號對照建議", "帳號對照建議")
     .addItem("✅ 套用帳號對照建議", "套用帳號對照建議")
     .addItem("🔗 入帳對應（建議）", "入帳對應")
