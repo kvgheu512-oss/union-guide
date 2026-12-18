@@ -1388,20 +1388,42 @@ function 對帳表總覽_() {
   var poolById = {}; pool.forEach(function (p) { poolById[p.id] = p; });
   var AC = ss.getSheetByName("帳號對照"), map = {};
   (AC && AC.getLastRow() >= 2 ? AC.getRange(2, 1, AC.getLastRow() - 1, 2).getValues() : []).forEach(function (r) { var a = String(r[0]).trim(), id = String(r[1]).trim(); if (a && id) map[a] = id; });
-  var nick = 取得暱稱對照_(ss), bv = B.getRange(2, 1, B.getLastRow() - 1, 5).getValues(), got = {}, loose = [], bankSum = 0, bankN = 0, looseSum = 0;
+  // 入帳對應：你已經填過員編的列（已套用／確認＝你確認過；待確認但有填＝你手填的）
+  var ZD = ss.getSheetByName("入帳對應"), zmap = {};
+  if (ZD && ZD.getLastRow() >= 2) ZD.getRange(2, 1, ZD.getLastRow() - 1, 15).getValues().forEach(function (r) {
+    var zid = String(r[5]).trim(), zst = String(r[14]).trim(); if (!zid || zst === "略過") return;
+    zmap[[String(r[0]).trim(), Number(r[1]), String(r[2]).trim()].join("|")] = { id: zid, st: zst };
+  });
+  var nick = 取得暱稱對照_(ss), bv = B.getRange(2, 1, B.getLastRow() - 1, 5).getValues(), got = {}, loose = [], bankSum = 0, bankN = 0, looseSum = 0, weakRows = [];
+  var gotSum = function (id) { return (got[id] || []).reduce(function (a, x) { return a + x.amt; }, 0); };
+  // 第一輪：只收有把握的（帳號對照、你在入帳對應填過的、姓名＋金額都對）
   bv.forEach(function (b) {
     var amt = Number(b[1]); if (!(amt > 0)) return; bankSum += amt; bankN++;
     var date = String(b[0]).trim(), a5 = String(b[2]).trim(), desc = String(b[3]).trim(), id = "", how = "";
+    var z = zmap[[date, amt, a5].join("|")];
     if (map[a5] && poolById[map[a5]]) { id = map[a5]; how = "帳號對照"; }
+    else if (z && poolById[z.id]) { id = z.id; how = (z.st === "已套用" || z.st === "確認") ? "入帳對應（你確認過）" : "入帳對應（你手填）"; }
     if (!id) {
       var hits = 嚴格優先(pool, desc);
       nick.forEach(function (x) { if (desc.replace(/\s+/g, "").indexOf(x.nick) >= 0 && poolById[x.id] && hits.indexOf(poolById[x.id]) < 0) hits.push(poolById[x.id]); });
       var both = hits.filter(function (p) { return p.amt === amt; });
       if (both.length === 1) { id = both[0].id; how = "姓名＋金額"; }
-      else if (hits.length === 1) { id = hits[0].id; how = "只有姓名"; }
     }
-    if (!id) { var am = people.filter(function (p) { return p.amt === amt; }); if (am.length === 1) { id = am[0].id; how = "金額唯一（沒名字）"; } }
-    if (id) { (got[id] = got[id] || []).push({ amt: amt, how: how }); } else { loose.push([date, amt, a5, desc]); looseSum += amt; }
+    if (id) { (got[id] = got[id] || []).push({ amt: amt, how: how }); } else weakRows.push({ date: date, amt: amt, a5: a5, desc: desc });
+  });
+  // 第二輪：只靠名字、或只靠金額唯一的——只有「他的金額還沒對滿」才收，否則放進「認不出」並寫出猜測，避免把別人的錢算給他
+  weakRows.forEach(function (w) {
+    var cand = null, how = "", hits = 嚴格優先(pool, w.desc);
+    nick.forEach(function (x) { if (w.desc.replace(/\s+/g, "").indexOf(x.nick) >= 0 && poolById[x.id] && hits.indexOf(poolById[x.id]) < 0) hits.push(poolById[x.id]); });
+    if (hits.length === 1) { cand = hits[0]; how = "只有姓名"; }
+    else if (hits.length === 0) { var am = people.filter(function (p) { return p.amt === w.amt; }); if (am.length === 1) { cand = am[0]; how = "金額唯一（沒名字）"; } }
+    var hint = "";
+    if (cand) {
+      var exp = byId[cand.id] ? byId[cand.id].amt : null;   // 手搓帳有他的轉帳金額；只在會員主檔的新會員沒有上限
+      if (exp === null || exp === 0 || gotSum(cand.id) + w.amt <= exp) { (got[cand.id] = got[cand.id] || []).push({ amt: w.amt, how: how }); return; }
+      hint = "可能是「" + cand.name + "」（只靠" + how + "，但他的 " + exp.toLocaleString() + " 元已對滿，所以沒算給他）";
+    } else if (hits.length > 1) hint = "名字像好幾個人：" + hits.map(function (p) { return p.name; }).join("、");
+    loose.push([w.date, w.amt, w.a5, w.desc, hint, ""]); looseSum += w.amt;
   });
   // —— 要列出的人 ——
   var ids = [], seen = {}, add = function (id) { if (id && !seen[id]) { seen[id] = true; ids.push(id); } };
@@ -1462,12 +1484,45 @@ function 對帳表總覽_() {
   }
   var r1 = r0 + rows.length + 3;
   T.getRange(r1 - 1, 1).setValue("▼ 銀行有入帳、但認不出是誰（成立大會現金存入、開戶、善心捐款，或還沒對應的新入帳）").setFontWeight("bold");
-  T.getRange(r1, 1, 1, 4).setValues([["日期", "金額", "帳號後5碼", "摘要／附言"]]).setFontWeight("bold").setBackground("#B7860B").setFontColor("#FFFFFF");
-  if (loose.length) { T.getRange(r1 + 1, 1, loose.length, 4).setNumberFormat("@").setValues(loose); T.getRange(r1 + 1, 2, loose.length, 1).setNumberFormat("#,##0"); }
+  T.getRange(r1, 1, 1, 6).setValues([["日期", "金額", "帳號後5碼", "摘要／附言", "程式的猜測", "員編（你認得是誰就填這格）"]]).setFontWeight("bold").setBackground("#B7860B").setFontColor("#FFFFFF");
+  if (loose.length) { T.getRange(r1 + 1, 1, loose.length, 6).setNumberFormat("@").setValues(loose); T.getRange(r1 + 1, 2, loose.length, 1).setNumberFormat("#,##0"); T.getRange(r1 + 1, 6, loose.length, 1).setBackground("#FFFCE0"); }
+  T.getRange(r1 + loose.length + 2, 1).setValue("填好員編後，點選單「📌 記住對帳總覽認不出的入帳」，程式會把「後5碼→員編」記進「帳號對照」，以後同一個人（不管寫暱稱或名字）都會自動認出。").setFontStyle("italic");
   [90, 90, 70, 100, 130, 110, 100, 470, 140].forEach(function (w, i) { T.setColumnWidth(i + 1, w); }); T.setColumnWidth(1, 300);
   ss.setActiveSheet(T);
   var worst = rows.filter(function (x) { return x.lv > 0; }).slice(0, 12).map(function (x) { var q = x.row; return (x.lv === 2 ? "🔴 " : "🟡 ") + (q[1] || q[0]) + "｜手搓帳 " + Number(q[3]).toLocaleString() + "｜明細 " + Number(q[4]).toLocaleString() + "｜銀行 " + Number(q[5]).toLocaleString() + "｜" + q[7]; });
   ui.alert("✅ 對帳總覽完成（只讀）\n使用的手搓帳分頁：「" + src.sheetName + "」\n\n" + concl + (worst.length ? "\n\n" + worst.join("\n") + (nRed + nYel > 12 ? "\n…（其餘請看「對帳總覽」分頁）" : "") : "") + "\n\n銀行入帳 " + bankSum.toLocaleString() + "，其中認不出是誰的 " + loose.length + " 筆、" + looseSum.toLocaleString() + "。\n細節看「對帳總覽」分頁（紅＝要處理、黃＝待查）。");
+}
+
+/* 📌 記住「對帳總覽」下面「認不出」清單裡、你填了員編的列：把「帳號後5碼→員編」寫進「帳號對照」，之後自動認人，然後重跑對帳總覽。 */
+function 記住對帳總覽員編() {
+  僅限編輯者_();
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), T = ss.getSheetByName("對帳總覽");
+  if (!T) { ui.alert("還沒有「對帳總覽」分頁，請先跑「✅ 對帳總覽」。"); return; }
+  var v = T.getDataRange().getValues(), st = -1;
+  for (var i = 0; i < v.length; i++) if (String(v[i][0]).indexOf("▼ 銀行有入帳、但認不出是誰") === 0) { st = i; break; }
+  if (st < 0) { ui.alert("找不到「認不出是誰」清單。請重跑「✅ 對帳總覽」。"); return; }
+  var M = ss.getSheetByName("會員主檔"), mo = M ? 會員偏移_(M) : 0, ok = {};
+  if (M && M.getLastRow() >= 2) M.getRange(2, 1 + mo, M.getLastRow() - 1, 1).getValues().forEach(function (r) { var id = String(r[0]).trim(); if (id) ok[id] = true; });
+  var src = 讀手動對帳_(ss); if (!src.error) src.people.forEach(function (p) { ok[p.id] = true; });
+  var AC = 取得帳號對照_(ss), al = AC.getLastRow(), have = {}, today = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd");
+  (al >= 2 ? AC.getRange(2, 1, al - 1, 2).getValues() : []).forEach(function (r) { have[String(r[0]).trim() + "|" + String(r[1]).trim()] = true; });
+  var add = [], bad = [], dup = 0;
+  for (var k = st + 2; k < v.length; k++) {
+    var a5 = String(v[k][2]).trim(), id = String(v[k][5]).trim();
+    if (!String(v[k][0]).trim() && !a5) break;
+    if (!id) continue;
+    if (!/^\d{5}$/.test(a5)) { bad.push("第 " + (k + 1) + " 列：帳號後5碼「" + a5 + "」不是 5 位數字（例如現金存入沒有帳號，不能記）"); continue; }
+    if (!ok[id]) { bad.push("第 " + (k + 1) + " 列：員編「" + id + "」不在會員主檔／手搓帳"); continue; }
+    if (have[a5 + "|" + id]) { dup++; continue; }
+    have[a5 + "|" + id] = true; add.push([a5, id, "", "對帳總覽指定", today, ""]);
+  }
+  var badTxt = bad.length ? "\n\n⚠ 有 " + bad.length + " 列沒記（其他的照記）：\n" + bad.slice(0, 8).join("\n") : "";
+  if (!add.length) { ui.alert((dup ? "這些都已經記過了（" + dup + " 筆）。" : "你還沒在「員編」那一欄填任何可記的員編。") + badTxt); return; }
+  var r1 = AC.getLastRow() + 1;
+  add.forEach(function (row, i2) { row[2] = '=IFERROR(INDEX(\'會員主檔\'!$' + 欄字母_(2 + mo) + ':$' + 欄字母_(2 + mo) + ',MATCH($B' + (r1 + i2) + ',\'會員主檔\'!$' + 欄字母_(1 + mo) + ':$' + 欄字母_(1 + mo) + ',0)),"")'; });
+  AC.getRange(r1, 1, add.length, 6).setNumberFormat("@").setValues(add);
+  ui.alert("✅ 已記住 " + add.length + " 個帳號（" + (dup ? "另有 " + dup + " 筆本來就記過；" : "") + "以後這些人轉帳會自動認出）。" + badTxt + "\n\n接著重新跑一次對帳總覽。");
+  對帳表總覽_();
 }
 
 
