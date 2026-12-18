@@ -134,11 +134,11 @@ CDN（qrcodejs/pptxgenjs）被擋但正式站正常。本機用 `python3 -m http
 最後更新：2026-12-18
 
 最近 commits：
+  0f712a8 自動更新 CLAUDE.md 最近進度（Stop hook）
   674d564 新增「預算」分頁（115 年 8–12 月，款項目結構、小計與結餘公式）與收支日記簿「預算科目」欄 版本 2026121902
   d5115c7 自動更新 CLAUDE.md 最近進度（Stop hook）
   057fd3c CLAUDE.md：預算期間定為 115 年 8 月–12 月、預算科目結構與待辦記錄
   01e4470 自動更新 CLAUDE.md 最近進度（Stop hook）
-  3ff9a63 版號日期改用台灣時間（Asia/Taipei），不再顯示 UTC 的前一天 版本 2026121901
 <!-- AUTO:END -->
 
 ## 已定案的決定（別再翻案，除非使用者明確要求）
