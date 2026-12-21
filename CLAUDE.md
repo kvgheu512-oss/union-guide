@@ -88,9 +88,9 @@
 最後更新：2026-12-21
 
 最近 commits：
+  44d8920 自動更新 CLAUDE.md 最近進度（Stop hook）
   f17b49a 自動更新 CLAUDE.md 最近進度（Stop hook）
   71db554 自動更新 CLAUDE.md 最近進度（Stop hook）
   e8bf61c 自動更新 CLAUDE.md 最近進度（Stop hook）
   88d0768 自動更新 CLAUDE.md 最近進度（Stop hook）
-  b127c24 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
