@@ -85,12 +85,12 @@
 
 ## 📋 最近進度（Stop hook 自動更新，勿手改）
 <!-- AUTO:START -->
-最後更新：2026-12-19
+最後更新：2026-12-21
 
 最近 commits：
+  9df4eed 自動更新 CLAUDE.md 最近進度（Stop hook）
   8383d1e CLAUDE.md 瘦身整理：48KB→19KB，依主題重排（規則／溝通／已定案／架構／收據／試算表／交接／未結案）
   e9e2d58 自動更新 CLAUDE.md 最近進度（Stop hook）
   827ee48 新增 tools/build.py（一鍵建置）、tests/gas-mock（試算表程式離線測試）；CLAUDE.md 加「交接」：目前狀態、新版收支表設計與待確認事項
   f9f4df4 自動更新 CLAUDE.md 最近進度（Stop hook）
-  0f712a8 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
