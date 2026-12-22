@@ -88,9 +88,9 @@
 最後更新：2026-12-22
 
 最近 commits：
+  3728373 自動更新 CLAUDE.md 最近進度（Stop hook）
   d42079b 自動更新 CLAUDE.md 最近進度（Stop hook）
   4872f26 自動更新 CLAUDE.md 最近進度（Stop hook）
   faf2233 自動更新 CLAUDE.md 最近進度（Stop hook）
   9df4eed 自動更新 CLAUDE.md 最近進度（Stop hook）
-  8383d1e CLAUDE.md 瘦身整理：48KB→19KB，依主題重排（規則／溝通／已定案／架構／收據／試算表／交接／未結案）
 <!-- AUTO:END -->
