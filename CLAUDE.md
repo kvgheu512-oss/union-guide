@@ -90,9 +90,9 @@
 最後更新：2026-12-26
 
 最近 commits：
+  318d18e 新增 VERIFY.md（改完怎麼檢查、哪些只能在 Google 驗）；CLAUDE.md 交接更新：收支表暫停、12/27 開會準備 版本 2026121902
+  3dd1341 自動更新 CLAUDE.md 最近進度（Stop hook）
   a1961dd 自動更新 CLAUDE.md 最近進度（Stop hook）
   b69770b 自動更新 CLAUDE.md 最近進度（Stop hook）
   9df4eed 自動更新 CLAUDE.md 最近進度（Stop hook）
-  8383d1e CLAUDE.md 瘦身整理：48KB→19KB，依主題重排（規則／溝通／已定案／架構／收據／試算表／交接／未結案）
-  e9e2d58 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
