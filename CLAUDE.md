@@ -91,9 +91,9 @@
 最後更新：2026-12-27
 
 最近 commits：
+  053e9cf CLAUDE.md 交接：Q3 他說走公帳無墊付，但帳戶無提款，待釐清付款來源 版本 2026121902
+  09158bb 自動更新 CLAUDE.md 最近進度（Stop hook）
   5fc3e26 自動更新 CLAUDE.md 最近進度（Stop hook）
   b621332 CLAUDE.md 交接：記下 Q1 同意、Q2 要改，Q3／Q4／收據開立待答 版本 2026121902
   82c585c 自動更新 CLAUDE.md 最近進度（Stop hook）
-  318d18e 新增 VERIFY.md（改完怎麼檢查、哪些只能在 Google 驗）；CLAUDE.md 交接更新：收支表暫停、12/27 開會準備 版本 2026121902
-  3dd1341 自動更新 CLAUDE.md 最近進度（Stop hook）
 <!-- AUTO:END -->
